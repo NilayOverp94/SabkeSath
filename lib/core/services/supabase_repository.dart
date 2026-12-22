@@ -1,0 +1,451 @@
+import 'dart:typed_data';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/models.dart';
+
+/// Live Supabase data layer for SabkeSath.
+///
+/// Uses only the public anon/publishable key. All pricing, cutoff enforcement,
+/// UTR uniqueness, role checks, and slot total recomputations run strictly
+/// inside PostgreSQL RLS + SECURITY DEFINER RPCs.
+class SupabaseRepository {
+  SupabaseRepository(this._client);
+
+  final SupabaseClient _client;
+
+  User? get currentUser => _client.auth.currentUser;
+
+  Future<AuthResponse> signIn({
+    required String email,
+    required String password,
+  }) =>
+      _client.auth.signInWithPassword(email: email.trim(), password: password);
+
+  Future<AuthResponse> signUp({
+    required String email,
+    required String password,
+  }) =>
+      _client.auth.signUp(email: email.trim(), password: password);
+
+  Future<void> signOut() => _client.auth.signOut();
+
+  Future<UserProfile?> fetchProfile(String userId) async {
+    final row = await _client
+        .from('profiles')
+        .select()
+        .eq('id', userId)
+        .maybeSingle();
+    if (row == null) return null;
+    return _mapProfile(row);
+  }
+
+  Future<UserProfile> upsertProfile({
+    required String fullName,
+    required String phone,
+    required String hostelBlock,
+    required int floorNumber,
+    required String roomNumber,
+    String? defaultUpiId,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw StateError(
+        'Your email is not confirmed or your session expired. Please verify your email and sign in again.',
+      );
+    }
+    final uid = user.id;
+    final cleanUpi = defaultUpiId?.trim().isEmpty == true ? null : defaultUpiId?.trim();
+    final existing = await fetchProfile(uid);
+    if (existing == null) {
+      final inserted = await _client
+          .from('profiles')
+          .insert({
+            'id': uid,
+            'full_name': fullName.trim(),
+            'phone': phone.trim(),
+            'hostel_block': hostelBlock.trim(),
+            'floor_number': floorNumber,
+            'room_number': roomNumber.trim().toUpperCase(),
+            'default_upi_id': cleanUpi,
+          })
+          .select()
+          .single();
+      return _mapProfile(inserted);
+    } else {
+      final updated = await _client
+          .from('profiles')
+          .update({
+            'full_name': fullName.trim(),
+            'phone': phone.trim(),
+            'hostel_block': hostelBlock.trim(),
+            'floor_number': floorNumber,
+            'room_number': roomNumber.trim().toUpperCase(),
+            'default_upi_id': cleanUpi,
+          })
+          .eq('id', uid)
+          .select()
+          .single();
+      return _mapProfile(updated);
+    }
+  }
+
+  Future<AppSettings> fetchSettings() async {
+    final row = await _client.from('app_settings').select().eq('id', 1).single();
+    return AppSettings(
+      appName: row['app_name'] as String,
+      merchantUpiId: row['merchant_upi_id'] as String,
+      defaultMinPoolPaise: row['default_min_pool_paise'] as int,
+      enablePaisaOffset: row['enable_paisa_offset'] as bool? ?? false,
+      requireScreenshot: row['require_payment_screenshot'] as bool? ?? false,
+      convenienceFeePaise: row['convenience_fee_paise'] as int? ?? 0,
+      roomDeliveryFeePaise: row['room_delivery_fee_paise'] as int? ?? 0,
+    );
+  }
+
+  Future<List<DeliverySlot>> fetchUpcomingSlots() async {
+    final cutoff = DateTime.now().toUtc().subtract(const Duration(hours: 6)).toIso8601String();
+    final rows = await _client
+        .from('delivery_slots')
+        .select()
+        .gte('drop_at', cutoff)
+        .order('drop_at', ascending: true)
+        .limit(6);
+    return (rows as List).map((r) => _mapSlot(r as Map<String, dynamic>)).toList();
+  }
+
+  Future<List<Product>> fetchProducts() async {
+    final catRows = await _client.from('categories').select('id, slug, name');
+    final catSlugById = <String, String>{
+      for (final c in (catRows as List))
+        c['id'] as String: c['slug'] as String,
+    };
+
+    final rows = await _client
+        .from('products')
+        .select()
+        .eq('is_archived', false)
+        .order('sort_order', ascending: true);
+
+    return (rows as List).map((raw) {
+      final r = raw as Map<String, dynamic>;
+      return Product(
+        id: r['id'] as String,
+        skuCode: r['sku_code'] as String,
+        categorySlug: catSlugById[r['category_id'] as String] ?? 'chips-namkeen',
+        name: r['name'] as String,
+        variantLabel: r['variant_label'] as String,
+        brand: (r['brand'] as String?) ?? '',
+        mrpPaise: r['mrp_paise'] as int,
+        imagePath: r['image_path'] as String?,
+        inStock: r['in_stock'] as bool? ?? true,
+        sortOrder: r['sort_order'] as int? ?? 0,
+      );
+    }).toList();
+  }
+
+  Future<List<OrderRecord>> fetchOrders() async {
+    final rows = await _client
+        .from('orders')
+        .select('''
+          *,
+          profiles!orders_user_id_fkey(full_name, phone),
+          delivery_slots!orders_slot_id_fkey(label),
+          order_items(*),
+          custom_item_requests(*)
+        ''')
+        .order('created_at', ascending: false)
+        .limit(100);
+
+    return (rows as List).map((raw) {
+      final r = raw as Map<String, dynamic>;
+      final prof = r['profiles'] as Map<String, dynamic>?;
+      final slot = r['delivery_slots'] as Map<String, dynamic>?;
+      final catalogItems = (r['order_items'] as List? ?? []).map((it) {
+        final m = it as Map<String, dynamic>;
+        return OrderLineRecord(
+          id: m['id'] as String,
+          productId: m['product_id'] as String,
+          name: m['product_name_snapshot'] as String,
+          variantLabel: m['variant_label_snapshot'] as String,
+          categoryName: 'Catalog',
+          quantity: m['quantity'] as int,
+          unitPricePaise: m['unit_price_paise_snapshot'] as int,
+          status: _mapItemStatus(m['item_status'] as String),
+        );
+      });
+      final customItems = (r['custom_item_requests'] as List? ?? []).map((it) {
+        final m = it as Map<String, dynamic>;
+        return OrderLineRecord(
+          id: m['id'] as String,
+          productId: 'custom-${m['id']}',
+          name: m['item_name'] as String,
+          variantLabel: m['brand_details'] as String? ?? 'Custom',
+          categoryName: 'Custom Request',
+          quantity: m['quantity'] as int,
+          unitPricePaise: m['max_budget_paise'] as int,
+          isCustom: true,
+          productUrl: m['product_url'] as String?,
+          status: _mapItemStatus(m['item_status'] as String),
+        );
+      });
+      return OrderRecord(
+        id: r['id'] as String,
+        orderCode: r['order_code'] as String,
+        slotId: r['slot_id'] as String,
+        slotLabel: (slot?['label'] as String?) ?? 'Drop',
+        userId: r['user_id'] as String,
+        studentName: (prof?['full_name'] as String?) ?? 'Student',
+        studentPhone: (prof?['phone'] as String?) ?? '',
+        block: r['delivery_block'] as String,
+        floor: r['delivery_floor'] as int,
+        room: r['delivery_room'] as String,
+        status: OrderStatus.fromDb(r['status'] as String),
+        oosPreference: r['oos_preference'] == 'refund_upi'
+            ? OosPreference.refundUpi
+            : OosPreference.swapSimilar,
+        items: [...catalogItems, ...customItems],
+        subtotalPaise: (r['items_subtotal_paise'] as int) +
+            (r['custom_budget_total_paise'] as int),
+        paisaOffsetPaise: r['paisa_offset_paise'] as int? ?? 0,
+        totalPayablePaise: r['total_payable_paise'] as int,
+        utrNumber: (r['utr_number'] as String?) ?? '',
+        createdAt: DateTime.parse(r['created_at'] as String),
+        refundDuePaise: r['refund_due_paise'] as int? ?? 0,
+        rejectionReason: r['rejection_reason'] as String?,
+        hasDemoScreenshot: r['payment_screenshot_path'] != null,
+        notes: r['notes'] as String?,
+      );
+    }).toList();
+  }
+
+  Future<Set<String>> fetchAdminBuyChecklist(String slotId) async {
+    final rows = await _client
+        .from('admin_buy_checklist')
+        .select('slot_id, product_id, is_checked')
+        .eq('slot_id', slotId)
+        .eq('is_checked', true);
+    return {
+      for (final r in (rows as List))
+        '${r['slot_id']}::${r['product_id']}',
+    };
+  }
+
+  Future<CheckoutIntent> createCheckoutIntent({
+    required String slotId,
+    required List<CartItem> cartItems,
+    required List<CustomItemDraft> customItems,
+  }) async {
+    final res = await _client.rpc('create_checkout_intent', params: {
+      'p_slot_id': slotId,
+      'p_items': [
+        for (final i in cartItems)
+          {'product_id': i.product.id, 'quantity': i.quantity},
+      ],
+      'p_custom_items': [
+        for (final c in customItems)
+          {
+            'item_name': c.itemName,
+            'brand_details': c.brandDetails,
+            'quantity': c.quantity,
+            'max_budget_paise': c.maxBudgetPaise,
+            'product_url': c.productUrl,
+          },
+      ],
+      'p_delivery_mode': 'room',
+    }) as Map<String, dynamic>;
+
+    return CheckoutIntent(
+      intentId: res['intent_id'] as String,
+      orderCode: res['order_code'] as String,
+      slotId: res['slot_id'] as String,
+      slotLabel: res['slot_label'] as String,
+      merchantUpiId: res['merchant_upi_id'] as String,
+      appName: res['app_name'] as String,
+      itemsSubtotalPaise: res['items_subtotal_paise'] as int,
+      customBudgetPaise: res['custom_budget_paise'] as int,
+      paisaOffsetPaise: res['paisa_offset_paise'] as int? ?? 0,
+      totalPayablePaise: res['total_payable_paise'] as int,
+      upiUri: res['upi_uri'] as String,
+      cutoffAt: DateTime.parse(res['cutoff_at'] as String),
+      expiresAt: DateTime.parse(res['expires_at'] as String),
+    );
+  }
+
+  Future<String?> uploadPaymentScreenshot({
+    required String intentId,
+    required Uint8List bytes,
+  }) async {
+    final uid = _client.auth.currentUser!.id;
+    final path = '$uid/$intentId.jpg';
+    await _client.storage.from('payment-screenshots').uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        );
+    return path;
+  }
+
+  Future<Map<String, dynamic>> submitOrder({
+    required String intentId,
+    required String utrNumber,
+    required OosPreference oosPreference,
+    String? screenshotPath,
+    String? notes,
+    required String idempotencyKey,
+  }) async {
+    final res = await _client.rpc('submit_order', params: {
+      'p_intent_id': intentId,
+      'p_utr_number': utrNumber,
+      'p_screenshot_path': screenshotPath,
+      'p_oos_preference': oosPreference.dbValue,
+      'p_notes': notes,
+      'p_idempotency_key': idempotencyKey,
+    });
+    return res as Map<String, dynamic>;
+  }
+
+  Future<void> adminVerifyOrder({
+    required String orderId,
+    required bool approve,
+    String? reason,
+  }) async {
+    await _client.rpc('admin_verify_order', params: {
+      'p_order_id': orderId,
+      'p_approve': approve,
+      'p_rejection_reason': reason,
+    });
+  }
+
+  Future<void> adminMarkDelivered(String orderId) async {
+    await _client.rpc('admin_mark_order_delivered', params: {
+      'p_order_id': orderId,
+    });
+  }
+
+  Future<void> adminMarkItemOos({
+    required bool isCustom,
+    required String itemId,
+    required bool refund,
+  }) async {
+    await _client.rpc('admin_mark_item_oos', params: {
+      'p_item_type': isCustom ? 'custom' : 'catalog',
+      'p_item_id': itemId,
+      'p_action': refund ? 'refund' : 'swap',
+    });
+  }
+
+  Future<void> adminToggleBuyCheck({
+    required String slotId,
+    required String productId,
+    required bool isChecked,
+  }) async {
+    await _client.rpc('admin_toggle_buy_checklist', params: {
+      'p_slot_id': slotId,
+      'p_product_id': productId,
+      'p_is_checked': isChecked,
+    });
+  }
+
+  Future<void> adminSetSlotStatus(String slotId, SlotStatus status) async {
+    await _client.rpc('admin_update_slot_status', params: {
+      'p_slot_id': slotId,
+      'p_new_status': status.name,
+      'p_manual_override': true,
+      'p_extend_cutoff_mins': status == SlotStatus.open ? 20 : null,
+    });
+  }
+
+  Future<void> adminUpdateSlotMinPool(String slotId, int minPoolPaise) async {
+    await _client
+        .from('delivery_slots')
+        .update({'min_pool_paise': minPoolPaise})
+        .eq('id', slotId);
+  }
+
+  Future<void> adminRolloverSlot(String fromId, String toId) async {
+    await _client.rpc('admin_rollover_slot', params: {
+      'p_from_slot_id': fromId,
+      'p_to_slot_id': toId,
+      'p_include_pending': false,
+    });
+  }
+
+  Future<void> adminCancelSlotForRefund(String slotId) async {
+    await _client.rpc('admin_cancel_slot_for_refund', params: {
+      'p_slot_id': slotId,
+      'p_reason': 'Minimum pool target not reached',
+    });
+  }
+
+  Future<void> adminToggleProductStock(String productId, bool inStock) async {
+    await _client
+        .from('products')
+        .update({'in_stock': inStock})
+        .eq('id', productId);
+  }
+
+  Future<void> adminUpdatePaisaOffset(bool enabled) async {
+    await _client
+        .from('app_settings')
+        .update({'enable_paisa_offset': enabled})
+        .eq('id', 1);
+  }
+
+  RealtimeChannel subscribeToLiveUpdates({
+    required void Function() onSlotsChanged,
+    required void Function() onOrdersChanged,
+  }) {
+    return _client
+        .channel('sabkesath-live')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'delivery_slots',
+          callback: (_) => onSlotsChanged(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'orders',
+          callback: (_) => onOrdersChanged(),
+        )
+        .subscribe();
+  }
+
+  UserProfile _mapProfile(Map<String, dynamic> r) => UserProfile(
+        id: r['id'] as String,
+        role: r['role'] == 'admin' ? UserRole.admin : UserRole.student,
+        fullName: r['full_name'] as String,
+        phone: r['phone'] as String,
+        hostelBlock: r['hostel_block'] as String,
+        floorNumber: r['floor_number'] as int,
+        roomNumber: r['room_number'] as String,
+        defaultUpiId: r['default_upi_id'] as String?,
+        email: _client.auth.currentUser?.email,
+      );
+
+  DeliverySlot _mapSlot(Map<String, dynamic> r) => DeliverySlot(
+        id: r['id'] as String,
+        code: r['code'] as String,
+        label: r['label'] as String,
+        dropAt: DateTime.parse(r['drop_at'] as String),
+        cutoffAt: DateTime.parse(r['cutoff_at'] as String),
+        minPoolPaise: r['min_pool_paise'] as int,
+        status: SlotStatus.values.firstWhere(
+          (s) => s.name == r['status'],
+          orElse: () => SlotStatus.scheduled,
+        ),
+        verifiedTotalPaise: r['verified_total_paise'] as int? ?? 0,
+        pendingTotalPaise: r['pending_total_paise'] as int? ?? 0,
+        verifiedOrderCount: r['verified_order_count'] as int? ?? 0,
+        pendingOrderCount: r['pending_order_count'] as int? ?? 0,
+        manualOverride: r['manual_override'] as bool? ?? false,
+      );
+
+  ItemFulfillmentStatus _mapItemStatus(String s) => switch (s) {
+        'fulfilled' => ItemFulfillmentStatus.fulfilled,
+        'oos_swapped' => ItemFulfillmentStatus.oosSwapped,
+        'oos_refund_pending' => ItemFulfillmentStatus.oosRefundPending,
+        'oos_refunded' => ItemFulfillmentStatus.oosRefunded,
+        _ => ItemFulfillmentStatus.pending,
+      };
+}

@@ -1,0 +1,1270 @@
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'package:csv/csv.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+import '../config/app_config.dart';
+import '../data/seed_catalog.dart';
+import '../models/models.dart';
+import '../services/supabase_repository.dart';
+import '../utils/formatters.dart';
+
+const _uuid = Uuid();
+
+class SabkeState {
+  const SabkeState({
+    required this.themeMode,
+    required this.settings,
+    required this.slots,
+    required this.activeSlotId,
+    required this.products,
+    required this.cart,
+    required this.customItems,
+    required this.orders,
+    required this.buyChecklistKeys,
+    required this.usedUtrs,
+    this.profile,
+    this.isOnboarded = false,
+    this.seqCounter = 4,
+  });
+
+  final ThemeMode themeMode;
+  final UserProfile? profile;
+  final bool isOnboarded;
+  final AppSettings settings;
+  final List<DeliverySlot> slots;
+  final String activeSlotId;
+  final List<Product> products;
+  final Map<String, int> cart;
+  final List<CustomItemDraft> customItems;
+  final List<OrderRecord> orders;
+  final Set<String> buyChecklistKeys; // "$slotId::$productId"
+  final Set<String> usedUtrs;
+  final int seqCounter;
+
+  DeliverySlot get activeSlot =>
+      slots.firstWhere((s) => s.id == activeSlotId, orElse: () => slots.first);
+
+  List<CartItem> get cartItems {
+    final map = {for (final p in products) p.id: p};
+    final out = <CartItem>[];
+    for (final entry in cart.entries) {
+      final p = map[entry.key];
+      if (p != null && entry.value > 0) {
+        out.add(CartItem(product: p, quantity: entry.value));
+      }
+    }
+    return out;
+  }
+
+  int get cartCount =>
+      cart.values.fold<int>(0, (sum, q) => sum + q) +
+      customItems.fold<int>(0, (sum, c) => sum + c.quantity);
+
+  int get cartSubtotalPaise =>
+      cartItems.fold<int>(0, (sum, i) => sum + i.lineTotalPaise) +
+      customItems.fold<int>(0, (sum, c) => sum + c.lineTotalPaise);
+
+  int qtyOf(String productId) => cart[productId] ?? 0;
+
+  int get pendingVerifyCount => orders
+      .where((o) =>
+          o.slotId == activeSlotId && o.status == OrderStatus.pendingVerification)
+      .length;
+
+  SabkeState copyWith({
+    ThemeMode? themeMode,
+    UserProfile? profile,
+    bool clearProfile = false,
+    bool? isOnboarded,
+    AppSettings? settings,
+    List<DeliverySlot>? slots,
+    String? activeSlotId,
+    List<Product>? products,
+    Map<String, int>? cart,
+    List<CustomItemDraft>? customItems,
+    List<OrderRecord>? orders,
+    Set<String>? buyChecklistKeys,
+    Set<String>? usedUtrs,
+    int? seqCounter,
+  }) {
+    return SabkeState(
+      themeMode: themeMode ?? this.themeMode,
+      profile: clearProfile ? null : (profile ?? this.profile),
+      isOnboarded: isOnboarded ?? this.isOnboarded,
+      settings: settings ?? this.settings,
+      slots: slots ?? this.slots,
+      activeSlotId: activeSlotId ?? this.activeSlotId,
+      products: products ?? this.products,
+      cart: cart ?? this.cart,
+      customItems: customItems ?? this.customItems,
+      orders: orders ?? this.orders,
+      buyChecklistKeys: buyChecklistKeys ?? this.buyChecklistKeys,
+      usedUtrs: usedUtrs ?? this.usedUtrs,
+      seqCounter: seqCounter ?? this.seqCounter,
+    );
+  }
+}
+
+final sabkeProvider = NotifierProvider<SabkeController, SabkeState>(
+  SabkeController.new,
+);
+
+class SabkeController extends Notifier<SabkeState> {
+  static const _buyCheckPrefKey = 'sabkesath_buy_checklist_v1';
+  static const _themePrefKey = 'sabkesath_theme_mode_v1';
+  SupabaseRepository? _repo;
+  RealtimeChannel? _liveChannel;
+
+  SupabaseRepository? get repo => _repo;
+
+  @override
+  SabkeState build() {
+    ref.onDispose(() {
+      _liveChannel?.unsubscribe();
+    });
+
+    final slots = _buildIstSlots();
+    final activeSlot = slots.firstWhere(
+      (s) => s.status == SlotStatus.open,
+      orElse: () => slots.first,
+    );
+
+    if (AppConfig.isSupabaseConfigured) {
+      _repo = SupabaseRepository(Supabase.instance.client);
+      Future.microtask(_bootstrapSupabase);
+      return SabkeState(
+        themeMode: ThemeMode.light,
+        profile: null,
+        isOnboarded: false,
+        settings: const AppSettings(
+          appName: AppConfig.appName,
+          merchantUpiId: AppConfig.defaultUpiId,
+          defaultMinPoolPaise: 19900,
+        ),
+        slots: slots,
+        activeSlotId: activeSlot.id,
+        products: List<Product>.from(kSeedProducts),
+        cart: const {},
+        customItems: const [],
+        orders: const [],
+        buyChecklistKeys: const {},
+        usedUtrs: const {},
+        seqCounter: 1,
+      );
+    }
+
+    final seededOrders = _seedDemoOrders(activeSlot);
+    final hydratedSlots = _recomputeSlots(slots, seededOrders);
+    Future.microtask(_restorePrefs);
+
+    return SabkeState(
+      themeMode: ThemeMode.light,
+      profile: const UserProfile(
+        id: 'demo-founder',
+        role: UserRole.admin,
+        fullName: 'Nilay Raj',
+        phone: '8920221807',
+        hostelBlock: 'B',
+        floorNumber: 3,
+        roomNumber: '304',
+        defaultUpiId: AppConfig.defaultUpiId,
+        email: 'nilayraj713@gmail.com',
+      ),
+      isOnboarded: true,
+      settings: const AppSettings(
+        appName: AppConfig.appName,
+        merchantUpiId: AppConfig.defaultUpiId,
+        defaultMinPoolPaise: 19900,
+        enablePaisaOffset: false,
+        requireScreenshot: false,
+      ),
+      slots: hydratedSlots,
+      activeSlotId: activeSlot.id,
+      products: List<Product>.from(kSeedProducts),
+      cart: const {},
+      customItems: const [],
+      orders: seededOrders,
+      buyChecklistKeys: const {},
+      usedUtrs: {for (final o in seededOrders) o.utrNumber},
+      seqCounter: seededOrders.length + 1,
+    );
+  }
+
+  Future<void> _bootstrapSupabase() async {
+    await _restorePrefs();
+    final repo = _repo;
+    if (repo == null) return;
+    final user = repo.currentUser;
+    if (user == null) return;
+    await loadLiveData();
+  }
+
+  Future<void> loadLiveData() async {
+    final repo = _repo;
+    if (repo == null) return;
+    final user = repo.currentUser;
+    if (user == null) return;
+
+    final profile = await repo.fetchProfile(user.id);
+    if (profile == null) {
+      // Auth user exists, send to Hostel Room Onboarding screen
+      state = state.copyWith(
+        profile: UserProfile(
+          id: user.id,
+          role: UserRole.student,
+          fullName: '',
+          phone: '',
+          hostelBlock: '',
+          floorNumber: 1,
+          roomNumber: '',
+          email: user.email,
+        ),
+        isOnboarded: false,
+      );
+      return;
+    }
+
+    final results = await Future.wait([
+      repo.fetchSettings(),
+      repo.fetchUpcomingSlots(),
+      repo.fetchProducts(),
+      repo.fetchOrders(),
+    ]);
+
+    final settings = results[0] as AppSettings;
+    final slots = results[1] as List<DeliverySlot>;
+    final products = results[2] as List<Product>;
+    final orders = results[3] as List<OrderRecord>;
+
+    final activeSlot = slots.firstWhere(
+      (s) => s.status == SlotStatus.open,
+      orElse: () => slots.isNotEmpty ? slots.first : state.activeSlot,
+    );
+
+    Set<String> checklist = const {};
+    if (profile.isAdmin && slots.isNotEmpty) {
+      checklist = await repo.fetchAdminBuyChecklist(activeSlot.id);
+    }
+
+    state = state.copyWith(
+      profile: profile,
+      isOnboarded: true,
+      settings: settings,
+      slots: slots.isEmpty ? state.slots : slots,
+      activeSlotId: activeSlot.id,
+      products: products.isEmpty ? state.products : products,
+      orders: orders,
+      buyChecklistKeys: checklist,
+    );
+
+    _liveChannel?.unsubscribe();
+    _liveChannel = repo.subscribeToLiveUpdates(
+      onSlotsChanged: () async {
+        final refreshed = await repo.fetchUpcomingSlots();
+        if (refreshed.isNotEmpty) {
+          state = state.copyWith(slots: refreshed);
+        }
+      },
+      onOrdersChanged: () async {
+        final refreshed = await repo.fetchOrders();
+        state = state.copyWith(orders: refreshed);
+      },
+    );
+  }
+
+  Future<void> _restorePrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedChecks = prefs.getStringList(_buyCheckPrefKey);
+      final savedDark = prefs.getBool(_themePrefKey);
+      if (savedChecks != null || savedDark != null) {
+        state = state.copyWith(
+          buyChecklistKeys: savedChecks?.toSet() ?? state.buyChecklistKeys,
+          themeMode: savedDark == null
+              ? state.themeMode
+              : (savedDark ? ThemeMode.dark : ThemeMode.light),
+        );
+      }
+    } catch (_) {
+      // Non-fatal on restricted Web storage.
+    }
+  }
+
+  List<DeliverySlot> _buildIstSlots() {
+    final nowUtc = DateTime.now().toUtc();
+    final istNow = nowUtc.add(const Duration(hours: 5, minutes: 30));
+    final istMidnightUtc =
+        DateTime.utc(istNow.year, istNow.month, istNow.day).subtract(
+      const Duration(hours: 5, minutes: 30),
+    );
+
+    DateTime atIst(int hour, int minute, {int dayOffset = 0}) =>
+        istMidnightUtc.add(Duration(days: dayOffset, hours: hour, minutes: minute));
+
+    final defs = [
+      ('slot-3pm', '3PM', '3:00 PM Drop', atIst(15, 0), atIst(14, 50)),
+      ('slot-8pm', '8PM', '8:00 PM Drop', atIst(20, 0), atIst(19, 50)),
+      (
+        'slot-12am',
+        '12AM',
+        '12:00 AM Drop',
+        atIst(0, 0, dayOffset: 1),
+        atIst(23, 50),
+      ),
+    ];
+
+    final out = <DeliverySlot>[];
+    var assignedOpen = false;
+    for (final (id, code, label, drop, cutoff) in defs) {
+      SlotStatus status;
+      if (nowUtc.isAfter(cutoff)) {
+        status = SlotStatus.locked;
+      } else if (!assignedOpen) {
+        status = SlotStatus.open;
+        assignedOpen = true;
+      } else {
+        status = SlotStatus.scheduled;
+      }
+      out.add(DeliverySlot(
+        id: id,
+        code: code,
+        label: label,
+        dropAt: drop,
+        cutoffAt: cutoff,
+        minPoolPaise: 19900,
+        status: status,
+      ));
+    }
+
+    // If past 11:50 PM IST, roll preview to tomorrow's 3:00 PM open slot.
+    if (!assignedOpen) {
+      final tmrDrop = atIst(15, 0, dayOffset: 1);
+      final tmrCutoff = atIst(14, 50, dayOffset: 1);
+      out[0] = DeliverySlot(
+        id: 'slot-3pm-next',
+        code: '3PM',
+        label: '3:00 PM Drop (Tmrw)',
+        dropAt: tmrDrop,
+        cutoffAt: tmrCutoff,
+        minPoolPaise: 19900,
+        status: SlotStatus.open,
+      );
+    }
+    return out;
+  }
+
+  List<OrderRecord> _seedDemoOrders(DeliverySlot slot) {
+    final now = DateTime.now();
+    return [
+      OrderRecord(
+        id: 'ord-demo-1',
+        orderCode: 'SS-2212-${slot.code}-001',
+        slotId: slot.id,
+        slotLabel: slot.label,
+        userId: 'u-aarav',
+        studentName: 'Aarav Sharma',
+        studentPhone: '9876543210',
+        block: 'B',
+        floor: 1,
+        room: '104',
+        status: OrderStatus.verifiedQueued,
+        oosPreference: OosPreference.swapSimilar,
+        items: const [
+          OrderLineRecord(
+            id: 'li-1',
+            productId: 'p1',
+            name: "Lay's Magic Masala",
+            variantLabel: '48g',
+            categoryName: 'Chips & Namkeen',
+            quantity: 2,
+            unitPricePaise: 2000,
+          ),
+          OrderLineRecord(
+            id: 'li-2',
+            productId: 'p29',
+            name: 'Coca-Cola Original Can',
+            variantLabel: '300ml',
+            categoryName: 'Cold Drinks & Energy',
+            quantity: 1,
+            unitPricePaise: 4000,
+          ),
+        ],
+        subtotalPaise: 8000,
+        paisaOffsetPaise: 0,
+        totalPayablePaise: 8000,
+        utrNumber: '435710293841',
+        createdAt: now.subtract(const Duration(minutes: 42)),
+        hasDemoScreenshot: true,
+      ),
+      OrderRecord(
+        id: 'ord-demo-2',
+        orderCode: 'SS-2212-${slot.code}-002',
+        slotId: slot.id,
+        slotLabel: slot.label,
+        userId: 'u-priya',
+        studentName: 'Rohan Verma',
+        studentPhone: '9812345678',
+        block: 'B',
+        floor: 2,
+        room: '208',
+        status: OrderStatus.verifiedQueued,
+        oosPreference: OosPreference.refundUpi,
+        items: const [
+          OrderLineRecord(
+            id: 'li-3',
+            productId: 'p15',
+            name: 'Oreo Vanilla Creme',
+            variantLabel: '120g',
+            categoryName: 'Biscuits & Chocolates',
+            quantity: 1,
+            unitPricePaise: 3500,
+          ),
+          OrderLineRecord(
+            id: 'li-4',
+            productId: 'p43',
+            name: 'Maggi Masala Noodles',
+            variantLabel: '70g',
+            categoryName: 'Instant Food & Midnight',
+            quantity: 2,
+            unitPricePaise: 1400,
+          ),
+        ],
+        subtotalPaise: 6300,
+        paisaOffsetPaise: 0,
+        totalPayablePaise: 6300,
+        utrNumber: '435710998812',
+        createdAt: now.subtract(const Duration(minutes: 28)),
+        hasDemoScreenshot: true,
+      ),
+      OrderRecord(
+        id: 'ord-demo-3',
+        orderCode: 'SS-2212-${slot.code}-003',
+        slotId: slot.id,
+        slotLabel: slot.label,
+        userId: 'u-kabir',
+        studentName: 'Kabir Mehta',
+        studentPhone: '9822334455',
+        block: 'B',
+        floor: 3,
+        room: '311',
+        status: OrderStatus.pendingVerification,
+        oosPreference: OosPreference.swapSimilar,
+        items: const [
+          OrderLineRecord(
+            id: 'li-5',
+            productId: 'p1',
+            name: "Lay's Magic Masala",
+            variantLabel: '48g',
+            categoryName: 'Chips & Namkeen',
+            quantity: 1,
+            unitPricePaise: 2000,
+          ),
+          OrderLineRecord(
+            id: 'li-6',
+            productId: 'p53',
+            name: 'Classmate Notebook',
+            variantLabel: '172 Pages',
+            categoryName: 'Stationery',
+            quantity: 1,
+            unitPricePaise: 5500,
+          ),
+        ],
+        subtotalPaise: 7500,
+        paisaOffsetPaise: 0,
+        totalPayablePaise: 7500,
+        utrNumber: '435711442290',
+        createdAt: now.subtract(const Duration(minutes: 9)),
+        hasDemoScreenshot: true,
+      ),
+      OrderRecord(
+        id: 'ord-demo-4',
+        orderCode: 'SS-2212-${slot.code}-004',
+        slotId: slot.id,
+        slotLabel: slot.label,
+        userId: 'demo-founder',
+        studentName: 'Nilay Raj',
+        studentPhone: '8920221807',
+        block: 'B',
+        floor: 3,
+        room: '304',
+        status: OrderStatus.pendingVerification,
+        oosPreference: OosPreference.refundUpi,
+        items: const [
+          OrderLineRecord(
+            id: 'li-7',
+            productId: 'p35',
+            name: 'Red Bull Energy',
+            variantLabel: '250ml',
+            categoryName: 'Cold Drinks & Energy',
+            quantity: 1,
+            unitPricePaise: 12500,
+          ),
+          OrderLineRecord(
+            id: 'li-8',
+            productId: 'c-demo-1',
+            name: 'USB-C Braided Cable 1m',
+            variantLabel: 'Custom · max ₹149',
+            categoryName: 'Custom Request',
+            quantity: 1,
+            unitPricePaise: 14900,
+            isCustom: true,
+            productUrl: 'https://www.zeptonow.com',
+          ),
+        ],
+        subtotalPaise: 27400,
+        paisaOffsetPaise: 0,
+        totalPayablePaise: 27400,
+        utrNumber: '435711887733',
+        createdAt: now.subtract(const Duration(minutes: 4)),
+        hasDemoScreenshot: true,
+      ),
+    ];
+  }
+
+  List<DeliverySlot> _recomputeSlots(
+    List<DeliverySlot> slots,
+    List<OrderRecord> orders,
+  ) {
+    return slots.map((slot) {
+      int verified = 0;
+      int pending = 0;
+      int vCount = 0;
+      int pCount = 0;
+      for (final o in orders) {
+        if (o.slotId != slot.id) continue;
+        if (o.status == OrderStatus.pendingVerification) {
+          pending += o.subtotalPaise;
+          pCount++;
+        } else if (o.status == OrderStatus.verifiedQueued ||
+            o.status == OrderStatus.slotLocked ||
+            o.status == OrderStatus.orderedOnPlatform ||
+            o.status == OrderStatus.outForDelivery ||
+            o.status == OrderStatus.delivered) {
+          verified += o.subtotalPaise;
+          vCount++;
+        }
+      }
+      return slot.copyWith(
+        verifiedTotalPaise: verified,
+        pendingTotalPaise: pending,
+        verifiedOrderCount: vCount,
+        pendingOrderCount: pCount,
+      );
+    }).toList();
+  }
+
+  // ---- Preferences & Auth ----
+
+  Future<void> toggleThemeMode() async {
+    final next =
+        state.themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    state = state.copyWith(themeMode: next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_themePrefKey, next == ThemeMode.dark);
+    } catch (_) {}
+  }
+
+  void signInDemo({required String email}) {
+    state = state.copyWith(
+      profile: UserProfile(
+        id: 'demo-founder',
+        role: UserRole.admin,
+        fullName: state.profile?.fullName ?? 'Nilay Raj',
+        phone: state.profile?.phone ?? '8920221807',
+        hostelBlock: state.profile?.hostelBlock ?? 'B',
+        floorNumber: state.profile?.floorNumber ?? 3,
+        roomNumber: state.profile?.roomNumber ?? '304',
+        defaultUpiId: state.profile?.defaultUpiId ?? AppConfig.defaultUpiId,
+        email: email.trim().isEmpty ? 'nilay@hostel.edu' : email.trim(),
+      ),
+      isOnboarded: true,
+    );
+  }
+
+  Future<void> signInLive({
+    required String email,
+    required String password,
+    required bool isSignUp,
+  }) async {
+    final repo = _repo;
+    if (repo == null) {
+      signInDemo(email: email);
+      return;
+    }
+    if (isSignUp) {
+      await repo.signUp(email: email, password: password);
+    } else {
+      await repo.signIn(email: email, password: password);
+    }
+    await loadLiveData();
+  }
+
+  Future<void> completeOnboarding({
+    required String fullName,
+    required String phone,
+    required String hostelBlock,
+    required int floorNumber,
+    required String roomNumber,
+    String? defaultUpiId,
+  }) async {
+    final repo = _repo;
+    if (repo == null) {
+      updateProfile(state.profile!.copyWith(
+        fullName: fullName,
+        phone: phone,
+        hostelBlock: hostelBlock,
+        floorNumber: floorNumber,
+        roomNumber: roomNumber,
+        defaultUpiId: defaultUpiId,
+      ));
+      return;
+    }
+    await repo.upsertProfile(
+      fullName: fullName,
+      phone: phone,
+      hostelBlock: hostelBlock,
+      floorNumber: floorNumber,
+      roomNumber: roomNumber,
+      defaultUpiId: defaultUpiId,
+    );
+    await loadLiveData();
+  }
+
+  Future<void> signOut() async {
+    _liveChannel?.unsubscribe();
+    await _repo?.signOut();
+    state = state.copyWith(clearProfile: true, isOnboarded: false);
+  }
+
+  void updateProfile(UserProfile updated) {
+    state = state.copyWith(profile: updated, isOnboarded: true);
+  }
+
+  void toggleDemoRole() {
+    final p = state.profile;
+    if (p == null) return;
+    state = state.copyWith(
+      profile: p.copyWith(
+        role: p.isAdmin ? UserRole.student : UserRole.admin,
+      ),
+    );
+  }
+
+  // ---- Cart ----
+
+  void setQty(String productId, int qty) {
+    final next = Map<String, int>.from(state.cart);
+    if (qty <= 0) {
+      next.remove(productId);
+    } else {
+      next[productId] = qty.clamp(1, 50);
+    }
+    state = state.copyWith(cart: next);
+  }
+
+  void increment(String productId) => setQty(productId, state.qtyOf(productId) + 1);
+
+  void decrement(String productId) => setQty(productId, state.qtyOf(productId) - 1);
+
+  void addCustomItem({
+    required String itemName,
+    String? brandDetails,
+    required int quantity,
+    required int maxBudgetPaise,
+    String? productUrl,
+  }) {
+    final draft = CustomItemDraft(
+      id: _uuid.v4(),
+      itemName: itemName.trim(),
+      brandDetails: brandDetails?.trim().isEmpty == true ? null : brandDetails?.trim(),
+      quantity: quantity.clamp(1, 20),
+      maxBudgetPaise: maxBudgetPaise,
+      productUrl: productUrl?.trim().isEmpty == true ? null : productUrl?.trim(),
+    );
+    state = state.copyWith(customItems: [...state.customItems, draft]);
+  }
+
+  void removeCustomItem(String id) {
+    state = state.copyWith(
+      customItems: state.customItems.where((c) => c.id != id).toList(),
+    );
+  }
+
+  void clearCart() {
+    state = state.copyWith(cart: const {}, customItems: const []);
+  }
+
+  // ---- Checkout & Order Submission ----
+
+  CheckoutIntent createCheckoutIntent() {
+    final slot = state.activeSlot;
+    final subtotal = state.cartSubtotalPaise;
+    var offset = 0;
+
+    if (state.settings.enablePaisaOffset && subtotal > 10) {
+      final activeAmounts = state.orders
+          .where((o) =>
+              o.slotId == slot.id &&
+              (o.status == OrderStatus.pendingVerification ||
+                  o.status == OrderStatus.verifiedQueued ||
+                  o.status == OrderStatus.slotLocked))
+          .map((o) => o.totalPayablePaise)
+          .toSet();
+      for (var i = 1; i <= 9; i++) {
+        if (!activeAmounts.contains(subtotal - i)) {
+          offset = i;
+          break;
+        }
+      }
+    }
+
+    final total = subtotal - offset;
+    final seq = state.seqCounter.toString().padLeft(3, '0');
+    final ist = nowIst();
+    final ddmm =
+        '${ist.day.toString().padLeft(2, '0')}${ist.month.toString().padLeft(2, '0')}';
+    final code = 'SS-$ddmm-${slot.code}-$seq';
+    final amStr = (total / 100.0).toStringAsFixed(2);
+    final upiUri =
+        'upi://pay?pa=${state.settings.merchantUpiId}&pn=${Uri.encodeComponent(state.settings.appName)}&am=$amStr&cu=INR&tn=$code';
+
+    return CheckoutIntent(
+      intentId: _uuid.v4(),
+      orderCode: code,
+      slotId: slot.id,
+      slotLabel: slot.label,
+      merchantUpiId: state.settings.merchantUpiId,
+      appName: state.settings.appName,
+      itemsSubtotalPaise: state.cartItems.fold(0, (s, i) => s + i.lineTotalPaise),
+      customBudgetPaise: state.customItems.fold(0, (s, c) => s + c.lineTotalPaise),
+      paisaOffsetPaise: offset,
+      totalPayablePaise: total,
+      upiUri: upiUri,
+      cutoffAt: slot.cutoffAt,
+      expiresAt: DateTime.now().add(const Duration(minutes: 15)),
+    );
+  }
+
+  Future<CheckoutIntent> createCheckoutIntentAsync() async {
+    final repo = _repo;
+    if (repo != null) {
+      return repo.createCheckoutIntent(
+        slotId: state.activeSlotId,
+        cartItems: state.cartItems,
+        customItems: state.customItems,
+      );
+    }
+    return createCheckoutIntent();
+  }
+
+  Future<OrderRecord> submitOrderAsync({
+    required CheckoutIntent intent,
+    required String rawUtr,
+    required OosPreference oosPreference,
+    Uint8List? screenshotBytes,
+    String? notes,
+  }) async {
+    final repo = _repo;
+    if (repo != null) {
+      String? screenshotPath;
+      if (screenshotBytes != null) {
+        screenshotPath = await repo.uploadPaymentScreenshot(
+          intentId: intent.intentId,
+          bytes: screenshotBytes,
+        );
+      }
+      final res = await repo.submitOrder(
+        intentId: intent.intentId,
+        utrNumber: rawUtr,
+        oosPreference: oosPreference,
+        screenshotPath: screenshotPath,
+        notes: notes,
+        idempotencyKey: _uuid.v4(),
+      );
+      await loadLiveData();
+      state = state.copyWith(cart: const {}, customItems: const []);
+      final createdId = res['order_id'] as String?;
+      return state.orders.firstWhere(
+        (o) => o.id == createdId,
+        orElse: () => OrderRecord(
+          id: createdId ?? _uuid.v4(),
+          orderCode: intent.orderCode,
+          slotId: intent.slotId,
+          slotLabel: intent.slotLabel,
+          userId: state.profile!.id,
+          studentName: state.profile!.fullName,
+          studentPhone: state.profile!.phone,
+          block: state.profile!.hostelBlock,
+          floor: state.profile!.floorNumber,
+          room: state.profile!.roomNumber,
+          status: OrderStatus.pendingVerification,
+          oosPreference: oosPreference,
+          items: const [],
+          subtotalPaise: intent.itemsSubtotalPaise + intent.customBudgetPaise,
+          paisaOffsetPaise: intent.paisaOffsetPaise,
+          totalPayablePaise: intent.totalPayablePaise,
+          utrNumber: rawUtr,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+    return submitOrder(
+      intent: intent,
+      rawUtr: rawUtr,
+      oosPreference: oosPreference,
+      screenshotBytes: screenshotBytes,
+      notes: notes,
+    );
+  }
+
+  /// Validates UTR format, uniqueness, and slot cutoff, returning the created order.
+  OrderRecord submitOrder({
+    required CheckoutIntent intent,
+    required String rawUtr,
+    required OosPreference oosPreference,
+    Uint8List? screenshotBytes,
+    String? notes,
+  }) {
+    final slot = state.slots.firstWhere((s) => s.id == intent.slotId);
+    if (!slot.isAcceptingOrders) {
+      throw StateError('Cutoff passed — ${slot.label} is now locked.');
+    }
+
+    final utr = rawUtr.replaceAll(RegExp(r'[^0-9]'), '');
+    if (utr.length != 12) {
+      throw ArgumentError('Enter the exact 12-digit UTR / UPI reference number.');
+    }
+    if (state.usedUtrs.contains(utr)) {
+      throw StateError('This 12-digit UTR has already been used. Contact admin if mistyped.');
+    }
+
+    final profile = state.profile!;
+    final lines = <OrderLineRecord>[
+      for (final ci in state.cartItems)
+        OrderLineRecord(
+          id: _uuid.v4(),
+          productId: ci.product.id,
+          name: ci.product.name,
+          variantLabel: ci.product.variantLabel,
+          categoryName: categoryNameOf(ci.product.categorySlug),
+          quantity: ci.quantity,
+          unitPricePaise: ci.product.mrpPaise,
+        ),
+      for (final c in state.customItems)
+        OrderLineRecord(
+          id: _uuid.v4(),
+          productId: 'custom-${c.id}',
+          name: c.itemName,
+          variantLabel:
+              'Custom${c.brandDetails != null ? ' · ${c.brandDetails}' : ''} · max ${formatRupees(c.maxBudgetPaise)}',
+          categoryName: 'Custom Request',
+          quantity: c.quantity,
+          unitPricePaise: c.maxBudgetPaise,
+          isCustom: true,
+          productUrl: c.productUrl,
+        ),
+    ];
+
+    final order = OrderRecord(
+      id: _uuid.v4(),
+      orderCode: intent.orderCode,
+      slotId: intent.slotId,
+      slotLabel: intent.slotLabel,
+      userId: profile.id,
+      studentName: profile.fullName,
+      studentPhone: profile.phone,
+      block: profile.hostelBlock,
+      floor: profile.floorNumber,
+      room: profile.roomNumber,
+      status: OrderStatus.pendingVerification,
+      oosPreference: oosPreference,
+      items: lines,
+      subtotalPaise: intent.itemsSubtotalPaise + intent.customBudgetPaise,
+      paisaOffsetPaise: intent.paisaOffsetPaise,
+      totalPayablePaise: intent.totalPayablePaise,
+      utrNumber: utr,
+      createdAt: DateTime.now(),
+      screenshotBytes: screenshotBytes,
+      notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
+    );
+
+    final nextOrders = [order, ...state.orders];
+    state = state.copyWith(
+      orders: nextOrders,
+      slots: _recomputeSlots(state.slots, nextOrders),
+      usedUtrs: {...state.usedUtrs, utr},
+      cart: const {},
+      customItems: const [],
+      seqCounter: state.seqCounter + 1,
+    );
+    return order;
+  }
+
+  // ---- Admin Actions ----
+
+  void adminVerifyOrder(String orderId, {required bool approve, String? reason}) {
+    final nextOrders = state.orders.map((o) {
+      if (o.id != orderId || o.status != OrderStatus.pendingVerification) return o;
+      final slot = state.slots.firstWhere((s) => s.id == o.slotId);
+      return o.copyWith(
+        status: approve
+            ? (slot.status == SlotStatus.open
+                ? OrderStatus.verifiedQueued
+                : OrderStatus.slotLocked)
+            : OrderStatus.rejected,
+        rejectionReason: approve ? null : (reason ?? 'UTR not found in bank app'),
+      );
+    }).toList();
+
+    state = state.copyWith(
+      orders: nextOrders,
+      slots: _recomputeSlots(state.slots, nextOrders),
+    );
+    _repo?.adminVerifyOrder(orderId: orderId, approve: approve, reason: reason);
+  }
+
+  void adminMarkOrderDelivered(String orderId) {
+    final nextOrders = state.orders.map((o) {
+      if (o.id != orderId) return o;
+      return o.copyWith(
+        status: OrderStatus.delivered,
+        items: o.items
+            .map((it) => it.status == ItemFulfillmentStatus.pending
+                ? it.copyWith(status: ItemFulfillmentStatus.fulfilled)
+                : it)
+            .toList(),
+      );
+    }).toList();
+    state = state.copyWith(
+      orders: nextOrders,
+      slots: _recomputeSlots(state.slots, nextOrders),
+    );
+    _repo?.adminMarkDelivered(orderId);
+  }
+
+  void adminMarkItemOos({
+    required String orderId,
+    required String itemId,
+    required bool refund,
+  }) {
+    var isCustom = false;
+    final nextOrders = state.orders.map((o) {
+      if (o.id != orderId) return o;
+      var delta = 0;
+      final updatedItems = o.items.map((it) {
+        if (it.id != itemId || it.status != ItemFulfillmentStatus.pending) return it;
+        isCustom = it.isCustom;
+        if (refund) delta += it.lineTotalPaise;
+        return it.copyWith(
+          status: refund
+              ? ItemFulfillmentStatus.oosRefundPending
+              : ItemFulfillmentStatus.oosSwapped,
+        );
+      }).toList();
+      return o.copyWith(
+        items: updatedItems,
+        refundDuePaise: o.refundDuePaise + delta,
+      );
+    }).toList();
+    state = state.copyWith(orders: nextOrders);
+    _repo?.adminMarkItemOos(isCustom: isCustom, itemId: itemId, refund: refund);
+  }
+
+  Future<void> adminToggleBuyCheck(String slotId, String productId) async {
+    final key = '$slotId::$productId';
+    final next = Set<String>.from(state.buyChecklistKeys);
+    final checkedNow = !next.contains(key);
+    if (checkedNow) {
+      next.add(key);
+    } else {
+      next.remove(key);
+    }
+    state = state.copyWith(buyChecklistKeys: next);
+    if (_repo != null) {
+      await _repo!.adminToggleBuyCheck(
+        slotId: slotId,
+        productId: productId,
+        isChecked: checkedNow,
+      );
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_buyCheckPrefKey, next.toList());
+    } catch (_) {}
+  }
+
+  List<BuyListAggregate> buyListForSlot(String slotId) {
+    final counts = <String, int>{};
+    final orderSets = <String, Set<String>>{};
+    final sample = <String, OrderLineRecord>{};
+
+    for (final o in state.orders) {
+      if (o.slotId != slotId) continue;
+      if (o.status != OrderStatus.verifiedQueued &&
+          o.status != OrderStatus.slotLocked &&
+          o.status != OrderStatus.orderedOnPlatform &&
+          o.status != OrderStatus.outForDelivery) {
+        continue;
+      }
+      for (final it in o.items) {
+        if (it.isCustom) continue;
+        if (it.status == ItemFulfillmentStatus.oosRefundPending ||
+            it.status == ItemFulfillmentStatus.oosRefunded) {
+          continue;
+        }
+        counts[it.productId] = (counts[it.productId] ?? 0) + it.quantity;
+        orderSets.putIfAbsent(it.productId, () => <String>{}).add(o.id);
+        sample[it.productId] = it;
+      }
+    }
+
+    final list = counts.entries.map((e) {
+      final it = sample[e.key]!;
+      return BuyListAggregate(
+        productId: e.key,
+        name: it.name,
+        variantLabel: it.variantLabel,
+        categoryName: it.categoryName,
+        unitPricePaise: it.unitPricePaise,
+        totalQty: e.value,
+        orderCount: orderSets[e.key]?.length ?? 1,
+        isChecked: state.buyChecklistKeys.contains('$slotId::${e.key}'),
+      );
+    }).toList()
+      ..sort((a, b) {
+        final c = a.categoryName.compareTo(b.categoryName);
+        return c != 0 ? c : a.name.compareTo(b.name);
+      });
+    return list;
+  }
+
+  void adminUpdateSlotMinPool(String slotId, int minPoolPaise) {
+    state = state.copyWith(
+      slots: state.slots
+          .map((s) => s.id == slotId ? s.copyWith(minPoolPaise: minPoolPaise) : s)
+          .toList(),
+    );
+    _repo?.adminUpdateSlotMinPool(slotId, minPoolPaise);
+  }
+
+  void adminSetSlotStatus(String slotId, SlotStatus status) {
+    final nextSlots = state.slots.map((s) {
+      if (s.id != slotId) return s;
+      return s.copyWith(
+        status: status,
+        manualOverride: true,
+        cutoffAt: status == SlotStatus.open && DateTime.now().isAfter(s.cutoffAt)
+            ? DateTime.now().add(const Duration(minutes: 20))
+            : s.cutoffAt,
+      );
+    }).toList();
+
+    final nextOrders = state.orders.map((o) {
+      if (o.slotId != slotId) return o;
+      if (status == SlotStatus.locked && o.status == OrderStatus.verifiedQueued) {
+        return o.copyWith(status: OrderStatus.slotLocked);
+      }
+      if (status == SlotStatus.ordered &&
+          (o.status == OrderStatus.verifiedQueued || o.status == OrderStatus.slotLocked)) {
+        return o.copyWith(status: OrderStatus.orderedOnPlatform);
+      }
+      if (status == SlotStatus.delivering &&
+          (o.status == OrderStatus.orderedOnPlatform ||
+              o.status == OrderStatus.slotLocked ||
+              o.status == OrderStatus.verifiedQueued)) {
+        return o.copyWith(status: OrderStatus.outForDelivery);
+      }
+      return o;
+    }).toList();
+
+    state = state.copyWith(
+      slots: _recomputeSlots(nextSlots, nextOrders),
+      orders: nextOrders,
+    );
+    _repo?.adminSetSlotStatus(slotId, status);
+  }
+
+  String adminRolloverSlot(String fromSlotId, String toSlotId) {
+    final pending = state.orders
+        .where((o) => o.slotId == fromSlotId && o.status == OrderStatus.pendingVerification)
+        .length;
+    if (pending > 0) {
+      throw StateError('Verify or reject $pending pending order(s) first.');
+    }
+    final dest = state.slots.firstWhere((s) => s.id == toSlotId);
+    final src = state.slots.firstWhere((s) => s.id == fromSlotId);
+    var moved = 0;
+    final nextOrders = state.orders.map((o) {
+      if (o.slotId != fromSlotId) return o;
+      if (o.status == OrderStatus.verifiedQueued || o.status == OrderStatus.slotLocked) {
+        moved++;
+        return o.copyWith(
+          slotId: dest.id,
+          slotLabel: dest.label,
+          originalSlotLabel: src.label,
+          status: OrderStatus.verifiedQueued,
+        );
+      }
+      return o;
+    }).toList();
+
+    final nextSlots = state.slots.map((s) {
+      if (s.id == fromSlotId) return s.copyWith(status: SlotStatus.completed);
+      return s;
+    }).toList();
+
+    state = state.copyWith(
+      orders: nextOrders,
+      slots: _recomputeSlots(nextSlots, nextOrders),
+      activeSlotId: dest.id,
+    );
+    return 'Rolled $moved verified order(s) to ${dest.label}';
+  }
+
+  int adminCancelSlotForRefund(String slotId) {
+    var flagged = 0;
+    final nextOrders = state.orders.map((o) {
+      if (o.slotId != slotId) return o;
+      if (o.status == OrderStatus.verifiedQueued || o.status == OrderStatus.slotLocked) {
+        flagged++;
+        return o.copyWith(
+          status: OrderStatus.cancelledRefundPending,
+          refundDuePaise: o.totalPayablePaise,
+          rejectionReason: 'Slot below minimum threshold',
+        );
+      }
+      return o;
+    }).toList();
+    final nextSlots = state.slots
+        .map((s) => s.id == slotId ? s.copyWith(status: SlotStatus.cancelled) : s)
+        .toList();
+    state = state.copyWith(
+      orders: nextOrders,
+      slots: _recomputeSlots(nextSlots, nextOrders),
+    );
+    return flagged;
+  }
+
+  void adminToggleProductStock(String productId) {
+    bool newInStock = true;
+    state = state.copyWith(
+      products: state.products.map((p) {
+        if (p.id != productId) return p;
+        newInStock = !p.inStock;
+        return p.copyWith(inStock: newInStock);
+      }).toList(),
+    );
+    _repo?.adminToggleProductStock(productId, newInStock);
+  }
+
+  void adminUpsertProduct(Product product) {
+    final idx = state.products.indexWhere((p) => p.id == product.id);
+    final next = List<Product>.from(state.products);
+    if (idx >= 0) {
+      next[idx] = product;
+    } else {
+      next.insert(0, product);
+    }
+    state = state.copyWith(products: next);
+  }
+
+  void adminUpdateSettings(AppSettings next) {
+    final offsetChanged = next.enablePaisaOffset != state.settings.enablePaisaOffset;
+    state = state.copyWith(settings: next);
+    if (offsetChanged) {
+      _repo?.adminUpdatePaisaOffset(next.enablePaisaOffset);
+    }
+  }
+
+  int adminImportCsv(List<int> bytes) {
+    final raw = utf8.decode(bytes);
+    final rows = Csv().decode(raw);
+    if (rows.length < 2) throw FormatException('CSV has no product rows.');
+    final header = rows.first.map((h) => h.toString().trim().toLowerCase()).toList();
+    int col(String name) => header.indexOf(name);
+    final skuIdx = col('sku_code');
+    final catIdx = col('category_slug');
+    final nameIdx = col('name');
+    final varIdx = col('variant_label');
+    final brandIdx = col('brand');
+    final mrpIdx = col('mrp_rupees');
+    final stockIdx = col('in_stock');
+    if (skuIdx < 0 || catIdx < 0 || nameIdx < 0 || mrpIdx < 0) {
+      throw FormatException('Required columns: sku_code, category_slug, name, mrp_rupees');
+    }
+
+    final map = {for (final p in state.products) p.skuCode: p};
+    var count = 0;
+    for (final r in rows.skip(1)) {
+      if (r.length <= math.max(skuIdx, mrpIdx)) continue;
+      final sku = r[skuIdx].toString().trim().toUpperCase();
+      if (sku.isEmpty) continue;
+      final mrpRupees = double.tryParse(r[mrpIdx].toString().trim()) ?? 0;
+      if (mrpRupees <= 0) continue;
+      final existing = map[sku];
+      map[sku] = Product(
+        id: existing?.id ?? _uuid.v4(),
+        skuCode: sku,
+        categorySlug: r[catIdx].toString().trim(),
+        name: r[nameIdx].toString().trim(),
+        variantLabel: varIdx >= 0 ? r[varIdx].toString().trim() : 'Standard',
+        brand: brandIdx >= 0 ? r[brandIdx].toString().trim() : '',
+        mrpPaise: (mrpRupees * 100).round(),
+        inStock: stockIdx >= 0
+            ? r[stockIdx].toString().trim().toLowerCase() != 'false'
+            : true,
+      );
+      count++;
+    }
+    state = state.copyWith(products: map.values.toList());
+    return count;
+  }
+
+  String buildOrdersCsv({String? slotId}) {
+    final headers = [
+      'Order Code',
+      'Slot',
+      'Status',
+      'Student',
+      'Phone',
+      'Hostel Name',
+      'Floor',
+      'Room',
+      'OOS Pref',
+      'UTR',
+      'Items',
+      'Subtotal (INR)',
+      'Total Paid (INR)',
+      'Refund Due (INR)',
+    ];
+    final rows = <List<dynamic>>[headers];
+    for (final o in state.orders) {
+      if (slotId != null && o.slotId != slotId) continue;
+      final itemsText = o.items.map((i) => '${i.quantity}x ${i.name} (${i.variantLabel})').join(' | ');
+      rows.add([
+        sanitizeCsvCell(o.orderCode),
+        sanitizeCsvCell(o.slotLabel),
+        sanitizeCsvCell(o.status.label),
+        sanitizeCsvCell(o.studentName),
+        sanitizeCsvCell(o.studentPhone),
+        sanitizeCsvCell(o.block),
+        o.floor,
+        sanitizeCsvCell(o.room),
+        sanitizeCsvCell(o.oosPreference.shortLabel),
+        sanitizeCsvCell("'${o.utrNumber}"),
+        sanitizeCsvCell(itemsText),
+        (o.subtotalPaise / 100.0).toStringAsFixed(2),
+        (o.totalPayablePaise / 100.0).toStringAsFixed(2),
+        (o.refundDuePaise / 100.0).toStringAsFixed(2),
+      ]);
+    }
+    return Csv().encode(rows);
+  }
+}

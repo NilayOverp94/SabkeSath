@@ -1,0 +1,69 @@
+sku_code,category_slug,name,variant_label,brand,mrp_rupees,in_stock,sort_order,cost_estimate_rupees,platform_source
+LAYS-MM-48G,chips-namkeen,Lay's India's Magic Masala,48g,Lay's,20,true,1,,either
+LAYS-CS-48G,chips-namkeen,Lay's Classic Salted,48g,Lay's,20,true,2,,either
+LAYS-SC-48G,chips-namkeen,Lay's American Style Cream & Onion,48g,Lay's,20,true,3,,either
+LAYS-ST-48G,chips-namkeen,Lay's Spanish Tomato Tango,48g,Lay's,20,true,4,,either
+LAYS-MM-90G,chips-namkeen,Lay's India's Magic Masala,90g,Lay's,40,true,5,,either
+KURK-MM-75G,chips-namkeen,Kurkure Masala Munch,75g,Kurkure,20,true,6,,either
+KURK-GC-75G,chips-namkeen,Kurkure Green Chutney,75g,Kurkure,20,true,7,,either
+BING-MC-46G,chips-namkeen,Bingo! Mad Angles Achaari Masti,46g,Bingo!,20,true,8,,either
+DORT-NC-44G,chips-namkeen,Doritos Nacho Cheese,44g,Doritos,20,true,9,,either
+DORT-SC-44G,chips-namkeen,Doritos Sweet Chilli,44g,Doritos,20,true,10,,either
+HALD-AB-150G,chips-namkeen,Haldiram's Aloo Bhujia,150g,Haldiram's,55,true,11,,either
+HALD-MB-150G,chips-namkeen,Haldiram's Moong Dal,150g,Haldiram's,55,true,12,,either
+BIKJ-BJ-200G,chips-namkeen,Bikaji Bhujia,200g,Bikaji,65,true,13,,either
+ACT2-BP-70G,chips-namkeen,Act II Golden Sizzle Popcorn,70g,Act II,20,true,14,,either
+OREO-VN-120G,biscuits-chocolates,Cadbury Oreo Vanilla Creme,120g,Oreo,35,true,1,,either
+OREO-CH-120G,biscuits-chocolates,Cadbury Oreo Chocolate Creme,120g,Oreo,35,true,2,,either
+DRKF-CH-75G,biscuits-chocolates,Sunfeast Dark Fantasy Choco Fills,75g,Dark Fantasy,40,true,3,,either
+BRTN-GD-100G,biscuits-chocolates,Britannia Good Day Cashew,100g,Britannia,25,true,4,,either
+BRTN-BR-150G,biscuits-chocolates,Britannia Bourbon,150g,Britannia,35,true,5,,either
+PRLG-GL-130G,biscuits-chocolates,Parle-G Gold Biscuits,130g,Parle,20,true,6,,either
+BRTN-JM-100G,biscuits-chocolates,Britannia Jim Jam,100g,Britannia,35,true,7,,either
+HNSC-CC-100G,biscuits-chocolates,Hide & Seek Chocolate Chip,100g,Parle,35,true,8,,either
+CDBY-DM-50G,biscuits-chocolates,Cadbury Dairy Milk,50g,Cadbury,45,true,9,,either
+CDBY-SK-60G,biscuits-chocolates,Cadbury Dairy Milk Silk,60g,Cadbury,80,true,10,,either
+KIKT-4F-38G,biscuits-chocolates,Nestle KitKat 4 Finger,38.5g,Nestle,30,true,11,,either
+CDBY-5S-40G,biscuits-chocolates,Cadbury 5 Star,40g,Cadbury,20,true,12,,either
+SNKR-CH-45G,biscuits-chocolates,Snickers Peanut Chocolate Bar,45g,Snickers,40,true,13,,either
+CDBY-PK-28G,biscuits-chocolates,Cadbury Perk,28g,Cadbury,15,true,14,,either
+COKE-CAN-300ML,cold-drinks-energy,Coca-Cola Original Can,300ml,Coca-Cola,40,true,1,,either
+COKE-ZR-300ML,cold-drinks-energy,Coca-Cola Zero Sugar Can,300ml,Coca-Cola,40,true,2,,either
+THMP-PET-750ML,cold-drinks-energy,Thums Up PET Bottle,750ml,Thums Up,45,true,3,,either
+SPRT-PET-750ML,cold-drinks-energy,Sprite PET Bottle,750ml,Sprite,45,true,4,,either
+PEPS-CAN-250ML,cold-drinks-energy,Pepsi Original Can,250ml,Pepsi,35,true,5,,either
+MDEW-PET-750ML,cold-drinks-energy,Mountain Dew PET Bottle,750ml,Mountain Dew,45,true,6,,either
+REDB-ORG-250ML,cold-drinks-energy,Red Bull Energy Drink,250ml,Red Bull,125,true,7,,either
+MNST-GRN-350ML,cold-drinks-energy,Monster Energy Green,350ml,Monster,125,true,8,,either
+STNG-RED-250ML,cold-drinks-energy,Sting Energy Berry,250ml,Sting,20,true,9,,either
+AMUL-KL-200ML,cold-drinks-energy,Amul Kool Rose Milk,200ml,Amul,25,true,10,,either
+NESC-CF-180ML,cold-drinks-energy,Nescafe Cold Coffee Can,180ml,Nescafe,40,true,11,,either
+PBKR-LS-200ML,cold-drinks-energy,Paper Boat Aamras,200ml,Paper Boat,25,true,12,,either
+BISL-WT-1L,cold-drinks-energy,Bisleri Mineral Water,1L,Bisleri,20,true,13,,either
+ORS-AP-200ML,cold-drinks-energy,Electral / ORSL Apple Drink,200ml,ORSL,35,true,14,,either
+MAGI-MS-70G,instant-food-midnight,Maggi 2-Minute Masala Noodles,70g,Maggi,14,true,1,,either
+MAGI-MS-280G,instant-food-midnight,Maggi Masala Noodles (4-Pack),280g,Maggi,56,true,2,,either
+YIPP-MS-60G,instant-food-midnight,Sunfeast YiPPee! Magic Masala,60g,YiPPee!,15,true,3,,either
+CNMN-SP-70G,instant-food-midnight,Nissin Cup Noodles Mazedaar Masala,70g,Nissin,50,true,4,,either
+CNMN-CH-70G,instant-food-midnight,Nissin Cup Noodles Spiced Chicken,70g,Nissin,55,true,5,,either
+SMYG-BD-140G,instant-food-midnight,Samyang Buldak Hot Chicken Ramen,140g,Samyang,140,true,6,,either
+KNOR-TS-43G,instant-food-midnight,Knorr Classic Thick Tomato Soup,43g,Knorr,55,true,7,,either
+MTR-PH-80G,instant-food-midnight,MTR 3-Minute Breakfast Poha,80g,MTR,40,true,8,,either
+PINT-PB-350G,instant-food-midnight,Pintola Classic Peanut Butter Creamy,350g,Pintola,149,true,9,,either
+KISS-BR-400G,instant-food-midnight,Britannia White Sandwich Bread,400g,Britannia,45,true,10,,either
+CLSM-NB-172P,stationery,Classmate Single-Line Notebook,172 Pages,Classmate,55,true,1,,either
+CLSM-NB-300P,stationery,Classmate Spiral Notebook (A4),300 Pages,Classmate,120,true,2,,either
+REYN-TX-1PK,stationery,Reynolds Trimax Blue Gel Pen,Single,Reynolds,60,true,3,,either
+PENT-BL-5PK,stationery,Pentonic Ball Pen Blue,Pack of 5,Pentonic,50,true,4,,either
+CMLN-HL-1PK,stationery,Camlin Fluorescent Highlighter Yellow,Single,Camlin,25,true,5,,either
+STKY-NT-100,stationery,Sticky Notes 3x3 Neon Pad,100 Sheets,Oddy,40,true,6,,either
+A4PR-SH-50,stationery,JK Copier A4 Printer Paper,50 Sheets,JK Paper,55,true,7,,either
+FEVS-GL-15G,stationery,Fevistik Glue Stick,15g,Pidilite,40,true,8,,either
+COLG-TP-100G,daily-essentials,Colgate Strong Teeth Toothpaste,100g,Colgate,65,true,1,,either
+ORLB-TB-1PK,daily-essentials,Oral-B Sensitive Soft Toothbrush,Single,Oral-B,35,true,2,,either
+DETL-SP-75G,daily-essentials,Dettol Original Soap Bar,75g,Dettol,40,true,3,,either
+DTOL-HW-200ML,daily-essentials,Dettol Handwash Pump Original,200ml,Dettol,99,true,4,,either
+ORGM-TS-100,daily-essentials,Origami Face Tissue Box,100 Pulls,Origami,85,true,5,,either
+DURC-AA-4PK,daily-essentials,Duracell Ultra AA Batteries,Pack of 4,Duracell,120,true,6,,either
+HDNS-SH-180ML,daily-essentials,Head & Shoulders Cool Menthol,180ml,H&S,185,true,7,,either
+NIVA-LB-4.8G,daily-essentials,Nivea Original Care Lip Balm,4.8g,Nivea,140,true,8,,either
