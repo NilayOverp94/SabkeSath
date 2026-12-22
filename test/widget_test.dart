@@ -8,7 +8,8 @@ void main() {
   testWidgets('SabkeSath boots cleanly to live slot board', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: SabkeSathApp()));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('SabkeSath'), findsWidgets);
+    expect(find.text('DROP TO ROOM'), findsOneWidget);
+    expect(find.text('TIME LEFT'), findsOneWidget);
   });
 
   test('Catalog has 62 SKUs after removing the 6 excluded items', () {

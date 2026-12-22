@@ -293,8 +293,10 @@ class _VerifyTab extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
         SabkeCard(
-          padding: const EdgeInsets.all(14),
-          child: SlotProgressBar(slot: state.activeSlot),
+          padding: const EdgeInsets.all(16),
+          color: c.heroSurface,
+          borderColor: c.heroSurface,
+          child: SlotProgressBar(slot: state.activeSlot, onDark: true),
         ),
         const SizedBox(height: 14),
         if (pending.isEmpty)

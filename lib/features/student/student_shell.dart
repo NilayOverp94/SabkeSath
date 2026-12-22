@@ -1,8 +1,7 @@
-import 'dart:math' as math;
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/motion/app_motion.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
@@ -24,12 +23,15 @@ class StudentShell extends ConsumerWidget {
     final state = ref.watch(sabkeProvider);
     final idx = navigationShell.currentIndex;
     final showCartBar = state.cartCount > 0 && idx < 2;
+    final hasActiveOrder = state.orders.any(
+      (o) => o.userId == state.profile?.id && o.isActive,
+    );
 
     const tabs = [
-      (Icons.bolt_rounded, 'Drops'),
-      (Icons.grid_view_rounded, 'Catalog'),
-      (Icons.receipt_long_rounded, 'Orders'),
-      (Icons.person_outline_rounded, 'Profile'),
+      (Icons.home_rounded, Icons.home_outlined, 'Home'),
+      (Icons.grid_view_rounded, Icons.grid_view_outlined, 'Browse'),
+      (Icons.receipt_long_rounded, Icons.receipt_long_outlined, 'Orders'),
+      (Icons.person_rounded, Icons.person_outline_rounded, 'Account'),
     ];
 
     return ResponsiveFrame(
@@ -39,7 +41,7 @@ class StudentShell extends ConsumerWidget {
         body: Stack(
           children: [
             navigationShell,
-            // Spring-rising floating Cart bar
+            // Iconic emerald floating Cart Pill
             Positioned(
               left: 16,
               right: 16,
@@ -49,7 +51,7 @@ class StudentShell extends ConsumerWidget {
                     ? Duration.zero
                     : const Duration(milliseconds: 380),
                 curve: AppMotion.easeOutExpo,
-                offset: showCartBar ? Offset.zero : const Offset(0, 1.4),
+                offset: showCartBar ? Offset.zero : const Offset(0, 1.5),
                 child: AnimatedOpacity(
                   duration: const Duration(milliseconds: 220),
                   opacity: showCartBar ? 1 : 0,
@@ -58,35 +60,34 @@ class StudentShell extends ConsumerWidget {
                     child: PressScale(
                       onTap: () => context.push('/checkout'),
                       child: Container(
-                        height: 58,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        height: 60,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         decoration: BoxDecoration(
-                          color: c.ink,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: c.isDark ? c.borderStrong : c.ink,
-                            width: 1,
-                          ),
+                          color: c.brand,
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: c.floatingShadow,
                         ),
                         child: Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
+                              width: 36,
+                              height: 36,
                               decoration: BoxDecoration(
-                                color: c.brand,
-                                borderRadius: BorderRadius.circular(7),
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(11),
                               ),
-                              child: RollingInt(
-                                value: state.cartCount,
-                                duration: const Duration(milliseconds: 260),
-                                builder: (_, v) => Text(
-                                  '$v',
-                                  style: SabkeTheme.mono(
-                                    context,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                              child: Center(
+                                child: RollingInt(
+                                  value: state.cartCount,
+                                  duration: const Duration(milliseconds: 260),
+                                  builder: (_, v) => Text(
+                                    '$v',
+                                    style: SabkeTheme.mono(
+                                      context,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -103,34 +104,47 @@ class StudentShell extends ConsumerWidget {
                                     formatRupees(v),
                                     style: SabkeTheme.mono(
                                       context,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: c.surface,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
                                     ),
                                   ),
                                 ),
                                 Text(
-                                  'Exact MRP · ${state.activeSlot.code} drop',
+                                  '${state.cartCount} item${state.cartCount == 1 ? '' : 's'} · ${state.activeSlot.code} drop',
                                   style: TextStyle(
-                                    fontSize: 11,
-                                    color: c.surface.withValues(alpha: 0.72),
-                                    fontWeight: FontWeight.w500,
+                                    fontSize: 11.5,
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],
                             ),
                             const Spacer(),
-                            Text(
-                              'Checkout',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: c.surface,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 13, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'View Cart',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: c.brand,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Icon(Icons.arrow_forward_rounded,
+                                      size: 16, color: c.brand),
+                                ],
                               ),
                             ),
-                            const SizedBox(width: 4),
-                            Icon(Icons.arrow_forward_rounded,
-                                size: 17, color: c.surface),
                           ],
                         ),
                       ),
@@ -145,76 +159,89 @@ class StudentShell extends ConsumerWidget {
           decoration: BoxDecoration(
             color: c.surface,
             border: Border(top: BorderSide(color: c.border, width: 1)),
+            boxShadow: c.isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 16,
+                      offset: const Offset(0, -4),
+                    ),
+                  ],
           ),
           child: SafeArea(
             top: false,
             child: SizedBox(
-              height: 62,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final tabW = constraints.maxWidth / tabs.length;
-                  return Stack(
-                    children: [
-                      // Framer layoutId-style sliding top hairline indicator
-                      AnimatedPositioned(
-                        duration: AppMotion.reduced(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 280),
-                        curve: AppMotion.easeOutExpo,
-                        left: math.max(0, idx) * tabW + tabW * 0.28,
-                        top: 0,
-                        width: tabW * 0.44,
-                        height: 2.5,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: c.brand,
-                            borderRadius: const BorderRadius.vertical(
-                              bottom: Radius.circular(3),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          for (var i = 0; i < tabs.length; i++)
-                            Expanded(
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  navigationShell.goBranch(
-                                    i,
-                                    initialLocation: i == idx,
-                                  );
-                                },
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      tabs[i].$1,
-                                      size: 21,
-                                      color: i == idx ? c.ink : c.inkMuted,
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      tabs[i].$2,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: i == idx
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                        color: i == idx ? c.ink : c.inkMuted,
+              height: 66,
+              child: Row(
+                children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          navigationShell.goBranch(
+                            i,
+                            initialLocation: i == idx,
+                          );
+                        },
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 240),
+                              curve: AppMotion.easeOutExpo,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: i == idx
+                                    ? c.brandSoft
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Icon(
+                                    i == idx ? tabs[i].$1 : tabs[i].$2,
+                                    size: 22,
+                                    color: i == idx ? c.brand : c.inkMuted,
+                                  ),
+                                  if (i == 2 && hasActiveOrder && i != idx)
+                                    Positioned(
+                                      right: -2,
+                                      top: -1,
+                                      child: Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: BoxDecoration(
+                                          color: c.amberFill,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                              color: c.surface, width: 1.2),
+                                        ),
                                       ),
                                     ),
-                                  ],
-                                ),
+                                ],
                               ),
                             ),
-                        ],
+                            const SizedBox(height: 3),
+                            Text(
+                              tabs[i].$3,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: i == idx
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: i == idx ? c.ink : c.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  );
-                },
+                    ),
+                ],
               ),
             ),
           ),

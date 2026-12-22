@@ -1,7 +1,8 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/config/app_config.dart';
 import '../../core/data/seed_catalog.dart';
 import '../../core/models/models.dart';
@@ -11,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/sabke_widgets.dart';
+import 'product_detail_sheet.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -37,6 +39,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.dispose();
   }
 
+  Product? _representativeFor(List<Product> products, String slug) {
+    final matching = products.where((p) => p.categorySlug == slug).toList();
+    return matching.isEmpty ? null : matching.first;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -47,30 +54,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isClosed = remaining.isNegative || slot.status != SlotStatus.open;
 
     final myActiveOrders = state.orders
-        .where((o) =>
-            o.userId == state.profile?.id && o.isActive)
+        .where((o) => o.userId == state.profile?.id && o.isActive)
         .toList();
+
+    // Curated "Popular in Hostel" merchandising shelf
+    const featuredSkus = [
+      'LAYS-MM-48G',
+      'MAGI-MS-70G',
+      'COKE-CAN-300ML',
+      'OREO-VN-120G',
+      'REDB-ORG-250ML',
+      'CDBY-SK-60G',
+      'KURK-MM-75G',
+      'MDEW-PET-750ML',
+    ];
+    final favorites = [
+      for (final sku in featuredSkus)
+        ...state.products.where((p) => p.skuCode == sku && p.inStock),
+    ];
 
     return SafeArea(
       child: ListView(
         padding: EdgeInsets.fromLTRB(
           16,
-          14,
+          12,
           16,
-          state.cartCount > 0 ? 92 : 28,
+          state.cartCount > 0 ? 96 : 28,
         ),
         children: [
-          // Top editorial bar
+          // Top delivery address & utility header
           StaggerReveal(
             index: 0,
             child: Row(
               children: [
                 Container(
-                  width: 34,
-                  height: 34,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
                     color: c.brand,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Center(
                     child: Text(
@@ -78,7 +100,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
-                        fontSize: 17,
+                        fontSize: 19,
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -89,39 +111,108 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        state.settings.appName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.text.titleMedium?.copyWith(height: 1.1),
+                      Row(
+                        children: [
+                          Text(
+                            'DROP TO ROOM',
+                            style: context.text.labelSmall?.copyWith(
+                              fontSize: 9.5,
+                              color: c.brand,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                          if (AppConfig.isDemoMode) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: c.amberSoft,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'DEMO',
+                                style: TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: c.amber,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
+                      const SizedBox(height: 1),
                       Text(
                         state.profile != null
-                            ? '${state.profile!.roomTag} · Exact MRP'
-                            : 'Hostel pooled drops',
+                            ? '${state.profile!.hostelBlock} · Room ${state.profile!.roomNumber}'
+                            : state.settings.appName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: context.text.bodySmall?.copyWith(fontSize: 11.5),
+                        style: context.text.titleMedium?.copyWith(height: 1.15),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                if (AppConfig.isDemoMode)
-                  StatusPill(
-                    label: 'Demo',
-                    bg: c.surfaceSunken,
-                    fg: c.inkSecondary,
+                if (state.profile?.isAdmin == true) ...[
+                  PressScale(
+                    onTap: () => context.push('/admin'),
+                    child: Container(
+                      height: 38,
+                      padding: const EdgeInsets.symmetric(horizontal: 11),
+                      decoration: BoxDecoration(
+                        color: c.ink,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.shield_outlined,
+                              size: 15, color: c.surface),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Admin',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: c.surface,
+                            ),
+                          ),
+                          if (state.pendingVerifyCount > 0) ...[
+                            const SizedBox(width: 5),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: c.amberFill,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                '${state.pendingVerifyCount}',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
-                const SizedBox(width: 6),
+                  const SizedBox(width: 6),
+                ],
                 PressScale(
-                  onTap: () => ref.read(sabkeProvider.notifier).toggleThemeMode(),
+                  onTap: () =>
+                      ref.read(sabkeProvider.notifier).toggleThemeMode(),
                   child: Container(
-                    width: 36,
-                    height: 36,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       color: c.surface,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(11),
                       border: Border.all(color: c.border, width: 1),
                     ),
                     child: Icon(
@@ -137,42 +228,127 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
 
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
 
-          // Hero live drop card
+          // Instant quick-commerce search trigger pill
           StaggerReveal(
             index: 1,
-            child: SabkeCard(
+            child: PressScale(
+              scale: 0.985,
+              onTap: () => context.go('/catalog'),
+              child: Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.border, width: 1),
+                  boxShadow: c.cardShadow,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.search_rounded, size: 20, color: c.inkMuted),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Search "spicy", "all nighter", "maggi"...',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: c.inkMuted,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: c.brandSoft,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'EXACT MRP',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: c.brand,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // Flagship dark Hero Drop Card (bold contrast, zero gradients)
+          StaggerReveal(
+            index: 2,
+            child: Container(
               padding: const EdgeInsets.all(18),
-              borderColor: isUrgent ? c.amber.withValues(alpha: 0.45) : c.border,
+              decoration: BoxDecoration(
+                color: c.heroSurface,
+                borderRadius: BorderRadius.circular(SabkeRadii.hero),
+                boxShadow: c.floatingShadow,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      StatusPill(
-                        label: isClosed
-                            ? 'Slot locked'
-                            : (isUrgent ? 'Closing soon' : 'Pool open'),
-                        bg: isClosed
-                            ? c.surfaceSunken
-                            : (isUrgent ? c.amberSoft : c.brandSoft),
-                        fg: isClosed
-                            ? c.inkSecondary
-                            : (isUrgent ? c.amber : c.brand),
-                        dotColor: isClosed
-                            ? c.inkMuted
-                            : (isUrgent ? c.amberFill : c.brand),
-                        pulse: !isClosed,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 4.5),
+                        decoration: BoxDecoration(
+                          color: isClosed
+                              ? Colors.white.withValues(alpha: 0.12)
+                              : (isUrgent
+                                  ? const Color(0xFFF97316).withValues(alpha: 0.22)
+                                  : const Color(0xFF22C55E).withValues(alpha: 0.2)),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            BreathingDot(
+                              color: isClosed
+                                  ? const Color(0xFF9CA3AF)
+                                  : (isUrgent
+                                      ? const Color(0xFFFB923C)
+                                      : const Color(0xFF22C55E)),
+                              size: 6,
+                              active: !isClosed,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              isClosed
+                                  ? 'Locked'
+                                  : (isUrgent ? 'Closing soon' : 'Pool live'),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: isClosed
+                                    ? const Color(0xFFD1D5DB)
+                                    : (isUrgent
+                                        ? const Color(0xFFFB923C)
+                                        : const Color(0xFF4ADE80)),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const Spacer(),
                       Text(
                         'Locks ${formatIstTime(slot.cutoffAt)}',
-                        style: SabkeTheme.mono(
-                          context,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: c.inkSecondary,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: c.heroMuted,
                         ),
                       ),
                     ],
@@ -187,12 +363,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           children: [
                             Text(
                               slot.label,
-                              style: context.text.headlineSmall,
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.6,
+                                color: c.heroInk,
+                              ),
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'No delivery fee · No surge · Zero handling',
-                              style: context.text.bodySmall,
+                              '₹0 delivery · ₹0 handling · ₹0 surge',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: c.heroMuted,
+                              ),
                             ),
                           ],
                         ),
@@ -201,90 +386,97 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            'FREEZES IN',
-                            style: context.text.labelSmall?.copyWith(fontSize: 9.5),
+                            'TIME LEFT',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.7,
+                              color: c.heroMuted,
+                            ),
                           ),
                           const SizedBox(height: 2),
                           FlipText(
-                            text: isClosed ? '00:00' : formatCountdown(remaining),
+                            text:
+                                isClosed ? '00:00' : formatCountdown(remaining),
                             style: SabkeTheme.mono(
                               context,
-                              fontSize: 26,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 25,
+                              fontWeight: FontWeight.w800,
                               color: isClosed
-                                  ? c.inkMuted
-                                  : (isUrgent ? c.amber : c.ink),
-                              letterSpacing: -0.8,
+                                  ? c.heroMuted
+                                  : (isUrgent
+                                      ? const Color(0xFFFB923C)
+                                      : Colors.white),
                             ),
                           ),
                         ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
-                  Divider(color: c.border, height: 1),
                   const SizedBox(height: 16),
-                  SlotProgressBar(slot: slot),
+                  SlotProgressBar(slot: slot, onDark: true),
                   const SizedBox(height: 16),
-                  SabkeButton(
-                    label: isClosed
-                        ? 'Browse for Next Drop'
-                        : 'Add Items to ${slot.code} Drop',
-                    icon: Icons.add_shopping_cart_rounded,
-                    onPressed: () => context.go('/catalog'),
+                  PressScale(
+                    onTap: () => context.go('/catalog'),
+                    child: Container(
+                      height: 46,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            isClosed
+                                ? 'Browse for Next Drop'
+                                : 'Shop ${slot.code} Drop',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF111827),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 17,
+                            color: Color(0xFF111827),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
 
-          const SizedBox(height: 14),
-
-          // Today's 3-slot schedule strip
-          StaggerReveal(
-            index: 2,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'TODAY’S DROPS',
-                  style: context.text.labelSmall,
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (var i = 0; i < state.slots.length; i++) ...[
-                      Expanded(
-                        child: _SlotMiniTile(
-                          slot: state.slots[i],
-                          isActive: state.slots[i].id == slot.id,
-                        ),
-                      ),
-                      if (i < state.slots.length - 1) const SizedBox(width: 8),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // Active order quick pulse card
+          // Active Order Live Card
           if (myActiveOrders.isNotEmpty) ...[
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             StaggerReveal(
               index: 3,
               child: PressScale(
                 onTap: () => context.go('/orders'),
                 child: SabkeCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  color: c.surface,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  borderColor: c.brand.withValues(alpha: 0.3),
                   child: Row(
                     children: [
-                      BreathingDot(
-                        color: orderStatusColors(context, myActiveOrders.first.status).$3,
-                        size: 8,
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: c.brandSoft,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(Icons.local_shipping_outlined,
+                            size: 19, color: c.brand),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 11),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,12 +487,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                             Text(
                               '${myActiveOrders.first.orderCode} · ${formatRupees(myActiveOrders.first.totalPayablePaise)}',
-                              style: SabkeTheme.mono(
-                                context,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                                color: c.inkSecondary,
-                              ),
+                              style: context.text.bodySmall
+                                  ?.copyWith(fontSize: 11.5),
                             ),
                           ],
                         ),
@@ -315,138 +503,248 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
           const SizedBox(height: 22),
 
-          // 6 Categories editorial grid
+          // Visual 3-Column Aisle Grid with REAL product photos!
           StaggerReveal(
             index: 4,
             child: Row(
               children: [
-                Text('SHOP BY AISLE', style: context.text.labelSmall),
+                Text('Shop by category', style: context.text.titleMedium),
                 const Spacer(),
                 Text(
-                  '${state.products.length} SKUs',
-                  style: SabkeTheme.mono(
-                    context,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: c.inkMuted,
-                  ),
+                  '${state.products.length} items',
+                  style: context.text.bodySmall,
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
+              crossAxisCount: 3,
               crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 2.05,
+              mainAxisSpacing: 12,
+              childAspectRatio: 0.86,
             ),
             itemCount: kCategories.length,
             itemBuilder: (context, i) {
               final cat = kCategories[i];
-              final count = state.products
-                  .where((p) => p.categorySlug == cat.slug && p.inStock)
-                  .length;
+              final rep = _representativeFor(state.products, cat.slug);
               return StaggerReveal(
-                index: i + 3,
-                stepMs: 32,
+                index: i + 2,
+                stepMs: 30,
                 child: PressScale(
                   onTap: () => context.go('/catalog?cat=${cat.slug}'),
-                  child: SabkeCard(
-                    padding: const EdgeInsets.all(13),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                cat.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.text.titleSmall?.copyWith(fontSize: 13),
-                              ),
-                            ),
-                            Icon(Icons.arrow_outward_rounded,
-                                size: 15, color: c.inkMuted),
-                          ],
-                        ),
-                        Text(
-                          '$count in stock',
-                          style: SabkeTheme.mono(
-                            context,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: c.inkSecondary,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: c.border, width: 1),
+                            boxShadow: c.cardShadow,
                           ),
+                          child: rep != null
+                              ? ProductArtwork(
+                                  product: rep,
+                                  size: 80,
+                                  expandWidth: true,
+                                  radius: 12,
+                                )
+                              : const SizedBox.shrink(),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        cat.shortLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: c.ink,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               );
             },
           ),
 
-          const SizedBox(height: 16),
-
-          // Admin shortcut banner when logged in as admin
-          if (state.profile?.isAdmin == true)
-            StaggerReveal(
-              index: 6,
-              child: PressScale(
-                onTap: () => context.push('/admin'),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                  decoration: BoxDecoration(
-                    color: c.ink,
-                    borderRadius: BorderRadius.circular(14),
+          // Popular right now merchandising strip
+          if (favorites.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                Text('Hostel favorites', style: context.text.titleMedium),
+                const Spacer(),
+                GestureDetector(
+                  onTap: () => context.go('/catalog'),
+                  child: Text(
+                    'See all',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: c.brand,
+                    ),
                   ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.dashboard_outlined,
-                          size: 18, color: Colors.white),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text(
-                          'Open 10-Min Admin Console',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
+                ),
+              ],
+            ),
+            const SizedBox(height: 11),
+            SizedBox(
+              height: 196,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: favorites.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, i) {
+                  final p = favorites[i];
+                  return _HomeFavoriteCard(product: p);
+                },
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 22),
+
+          // Today's 3-slot schedule strip
+          Text('Today’s drop schedule', style: context.text.titleMedium),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (var i = 0; i < state.slots.length; i++) ...[
+                Expanded(
+                  child: _SlotMiniTile(
+                    slot: state.slots[i],
+                    isActive: state.slots[i].id == slot.id,
+                  ),
+                ),
+                if (i < state.slots.length - 1) const SizedBox(width: 9),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HomeFavoriteCard extends ConsumerWidget {
+  const _HomeFavoriteCard({required this.product});
+  final Product product;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final qty = ref.watch(sabkeProvider.select((s) => s.qtyOf(product.id)));
+    final ctrl = ref.read(sabkeProvider.notifier);
+
+    return PressScale(
+      scale: 0.98,
+      enableHaptics: false,
+      onTap: () => showProductDetailSheet(context, product),
+      child: Container(
+        width: 132,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: qty > 0 ? c.brand.withValues(alpha: 0.5) : c.border,
+          ),
+          boxShadow: c.cardShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                ProductArtwork(
+                    product: product, size: 96, expandWidth: true, radius: 12),
+                Positioned(
+                  bottom: 5,
+                  right: 5,
+                  child: qty == 0
+                      ? GestureDetector(
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            ctrl.increment(product.id);
+                          },
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: c.brand,
+                              borderRadius: BorderRadius.circular(9),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: c.brand.withValues(alpha: 0.35),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(Icons.add_rounded,
+                                size: 18, color: Colors.white),
                           ),
-                        ),
-                      ),
-                      if (state.pendingVerifyCount > 0)
-                        Container(
+                        )
+                      : Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
+                              horizontal: 7, vertical: 4),
                           decoration: BoxDecoration(
-                            color: c.amberFill,
-                            borderRadius: BorderRadius.circular(999),
+                            color: c.brand,
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            '${state.pendingVerifyCount} pending',
+                            '×$qty',
                             style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF161614),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
                             ),
                           ),
                         ),
-                      const SizedBox(width: 6),
-                      const Icon(Icons.arrow_forward_rounded,
-                          size: 17, color: Colors.white),
-                    ],
-                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              product.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                height: 1.18,
               ),
             ),
-        ],
+            const Spacer(),
+            Row(
+              children: [
+                Text(
+                  formatRupees(product.mrpPaise),
+                  style: SabkeTheme.mono(context,
+                      fontSize: 13.5, fontWeight: FontWeight.w800),
+                ),
+                const Spacer(),
+                Text(
+                  product.variantLabel,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: c.inkMuted,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -462,21 +760,25 @@ class _SlotMiniTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final stateLabel = switch (slot.status) {
-      SlotStatus.open => 'OPEN',
-      SlotStatus.scheduled => 'NEXT',
-      SlotStatus.locked || SlotStatus.ordered || SlotStatus.delivering => 'LOCKED',
-      SlotStatus.completed => 'DONE',
-      SlotStatus.cancelled => 'CANCELLED',
+      SlotStatus.open => 'Open now',
+      SlotStatus.scheduled => 'Upcoming',
+      SlotStatus.locked ||
+      SlotStatus.ordered ||
+      SlotStatus.delivering =>
+        'Locked',
+      SlotStatus.completed => 'Done',
+      SlotStatus.cancelled => 'Cancelled',
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
       decoration: BoxDecoration(
-        color: isActive ? c.surface : c.surfaceSunken,
-        borderRadius: BorderRadius.circular(12),
+        color: isActive ? c.brandSoft : c.surface,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isActive ? c.ink : c.border,
-          width: isActive ? 1.3 : 1,
+          color: isActive ? c.brand : c.border,
+          width: isActive ? 1.4 : 1,
         ),
+        boxShadow: isActive ? null : c.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,21 +787,18 @@ class _SlotMiniTile extends StatelessWidget {
             slot.code,
             style: SabkeTheme.mono(
               context,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: isActive ? c.ink : c.inkSecondary,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: isActive ? c.brand : c.ink,
             ),
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: 2),
           Text(
             stateLabel,
             style: TextStyle(
-              fontSize: 9.5,
+              fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-              color: slot.status == SlotStatus.open
-                  ? c.brand
-                  : c.inkMuted,
+              color: slot.status == SlotStatus.open ? c.brand : c.inkMuted,
             ),
           ),
         ],

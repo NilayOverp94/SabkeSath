@@ -7,7 +7,7 @@ import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import '../utils/formatters.dart';
 
-/// Flat tactile hairline surface card — zero gradients, zero blur slop.
+/// Soft elevated pure-white card — crisp consumer quick-commerce depth.
 class SabkeCard extends StatelessWidget {
   const SabkeCard({
     super.key,
@@ -16,6 +16,7 @@ class SabkeCard extends StatelessWidget {
     this.color,
     this.borderColor,
     this.radius = SabkeRadii.card,
+    this.elevated = true,
   });
 
   final Widget child;
@@ -23,6 +24,7 @@ class SabkeCard extends StatelessWidget {
   final Color? color;
   final Color? borderColor;
   final double radius;
+  final bool elevated;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +35,7 @@ class SabkeCard extends StatelessWidget {
         color: color ?? c.surface,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: borderColor ?? c.border, width: 1),
+        boxShadow: elevated ? c.cardShadow : null,
       ),
       child: child,
     );
@@ -75,11 +78,11 @@ class SabkeButton extends StatelessWidget {
 
     final child = AnimatedOpacity(
       duration: AppMotion.fast,
-      opacity: disabled ? 0.48 : 1,
+      opacity: disabled ? 0.45 : 1,
       child: Container(
         height: height,
         width: expand ? double.infinity : null,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(SabkeRadii.control),
@@ -92,7 +95,7 @@ class SabkeButton extends StatelessWidget {
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
-                    strokeWidth: 2.2,
+                    strokeWidth: 2.3,
                     valueColor: AlwaysStoppedAnimation<Color>(fg),
                   ),
                 )
@@ -100,15 +103,15 @@ class SabkeButton extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (icon != null) ...[
-                      Icon(icon, size: 17, color: fg),
+                      Icon(icon, size: 18, color: fg),
                       const SizedBox(width: 8),
                     ],
                     Text(
                       label,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: -0.1,
+                        letterSpacing: -0.15,
                         color: fg,
                       ),
                     ),
@@ -144,10 +147,10 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+      padding: const EdgeInsets.symmetric(horizontal: 9.5, vertical: 4.5),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(SabkeRadii.chip),
+        borderRadius: BorderRadius.circular(SabkeRadii.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -157,11 +160,11 @@ class StatusPill extends StatelessWidget {
             const SizedBox(width: 4),
           ],
           Text(
-            label.toUpperCase(),
+            label,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.55,
+              letterSpacing: -0.05,
               color: fg,
             ),
           ),
@@ -209,12 +212,12 @@ class _CopyPillState extends State<CopyPill> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: AppMotion.easeOutExpo,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
         decoration: BoxDecoration(
-          color: _copied ? c.brandSoft : c.surfaceSunken,
-          borderRadius: BorderRadius.circular(SabkeRadii.chip),
+          color: _copied ? c.brandSoft : c.surface,
+          borderRadius: BorderRadius.circular(SabkeRadii.pill),
           border: Border.all(
-            color: _copied ? c.brand.withValues(alpha: 0.35) : c.border,
+            color: _copied ? c.brand.withValues(alpha: 0.45) : c.borderStrong,
             width: 1,
           ),
         ),
@@ -222,7 +225,7 @@ class _CopyPillState extends State<CopyPill> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_copied)
-              AnimatedCheckPath(checked: true, color: c.brand, size: 13, strokeWidth: 2)
+              AnimatedCheckPath(checked: true, color: c.brand, size: 13, strokeWidth: 2.2)
             else
               Icon(Icons.copy_rounded, size: 12.5, color: c.inkSecondary),
             const SizedBox(width: 5),
@@ -230,7 +233,7 @@ class _CopyPillState extends State<CopyPill> {
               _copied ? widget.copiedLabel : widget.label,
               style: TextStyle(
                 fontSize: 11.5,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: _copied ? c.brand : c.ink,
               ),
             ),
@@ -241,26 +244,34 @@ class _CopyPillState extends State<CopyPill> {
   }
 }
 
-/// Dual-segment spring-animated live pool progress bar (pine verified + amber pending).
+/// Dual-segment spring-animated live pool progress bar (emerald verified + tangerine pending).
 class SlotProgressBar extends StatelessWidget {
   const SlotProgressBar({
     super.key,
     required this.slot,
+    this.onDark = false,
   });
 
   final DeliverySlot slot;
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final verifiedFrac = slot.verifiedProgress;
     final combinedFrac = slot.combinedProgress;
+    final fg = onDark ? c.heroInk : c.ink;
+    final muted = onDark ? c.heroMuted : c.inkSecondary;
+    final track = onDark ? Colors.white.withValues(alpha: 0.14) : c.surfaceSunken;
+    final verifiedColor = onDark ? const Color(0xFF22C55E) : c.brand;
+    final pendingColor = const Color(0xFFFB923C);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
             RollingInt(
               value: slot.verifiedTotalPaise,
@@ -269,40 +280,36 @@ class SlotProgressBar extends StatelessWidget {
                 style: SabkeTheme.mono(
                   context,
                   fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: slot.isUnlocked ? c.brand : c.ink,
+                  fontWeight: FontWeight.w800,
+                  color: slot.isUnlocked ? verifiedColor : fg,
                 ),
               ),
             ),
             const SizedBox(width: 6),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2.5),
-              child: Text(
-                '/ ${formatRupees(slot.minPoolPaise)} pooled',
-                style: SabkeTheme.mono(
-                  context,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: c.inkSecondary,
-                ),
+            Text(
+              'of ${formatRupees(slot.minPoolPaise)} pool',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: muted,
               ),
             ),
             const Spacer(),
             if (slot.isUnlocked)
               StatusPill(
-                label: 'Free drop unlocked',
-                bg: c.brandSoft,
-                fg: c.brand,
-                dotColor: c.brand,
+                label: 'Unlocked',
+                bg: verifiedColor.withValues(alpha: onDark ? 0.2 : 0.12),
+                fg: verifiedColor,
+                dotColor: verifiedColor,
               )
             else
               Text(
-                '${formatRupees(slot.remainingPaise)} left',
+                '${formatRupees(slot.remainingPaise)} to go',
                 style: SabkeTheme.mono(
                   context,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: c.amber,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: onDark ? pendingColor : c.amber,
                 ),
               ),
           ],
@@ -311,32 +318,30 @@ class SlotProgressBar extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(999),
           child: SizedBox(
-            height: 10,
+            height: 9,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final w = constraints.maxWidth;
                 return Stack(
                   children: [
-                    Container(width: w, color: c.surfaceSunken),
-                    // Pending amber segment behind verified pine segment
+                    Container(width: w, color: track),
                     AnimatedContainer(
                       duration: AppMotion.reduced(context)
                           ? Duration.zero
                           : const Duration(milliseconds: 580),
                       curve: AppMotion.easeOutExpo,
                       width: w * combinedFrac,
-                      height: 10,
-                      color: c.amberFill.withValues(alpha: 0.42),
+                      height: 9,
+                      color: pendingColor.withValues(alpha: onDark ? 0.55 : 0.42),
                     ),
-                    // Verified pine segment
                     AnimatedContainer(
                       duration: AppMotion.reduced(context)
                           ? Duration.zero
                           : const Duration(milliseconds: 620),
                       curve: AppMotion.easeOutExpo,
                       width: w * verifiedFrac,
-                      height: 10,
-                      color: c.brand,
+                      height: 9,
+                      color: verifiedColor,
                     ),
                   ],
                 );
@@ -347,12 +352,13 @@ class SlotProgressBar extends StatelessWidget {
         const SizedBox(height: 8),
         Row(
           children: [
-            _legendDot(c.brand, '${slot.verifiedOrderCount} verified'),
+            _legendDot(verifiedColor, '${slot.verifiedOrderCount} verified', muted),
             const SizedBox(width: 14),
             if (slot.pendingTotalPaise > 0)
               _legendDot(
-                c.amberFill,
-                '${formatRupees(slot.pendingTotalPaise)} pending check',
+                pendingColor,
+                '${formatRupees(slot.pendingTotalPaise)} checking',
+                muted,
               ),
           ],
         ),
@@ -360,7 +366,7 @@ class SlotProgressBar extends StatelessWidget {
     );
   }
 
-  Widget _legendDot(Color color, String text) {
+  Widget _legendDot(Color color, String text, Color textColor) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -372,7 +378,7 @@ class SlotProgressBar extends StatelessWidget {
         const SizedBox(width: 5),
         Text(
           text,
-          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: color),
+          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: textColor),
         ),
       ],
     );
@@ -380,19 +386,20 @@ class SlotProgressBar extends StatelessWidget {
 }
 
 /// Real product studio photo served from Supabase Storage (`product-images`).
-/// Smoothly fades in on load and falls back cleanly to an editorial monogram
-/// tile when offline or before an image is uploaded.
+/// Clean crisp white stage with subtle padding so pack artwork never clips.
 class ProductArtwork extends StatelessWidget {
   const ProductArtwork({
     super.key,
     required this.product,
     this.size = 64,
     this.expandWidth = false,
+    this.radius = 14,
   });
 
   final Product product;
   final double size;
   final bool expandWidth;
+  final double radius;
 
   String? get _publicImageUrl {
     final path = product.imagePath?.trim();
@@ -407,20 +414,23 @@ class ProductArtwork extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final url = _publicImageUrl;
-    final radius = BorderRadius.circular(12);
+    final br = BorderRadius.circular(radius);
 
     if (url != null) {
       return Container(
         width: expandWidth ? double.infinity : size,
         height: size,
-        padding: EdgeInsets.all(expandWidth ? 8 : 4),
+        padding: EdgeInsets.all(expandWidth ? 8 : 5),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: radius,
-          border: Border.all(color: c.border, width: 1),
+          borderRadius: br,
+          border: Border.all(
+            color: c.isDark ? c.border : const Color(0xFFF0F1F3),
+            width: 1,
+          ),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(radius - 4),
           child: Image.network(
             url,
             fit: BoxFit.contain,
@@ -451,12 +461,12 @@ class ProductArtwork extends StatelessWidget {
   Widget _monogramFallback(BuildContext context) {
     final c = context.colors;
     final (tint, label) = switch (product.categorySlug) {
-      'chips-namkeen' => (const Color(0xFFB45309), 'CHIPS'),
-      'biscuits-chocolates' => (const Color(0xFF7C4A21), 'SWEET'),
-      'cold-drinks-energy' => (const Color(0xFF0E5A3E), 'COLD'),
-      'instant-food-midnight' => (const Color(0xFFB43422), 'HOT'),
-      'stationery' => (const Color(0xFF3A4F41), 'DESK'),
-      _ => (const Color(0xFF47504A), 'HOME'),
+      'chips-namkeen' => (const Color(0xFFEA580C), 'CHIPS'),
+      'biscuits-chocolates' => (const Color(0xFF92400E), 'SWEET'),
+      'cold-drinks-energy' => (const Color(0xFF0C831F), 'CHILL'),
+      'instant-food-midnight' => (const Color(0xFFDC2626), 'HOT'),
+      'stationery' => (const Color(0xFF334155), 'DESK'),
+      _ => (const Color(0xFF475569), 'HOME'),
     };
     final initials = product.brand.isNotEmpty
         ? product.brand
@@ -469,11 +479,7 @@ class ProductArtwork extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: c.isDark ? c.surfaceSunken : tint.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: c.isDark ? c.border : tint.withValues(alpha: 0.16),
-          width: 1,
-        ),
+        borderRadius: BorderRadius.circular(radius - 2),
       ),
       child: Stack(
         children: [
@@ -482,8 +488,8 @@ class ProductArtwork extends StatelessWidget {
               initials,
               style: SabkeTheme.mono(
                 context,
-                fontSize: (size * 0.28).clamp(13.0, 26.0),
-                fontWeight: FontWeight.w700,
+                fontSize: (size * 0.28).clamp(13.0, 28.0),
+                fontWeight: FontWeight.w800,
                 color: c.isDark ? c.ink : tint,
                 letterSpacing: -0.5,
               ),
@@ -491,7 +497,7 @@ class ProductArtwork extends StatelessWidget {
           ),
           if (size >= 48)
             Positioned(
-              bottom: 5,
+              bottom: 6,
               left: 0,
               right: 0,
               child: Text(
@@ -499,9 +505,9 @@ class ProductArtwork extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 8.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: 0.7,
-                  color: (c.isDark ? c.inkMuted : tint).withValues(alpha: 0.72),
+                  color: (c.isDark ? c.inkMuted : tint).withValues(alpha: 0.75),
                 ),
               ),
             ),
@@ -529,15 +535,13 @@ class ResponsiveFrame extends StatelessWidget {
       builder: (context, constraints) {
         if (constraints.maxWidth <= maxWidth + 40) return child;
         return ColoredBox(
-          color: c.isDark ? const Color(0xFF0A0A09) : const Color(0xFFECEAE3),
+          color: c.isDark ? const Color(0xFF06080A) : const Color(0xFFE7EAEE),
           child: Center(
             child: Container(
               width: maxWidth,
               decoration: BoxDecoration(
                 color: c.canvas,
-                border: Border.symmetric(
-                  vertical: BorderSide(color: c.border, width: 1),
-                ),
+                boxShadow: c.floatingShadow,
               ),
               child: child,
             ),

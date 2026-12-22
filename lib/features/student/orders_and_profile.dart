@@ -571,35 +571,53 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: c.brand,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'S',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: c.brand,
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: c.brand.withValues(alpha: 0.28),
+                              blurRadius: 18,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: Text(
+                            'S',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      AppConfig.appName,
-                      style: context.text.displaySmall,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Pool hostel quick-commerce orders at exact MRP. Zero delivery, handling, or late-night fees.',
-                      style: context.text.bodyMedium?.copyWith(color: c.inkSecondary),
-                    ),
-                    const SizedBox(height: 24),
+                      const SizedBox(height: 18),
+                      Text(
+                        AppConfig.appName,
+                        style: context.text.displaySmall,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Pool hostel quick-commerce orders together and pay exact printed MRP.',
+                        style: context.text.bodyMedium?.copyWith(color: c.inkSecondary),
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 7,
+                        runSpacing: 7,
+                        children: [
+                          StatusPill(label: 'Exact MRP', bg: c.brandSoft, fg: c.brand),
+                          StatusPill(label: '₹0 Delivery', bg: c.brandSoft, fg: c.brand),
+                          StatusPill(label: '3 PM · 8 PM · 12 AM', bg: c.surface, fg: c.inkSecondary),
+                        ],
+                      ),
+                      const SizedBox(height: 22),
                     SlidingSegment<bool>(
                       options: const [false, true],
                       value: _isSignUp,

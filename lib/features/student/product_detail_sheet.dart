@@ -579,9 +579,9 @@ class _ProductDetailSheetState extends ConsumerState<_ProductDetailSheet> {
         Text(
           val,
           style: mono
-              ? SabkeTheme.mono(context, fontSize: 12, color: c.ink)
+              ? SabkeTheme.code(context, fontSize: 12, color: c.ink)
               : TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w600, color: c.ink),
+                  fontSize: 12.5, fontWeight: FontWeight.w700, color: c.ink),
         ),
       ],
     );
