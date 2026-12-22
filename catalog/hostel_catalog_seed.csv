@@ -40,7 +40,6 @@ AMUL-KL-200ML,cold-drinks-energy,Amul Kool Rose Milk,200ml,Amul,25,true,10,,eith
 NESC-CF-180ML,cold-drinks-energy,Nescafe Cold Coffee Can,180ml,Nescafe,40,true,11,,either
 PBKR-LS-200ML,cold-drinks-energy,Paper Boat Aamras,200ml,Paper Boat,25,true,12,,either
 BISL-WT-1L,cold-drinks-energy,Bisleri Mineral Water,1L,Bisleri,20,true,13,,either
-ORS-AP-200ML,cold-drinks-energy,Electral / ORSL Apple Drink,200ml,ORSL,35,true,14,,either
 MAGI-MS-70G,instant-food-midnight,Maggi 2-Minute Masala Noodles,70g,Maggi,14,true,1,,either
 MAGI-MS-280G,instant-food-midnight,Maggi Masala Noodles (4-Pack),280g,Maggi,56,true,2,,either
 YIPP-MS-60G,instant-food-midnight,Sunfeast YiPPee! Magic Masala,60g,YiPPee!,15,true,3,,either
@@ -48,22 +47,17 @@ CNMN-SP-70G,instant-food-midnight,Nissin Cup Noodles Mazedaar Masala,70g,Nissin,
 CNMN-CH-70G,instant-food-midnight,Nissin Cup Noodles Spiced Chicken,70g,Nissin,55,true,5,,either
 SMYG-BD-140G,instant-food-midnight,Samyang Buldak Hot Chicken Ramen,140g,Samyang,140,true,6,,either
 KNOR-TS-43G,instant-food-midnight,Knorr Classic Thick Tomato Soup,43g,Knorr,55,true,7,,either
-MTR-PH-80G,instant-food-midnight,MTR 3-Minute Breakfast Poha,80g,MTR,40,true,8,,either
-PINT-PB-350G,instant-food-midnight,Pintola Classic Peanut Butter Creamy,350g,Pintola,149,true,9,,either
-KISS-BR-400G,instant-food-midnight,Britannia White Sandwich Bread,400g,Britannia,45,true,10,,either
+PINT-PB-350G,instant-food-midnight,Pintola Classic Peanut Butter Creamy,350g,Pintola,149,true,8,,either
+KISS-BR-400G,instant-food-midnight,Britannia White Sandwich Bread,400g,Britannia,45,true,9,,either
 CLSM-NB-172P,stationery,Classmate Single-Line Notebook,172 Pages,Classmate,55,true,1,,either
 CLSM-NB-300P,stationery,Classmate Spiral Notebook (A4),300 Pages,Classmate,120,true,2,,either
-REYN-TX-1PK,stationery,Reynolds Trimax Blue Gel Pen,Single,Reynolds,60,true,3,,either
-PENT-BL-5PK,stationery,Pentonic Ball Pen Blue,Pack of 5,Pentonic,50,true,4,,either
-CMLN-HL-1PK,stationery,Camlin Fluorescent Highlighter Yellow,Single,Camlin,25,true,5,,either
-STKY-NT-100,stationery,Sticky Notes 3x3 Neon Pad,100 Sheets,Oddy,40,true,6,,either
-A4PR-SH-50,stationery,JK Copier A4 Printer Paper,50 Sheets,JK Paper,55,true,7,,either
-FEVS-GL-15G,stationery,Fevistik Glue Stick,15g,Pidilite,40,true,8,,either
+PENT-BL-5PK,stationery,Pentonic Ball Pen Blue,Pack of 5,Pentonic,50,true,3,,either
+CMLN-HL-1PK,stationery,Camlin Fluorescent Highlighter Yellow,Single,Camlin,25,true,4,,either
+STKY-NT-100,stationery,Sticky Notes 3x3 Neon Pad,100 Sheets,Oddy,40,true,5,,either
+FEVS-GL-15G,stationery,Fevistik Glue Stick,15g,Pidilite,40,true,6,,either
 COLG-TP-100G,daily-essentials,Colgate Strong Teeth Toothpaste,100g,Colgate,65,true,1,,either
-ORLB-TB-1PK,daily-essentials,Oral-B Sensitive Soft Toothbrush,Single,Oral-B,35,true,2,,either
-DETL-SP-75G,daily-essentials,Dettol Original Soap Bar,75g,Dettol,40,true,3,,either
-DTOL-HW-200ML,daily-essentials,Dettol Handwash Pump Original,200ml,Dettol,99,true,4,,either
-ORGM-TS-100,daily-essentials,Origami Face Tissue Box,100 Pulls,Origami,85,true,5,,either
-DURC-AA-4PK,daily-essentials,Duracell Ultra AA Batteries,Pack of 4,Duracell,120,true,6,,either
-HDNS-SH-180ML,daily-essentials,Head & Shoulders Cool Menthol,180ml,H&S,185,true,7,,either
-NIVA-LB-4.8G,daily-essentials,Nivea Original Care Lip Balm,4.8g,Nivea,140,true,8,,either
+DETL-SP-75G,daily-essentials,Dettol Original Soap Bar,75g,Dettol,40,true,2,,either
+DTOL-HW-200ML,daily-essentials,Dettol Handwash Pump Original,200ml,Dettol,99,true,3,,either
+ORGM-TS-100,daily-essentials,Origami Face Tissue Box,100 Pulls,Origami,85,true,4,,either
+DURC-AA-4PK,daily-essentials,Duracell Ultra AA Batteries,Pack of 4,Duracell,120,true,5,,either
+HDNS-SH-180ML,daily-essentials,Head & Shoulders Cool Menthol,180ml,H&S,185,true,6,,either

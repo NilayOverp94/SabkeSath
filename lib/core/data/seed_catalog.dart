@@ -47,7 +47,7 @@ const List<Product> kSeedProducts = [
   Product(id: 'p27', skuCode: 'SNKR-CH-45G', categorySlug: 'biscuits-chocolates', name: 'Snickers Bar', variantLabel: '45g', brand: 'Snickers', mrpPaise: 4000, sortOrder: 13),
   Product(id: 'p28', skuCode: 'CDBY-PK-28G', categorySlug: 'biscuits-chocolates', name: 'Cadbury Perk', variantLabel: '28g', brand: 'Cadbury', mrpPaise: 1500, sortOrder: 14),
 
-  // Cold Drinks & Energy (14)
+  // Cold Drinks & Energy (13)
   Product(id: 'p29', skuCode: 'COKE-CAN-300ML', categorySlug: 'cold-drinks-energy', name: 'Coca-Cola Original Can', variantLabel: '300ml', brand: 'Coca-Cola', mrpPaise: 4000, sortOrder: 1),
   Product(id: 'p30', skuCode: 'COKE-ZR-300ML', categorySlug: 'cold-drinks-energy', name: 'Coca-Cola Zero Can', variantLabel: '300ml', brand: 'Coca-Cola', mrpPaise: 4000, sortOrder: 2),
   Product(id: 'p31', skuCode: 'THMP-PET-750ML', categorySlug: 'cold-drinks-energy', name: 'Thums Up Bottle', variantLabel: '750ml', brand: 'Thums Up', mrpPaise: 4500, sortOrder: 3),
@@ -61,9 +61,8 @@ const List<Product> kSeedProducts = [
   Product(id: 'p39', skuCode: 'NESC-CF-180ML', categorySlug: 'cold-drinks-energy', name: 'Nescafe Cold Coffee', variantLabel: '180ml', brand: 'Nescafe', mrpPaise: 4000, sortOrder: 11),
   Product(id: 'p40', skuCode: 'PBKR-LS-200ML', categorySlug: 'cold-drinks-energy', name: 'Paper Boat Aamras', variantLabel: '200ml', brand: 'Paper Boat', mrpPaise: 2500, sortOrder: 12),
   Product(id: 'p41', skuCode: 'BISL-WT-1L', categorySlug: 'cold-drinks-energy', name: 'Bisleri Mineral Water', variantLabel: '1L', brand: 'Bisleri', mrpPaise: 2000, sortOrder: 13),
-  Product(id: 'p42', skuCode: 'ORS-AP-200ML', categorySlug: 'cold-drinks-energy', name: 'ORSL Apple Drink', variantLabel: '200ml', brand: 'ORSL', mrpPaise: 3500, sortOrder: 14),
 
-  // Instant Food & Midnight (10)
+  // Instant Food & Midnight (9)
   Product(id: 'p43', skuCode: 'MAGI-MS-70G', categorySlug: 'instant-food-midnight', name: 'Maggi Masala Noodles', variantLabel: '70g', brand: 'Maggi', mrpPaise: 1400, sortOrder: 1),
   Product(id: 'p44', skuCode: 'MAGI-MS-280G', categorySlug: 'instant-food-midnight', name: 'Maggi Masala 4-Pack', variantLabel: '280g', brand: 'Maggi', mrpPaise: 5600, sortOrder: 2),
   Product(id: 'p45', skuCode: 'YIPP-MS-60G', categorySlug: 'instant-food-midnight', name: 'YiPPee! Magic Masala', variantLabel: '60g', brand: 'YiPPee!', mrpPaise: 1500, sortOrder: 3),
@@ -71,27 +70,22 @@ const List<Product> kSeedProducts = [
   Product(id: 'p47', skuCode: 'CNMN-CH-70G', categorySlug: 'instant-food-midnight', name: 'Nissin Cup Spiced Chicken', variantLabel: '70g', brand: 'Nissin', mrpPaise: 5500, sortOrder: 5),
   Product(id: 'p48', skuCode: 'SMYG-BD-140G', categorySlug: 'instant-food-midnight', name: 'Samyang Buldak Ramen', variantLabel: '140g', brand: 'Samyang', mrpPaise: 14000, sortOrder: 6),
   Product(id: 'p49', skuCode: 'KNOR-TS-43G', categorySlug: 'instant-food-midnight', name: 'Knorr Tomato Soup', variantLabel: '43g', brand: 'Knorr', mrpPaise: 5500, sortOrder: 7),
-  Product(id: 'p50', skuCode: 'MTR-PH-80G', categorySlug: 'instant-food-midnight', name: 'MTR 3-Min Poha', variantLabel: '80g', brand: 'MTR', mrpPaise: 4000, sortOrder: 8),
-  Product(id: 'p51', skuCode: 'PINT-PB-350G', categorySlug: 'instant-food-midnight', name: 'Pintola Peanut Butter', variantLabel: '350g', brand: 'Pintola', mrpPaise: 14900, sortOrder: 9),
-  Product(id: 'p52', skuCode: 'KISS-BR-400G', categorySlug: 'instant-food-midnight', name: 'Britannia White Bread', variantLabel: '400g', brand: 'Britannia', mrpPaise: 4500, sortOrder: 10),
+  Product(id: 'p51', skuCode: 'PINT-PB-350G', categorySlug: 'instant-food-midnight', name: 'Pintola Peanut Butter', variantLabel: '350g', brand: 'Pintola', mrpPaise: 14900, sortOrder: 8),
+  Product(id: 'p52', skuCode: 'KISS-BR-400G', categorySlug: 'instant-food-midnight', name: 'Britannia White Bread', variantLabel: '400g', brand: 'Britannia', mrpPaise: 4500, sortOrder: 9),
 
-  // Stationery (8)
+  // Stationery (6)
   Product(id: 'p53', skuCode: 'CLSM-NB-172P', categorySlug: 'stationery', name: 'Classmate Notebook', variantLabel: '172 Pages', brand: 'Classmate', mrpPaise: 5500, sortOrder: 1),
   Product(id: 'p54', skuCode: 'CLSM-NB-300P', categorySlug: 'stationery', name: 'Classmate Spiral A4', variantLabel: '300 Pages', brand: 'Classmate', mrpPaise: 12000, sortOrder: 2),
-  Product(id: 'p55', skuCode: 'REYN-TX-1PK', categorySlug: 'stationery', name: 'Reynolds Trimax Blue', variantLabel: 'Single', brand: 'Reynolds', mrpPaise: 6000, sortOrder: 3),
-  Product(id: 'p56', skuCode: 'PENT-BL-5PK', categorySlug: 'stationery', name: 'Pentonic Ball Pen Blue', variantLabel: 'Pack of 5', brand: 'Pentonic', mrpPaise: 5000, sortOrder: 4),
-  Product(id: 'p57', skuCode: 'CMLN-HL-1PK', categorySlug: 'stationery', name: 'Camlin Highlighter Yellow', variantLabel: 'Single', brand: 'Camlin', mrpPaise: 2500, sortOrder: 5),
-  Product(id: 'p58', skuCode: 'STKY-NT-100', categorySlug: 'stationery', name: 'Sticky Notes 3x3 Pad', variantLabel: '100 Sheets', brand: 'Oddy', mrpPaise: 4000, sortOrder: 6),
-  Product(id: 'p59', skuCode: 'A4PR-SH-50', categorySlug: 'stationery', name: 'JK Copier A4 Sheets', variantLabel: '50 Sheets', brand: 'JK Paper', mrpPaise: 5500, sortOrder: 7),
-  Product(id: 'p60', skuCode: 'FEVS-GL-15G', categorySlug: 'stationery', name: 'Fevistik Glue Stick', variantLabel: '15g', brand: 'Pidilite', mrpPaise: 4000, sortOrder: 8),
+  Product(id: 'p56', skuCode: 'PENT-BL-5PK', categorySlug: 'stationery', name: 'Pentonic Ball Pen Blue', variantLabel: 'Pack of 5', brand: 'Pentonic', mrpPaise: 5000, sortOrder: 3),
+  Product(id: 'p57', skuCode: 'CMLN-HL-1PK', categorySlug: 'stationery', name: 'Camlin Highlighter Yellow', variantLabel: 'Single', brand: 'Camlin', mrpPaise: 2500, sortOrder: 4),
+  Product(id: 'p58', skuCode: 'STKY-NT-100', categorySlug: 'stationery', name: 'Sticky Notes 3x3 Pad', variantLabel: '100 Sheets', brand: 'Oddy', mrpPaise: 4000, sortOrder: 5),
+  Product(id: 'p60', skuCode: 'FEVS-GL-15G', categorySlug: 'stationery', name: 'Fevistik Glue Stick', variantLabel: '15g', brand: 'Pidilite', mrpPaise: 4000, sortOrder: 6),
 
-  // Daily Essentials (8)
+  // Daily Essentials (6)
   Product(id: 'p61', skuCode: 'COLG-TP-100G', categorySlug: 'daily-essentials', name: 'Colgate Strong Teeth', variantLabel: '100g', brand: 'Colgate', mrpPaise: 6500, sortOrder: 1),
-  Product(id: 'p62', skuCode: 'ORLB-TB-1PK', categorySlug: 'daily-essentials', name: 'Oral-B Soft Toothbrush', variantLabel: 'Single', brand: 'Oral-B', mrpPaise: 3500, sortOrder: 2),
-  Product(id: 'p63', skuCode: 'DETL-SP-75G', categorySlug: 'daily-essentials', name: 'Dettol Original Soap', variantLabel: '75g', brand: 'Dettol', mrpPaise: 4000, sortOrder: 3),
-  Product(id: 'p64', skuCode: 'DTOL-HW-200ML', categorySlug: 'daily-essentials', name: 'Dettol Handwash Pump', variantLabel: '200ml', brand: 'Dettol', mrpPaise: 9900, sortOrder: 4),
-  Product(id: 'p65', skuCode: 'ORGM-TS-100', categorySlug: 'daily-essentials', name: 'Origami Face Tissues', variantLabel: '100 Pulls', brand: 'Origami', mrpPaise: 8500, sortOrder: 5),
-  Product(id: 'p66', skuCode: 'DURC-AA-4PK', categorySlug: 'daily-essentials', name: 'Duracell Ultra AA', variantLabel: 'Pack of 4', brand: 'Duracell', mrpPaise: 12000, sortOrder: 6),
-  Product(id: 'p67', skuCode: 'HDNS-SH-180ML', categorySlug: 'daily-essentials', name: 'Head & Shoulders Cool', variantLabel: '180ml', brand: 'H&S', mrpPaise: 18500, sortOrder: 7),
-  Product(id: 'p68', skuCode: 'NIVA-LB-4.8G', categorySlug: 'daily-essentials', name: 'Nivea Lip Balm Original', variantLabel: '4.8g', brand: 'Nivea', mrpPaise: 14000, sortOrder: 8),
+  Product(id: 'p63', skuCode: 'DETL-SP-75G', categorySlug: 'daily-essentials', name: 'Dettol Original Soap', variantLabel: '75g', brand: 'Dettol', mrpPaise: 4000, sortOrder: 2),
+  Product(id: 'p64', skuCode: 'DTOL-HW-200ML', categorySlug: 'daily-essentials', name: 'Dettol Handwash Pump', variantLabel: '200ml', brand: 'Dettol', mrpPaise: 9900, sortOrder: 3),
+  Product(id: 'p65', skuCode: 'ORGM-TS-100', categorySlug: 'daily-essentials', name: 'Origami Face Tissues', variantLabel: '100 Pulls', brand: 'Origami', mrpPaise: 8500, sortOrder: 4),
+  Product(id: 'p66', skuCode: 'DURC-AA-4PK', categorySlug: 'daily-essentials', name: 'Duracell Ultra AA', variantLabel: 'Pack of 4', brand: 'Duracell', mrpPaise: 12000, sortOrder: 5),
+  Product(id: 'p67', skuCode: 'HDNS-SH-180ML', categorySlug: 'daily-essentials', name: 'Head & Shoulders Cool', variantLabel: '180ml', brand: 'H&S', mrpPaise: 18500, sortOrder: 6),
 ];

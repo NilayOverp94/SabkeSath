@@ -8,7 +8,9 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/semantic_search.dart';
 import '../../core/widgets/sabke_widgets.dart';
+import 'product_detail_sheet.dart';
 
 class CatalogScreen extends ConsumerStatefulWidget {
   const CatalogScreen({super.key, this.initialCategory});
@@ -55,17 +57,20 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final state = ref.watch(sabkeProvider);
-    final query = _searchCtrl.text.trim().toLowerCase();
-
-    final filtered = state.products.where((p) {
+    final query = _searchCtrl.text.trim();
+    final categoryScoped = state.products.where((p) {
       if (_selectedCategory != 'all' && p.categorySlug != _selectedCategory) {
         return false;
       }
-      if (query.isEmpty) return true;
-      return p.name.toLowerCase().contains(query) ||
-          p.brand.toLowerCase().contains(query) ||
-          p.variantLabel.toLowerCase().contains(query);
+      return true;
     }).toList();
+    final filtered = query.isEmpty
+        ? categoryScoped
+        : SemanticCatalogSearch.filter(
+            // Semantic search scans all aisles when user searches by intent!
+            _selectedCategory == 'all' ? state.products : categoryScoped,
+            query,
+          );
 
     return SafeArea(
       child: Column(
@@ -115,7 +120,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               onChanged: (_) => setState(() {}),
               style: context.text.bodyMedium,
               decoration: InputDecoration(
-                hintText: "Search Lay's, Oreo, Maggi, notebook...",
+                hintText: 'Try "spicy", "all nighter", "under 30", "maggi"...',
                 prefixIcon: Icon(Icons.search_rounded, size: 20, color: c.inkMuted),
                 suffixIcon: query.isNotEmpty
                     ? IconButton(
@@ -129,6 +134,51 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               ),
             ),
           ),
+
+          // Quick semantic intent chips
+          if (query.isEmpty) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 30,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
+                  for (final (label, intentQuery) in SemanticCatalogSearch.quickIntents)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: PressScale(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          _searchCtrl.text = intentQuery;
+                          _searchCtrl.selection = TextSelection.fromPosition(
+                            TextPosition(offset: intentQuery.length),
+                          );
+                          setState(() => _selectedCategory = 'all');
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: c.surfaceSunken,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: c.border, width: 0.9),
+                          ),
+                          child: Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: c.inkSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
 
           const SizedBox(height: 10),
 
@@ -290,7 +340,11 @@ class _ProductTile extends ConsumerWidget {
     return AnimatedOpacity(
       duration: AppMotion.fast,
       opacity: product.inStock ? 1.0 : 0.52,
-      child: SabkeCard(
+      child: PressScale(
+        scale: 0.985,
+        enableHaptics: false,
+        onTap: () => showProductDetailSheet(context, product),
+        child: SabkeCard(
         padding: const EdgeInsets.all(10),
         borderColor: qty > 0 ? c.brand.withValues(alpha: 0.45) : c.border,
         child: Column(
@@ -447,6 +501,7 @@ class _ProductTile extends ConsumerWidget {
               ],
             ),
           ],
+        ),
         ),
       ),
     );

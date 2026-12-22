@@ -115,6 +115,9 @@ class SabkeState {
   }
 }
 
+/// Overridden in `main()` before `runApp` so auth & theme restore on frame 1.
+final sharedPrefsProvider = Provider<SharedPreferences?>((ref) => null);
+
 final sabkeProvider = NotifierProvider<SabkeController, SabkeState>(
   SabkeController.new,
 );
@@ -122,11 +125,58 @@ final sabkeProvider = NotifierProvider<SabkeController, SabkeState>(
 class SabkeController extends Notifier<SabkeState> {
   static const _buyCheckPrefKey = 'sabkesath_buy_checklist_v1';
   static const _themePrefKey = 'sabkesath_theme_mode_v1';
+  static const _cachedProfileKey = 'sabkesath_cached_profile_v1';
   SupabaseRepository? _repo;
   RealtimeChannel? _liveChannel;
   StreamSubscription<AuthState>? _authSub;
 
   SupabaseRepository? get repo => _repo;
+
+  UserProfile? _readCachedProfile() {
+    try {
+      final prefs = ref.read(sharedPrefsProvider);
+      final raw = prefs?.getString(_cachedProfileKey);
+      if (raw == null || raw.isEmpty) return null;
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      return UserProfile(
+        id: m['id'] as String,
+        role: m['role'] == 'admin' ? UserRole.admin : UserRole.student,
+        fullName: m['full_name'] as String,
+        phone: m['phone'] as String,
+        hostelBlock: m['hostel_block'] as String,
+        floorNumber: m['floor_number'] as int,
+        roomNumber: m['room_number'] as String,
+        defaultUpiId: m['default_upi_id'] as String?,
+        email: m['email'] as String?,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveCachedProfile(UserProfile? profile) async {
+    try {
+      final prefs = ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
+      if (profile == null) {
+        await prefs.remove(_cachedProfileKey);
+      } else {
+        await prefs.setString(
+          _cachedProfileKey,
+          jsonEncode({
+            'id': profile.id,
+            'role': profile.role.name,
+            'full_name': profile.fullName,
+            'phone': profile.phone,
+            'hostel_block': profile.hostelBlock,
+            'floor_number': profile.floorNumber,
+            'room_number': profile.roomNumber,
+            'default_upi_id': profile.defaultUpiId,
+            'email': profile.email,
+          }),
+        );
+      }
+    } catch (_) {}
+  }
 
   @override
   SabkeState build() {
@@ -140,24 +190,35 @@ class SabkeController extends Notifier<SabkeState> {
       (s) => s.status == SlotStatus.open,
       orElse: () => slots.first,
     );
+    final prefs = ref.read(sharedPrefsProvider);
+    final savedDark = prefs?.getBool(_themePrefKey);
+    final savedChecks = prefs?.getStringList(_buyCheckPrefKey)?.toSet() ?? const {};
+    final initialTheme =
+        savedDark == true ? ThemeMode.dark : ThemeMode.light;
 
     if (AppConfig.isSupabaseConfigured) {
       final client = Supabase.instance.client;
       _repo = SupabaseRepository(client);
-      final hasSession = client.auth.currentSession != null;
+      final currentSession = client.auth.currentSession;
+      final cachedProfile =
+          currentSession != null ? _readCachedProfile() : null;
+      final matchesSession = cachedProfile != null &&
+          cachedProfile.id == currentSession?.user.id;
 
       // Stay subscribed to auth state changes (token refresh, sign-out, expiry)
       _authSub = client.auth.onAuthStateChange.listen((event) {
         if (event.event == AuthChangeEvent.signedOut) {
           _liveChannel?.unsubscribe();
+          _saveCachedProfile(null);
           state = state.copyWith(
             clearProfile: true,
             isOnboarded: false,
             isInitializing: false,
           );
         } else if (event.event == AuthChangeEvent.signedIn ||
-            event.event == AuthChangeEvent.tokenRefreshed) {
-          if (state.profile == null && !state.isInitializing) {
+            event.event == AuthChangeEvent.tokenRefreshed ||
+            event.event == AuthChangeEvent.initialSession) {
+          if (event.session != null && state.profile == null) {
             loadLiveData();
           }
         }
@@ -165,10 +226,11 @@ class SabkeController extends Notifier<SabkeState> {
 
       Future.microtask(_bootstrapSupabase);
       return SabkeState(
-        themeMode: ThemeMode.light,
-        profile: null,
-        isOnboarded: false,
-        isInitializing: hasSession,
+        themeMode: initialTheme,
+        profile: matchesSession ? cachedProfile : null,
+        isOnboarded: matchesSession,
+        // Instant home boot when cached profile matches saved Supabase session!
+        isInitializing: currentSession != null && !matchesSession,
         settings: const AppSettings(
           appName: AppConfig.appName,
           merchantUpiId: AppConfig.defaultUpiId,
@@ -180,7 +242,7 @@ class SabkeController extends Notifier<SabkeState> {
         cart: const {},
         customItems: const [],
         orders: const [],
-        buyChecklistKeys: const {},
+        buyChecklistKeys: savedChecks,
         usedUtrs: const {},
         seqCounter: 1,
       );
@@ -191,15 +253,15 @@ class SabkeController extends Notifier<SabkeState> {
     Future.microtask(_restorePrefs);
 
     return SabkeState(
-      themeMode: ThemeMode.light,
+      themeMode: initialTheme,
       profile: const UserProfile(
         id: 'demo-founder',
         role: UserRole.admin,
         fullName: 'Nilay Raj',
         phone: '8920221807',
-        hostelBlock: 'B',
+        hostelBlock: 'Cordoba',
         floorNumber: 3,
-        roomNumber: '304',
+        roomNumber: '305',
         defaultUpiId: AppConfig.defaultUpiId,
         email: 'nilayraj713@gmail.com',
       ),
@@ -217,7 +279,7 @@ class SabkeController extends Notifier<SabkeState> {
       cart: const {},
       customItems: const [],
       orders: seededOrders,
-      buyChecklistKeys: const {},
+      buyChecklistKeys: savedChecks,
       usedUtrs: {for (final o in seededOrders) o.utrNumber},
       seqCounter: seededOrders.length + 1,
     );
@@ -229,13 +291,16 @@ class SabkeController extends Notifier<SabkeState> {
     if (repo == null) return;
     final session = Supabase.instance.client.auth.currentSession;
     if (session == null || repo.currentUser == null) {
-      state = state.copyWith(isInitializing: false);
+      // Only clear if truly logged out
+      if (state.profile == null) {
+        state = state.copyWith(isInitializing: false);
+      }
       return;
     }
     try {
       await loadLiveData();
     } catch (_) {
-      // Never get stuck on splash if network hiccups on boot.
+      // Never erase an already-cached profile on a transient network hiccup!
       state = state.copyWith(isInitializing: false);
     }
   }
@@ -249,7 +314,15 @@ class SabkeController extends Notifier<SabkeState> {
       return;
     }
 
-    final profile = await repo.fetchProfile(user.id);
+    UserProfile? profile;
+    try {
+      profile = await repo.fetchProfile(user.id);
+    } catch (_) {
+      // Keep cached profile if network blips on reopen.
+      state = state.copyWith(isInitializing: false);
+      return;
+    }
+
     if (profile == null) {
       // Auth user exists, send to Hostel Room Onboarding screen
       state = state.copyWith(
@@ -269,37 +342,45 @@ class SabkeController extends Notifier<SabkeState> {
       return;
     }
 
-    final results = await Future.wait([
-      repo.fetchSettings(),
-      repo.fetchUpcomingSlots(),
-      repo.fetchProducts(),
-      repo.fetchOrders(),
-    ]);
-
-    final settings = results[0] as AppSettings;
-    final slots = results[1] as List<DeliverySlot>;
-    final products = results[2] as List<Product>;
-    final orders = results[3] as List<OrderRecord>;
-
-    final activeSlot = slots.firstWhere(
-      (s) => s.status == SlotStatus.open,
-      orElse: () => slots.isNotEmpty ? slots.first : state.activeSlot,
-    );
-
-    Set<String> checklist = const {};
-    if (profile.isAdmin && slots.isNotEmpty) {
-      checklist = await repo.fetchAdminBuyChecklist(activeSlot.id);
-    }
-
+    // Cache valid profile immediately so next cold start is instant!
+    await _saveCachedProfile(profile);
     state = state.copyWith(
       profile: profile,
       isOnboarded: true,
       isInitializing: false,
-      settings: settings,
-      slots: slots.isEmpty ? state.slots : slots,
+    );
+
+    // Fetch catalog, slots, settings, and orders independently so one slow/failed
+    // query can NEVER kick the user back to /login.
+    final settingsFuture = repo.fetchSettings().then<AppSettings?>((v) => v).catchError((_) => null);
+    final slotsFuture = repo.fetchUpcomingSlots().then<List<DeliverySlot>?>((v) => v).catchError((_) => null);
+    final productsFuture = repo.fetchProducts().then<List<Product>?>((v) => v).catchError((_) => null);
+    final ordersFuture = repo.fetchOrders().then<List<OrderRecord>?>((v) => v).catchError((_) => null);
+
+    final settings = await settingsFuture;
+    final slots = await slotsFuture;
+    final products = await productsFuture;
+    final orders = await ordersFuture;
+
+    final nextSlots = (slots != null && slots.isNotEmpty) ? slots : state.slots;
+    final activeSlot = nextSlots.firstWhere(
+      (s) => s.status == SlotStatus.open,
+      orElse: () => nextSlots.first,
+    );
+
+    Set<String> checklist = state.buyChecklistKeys;
+    if (profile.isAdmin && nextSlots.isNotEmpty) {
+      try {
+        checklist = await repo.fetchAdminBuyChecklist(activeSlot.id);
+      } catch (_) {}
+    }
+
+    state = state.copyWith(
+      settings: settings ?? state.settings,
+      slots: nextSlots,
       activeSlotId: activeSlot.id,
-      products: products.isEmpty ? state.products : products,
-      orders: orders,
+      products: (products != null && products.isNotEmpty) ? products : state.products,
+      orders: orders ?? state.orders,
       buyChecklistKeys: checklist,
     );
 
@@ -679,6 +760,7 @@ class SabkeController extends Notifier<SabkeState> {
 
   Future<void> signOut() async {
     _liveChannel?.unsubscribe();
+    await _saveCachedProfile(null);
     await _repo?.signOut();
     state = state.copyWith(clearProfile: true, isOnboarded: false);
   }
