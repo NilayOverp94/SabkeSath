@@ -20,6 +20,7 @@ class _AuthRefreshNotifier extends ChangeNotifier {
       if (prev?.isInitializing != next.isInitializing ||
           prev?.profile?.id != next.profile?.id ||
           prev?.profile?.role != next.profile?.role ||
+          prev?.isAdminViewMode != next.isAdminViewMode ||
           prev?.isOnboarded != next.isOnboarded) {
         notifyListeners();
       }
@@ -53,13 +54,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         return loc == '/onboarding' ? null : '/onboarding';
       }
 
-      // Signed-in & onboarded users leaving splash/login/onboarding go straight home
+      // Signed-in & onboarded users leaving splash/login/onboarding go straight to their cockpit
       if (loc == '/splash' || loc == '/login' || loc == '/onboarding') {
-        return '/home';
+        return (appState.profile!.isAdmin && appState.isAdminViewMode)
+            ? '/admin'
+            : '/home';
       }
 
       if (loc.startsWith('/admin') && !appState.profile!.isAdmin) {
         return '/home';
+      }
+      if (appState.profile!.isAdmin &&
+          appState.isAdminViewMode &&
+          !loc.startsWith('/admin')) {
+        return '/admin';
       }
       return null;
     },

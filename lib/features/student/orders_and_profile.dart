@@ -341,10 +341,11 @@ class ProfileScreen extends ConsumerWidget {
             StaggerReveal(
               index: 1,
               child: SabkeButton(
-                label: 'Open Admin Command Center',
+                label: 'Switch to Admin Mode',
                 icon: Icons.admin_panel_settings_outlined,
                 variant: SabkeButtonVariant.ink,
-                onPressed: () => context.push('/admin'),
+                onPressed: () =>
+                    ref.read(sabkeProvider.notifier).setAdminViewMode(true),
               ),
             ),
             const SizedBox(height: 12),

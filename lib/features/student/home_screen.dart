@@ -157,7 +157,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const SizedBox(width: 8),
                 if (state.profile?.isAdmin == true) ...[
                   PressScale(
-                    onTap: () => context.push('/admin'),
+                    onTap: () => ref
+                        .read(sabkeProvider.notifier)
+                        .setAdminViewMode(true),
                     child: Container(
                       height: 38,
                       padding: const EdgeInsets.symmetric(horizontal: 11),

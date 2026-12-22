@@ -31,6 +31,7 @@ class SabkeState {
     this.profile,
     this.isOnboarded = false,
     this.isInitializing = false,
+    this.isAdminViewMode = false,
     this.seqCounter = 4,
   });
 
@@ -38,6 +39,7 @@ class SabkeState {
   final UserProfile? profile;
   final bool isOnboarded;
   final bool isInitializing;
+  final bool isAdminViewMode;
   final AppSettings settings;
   final List<DeliverySlot> slots;
   final String activeSlotId;
@@ -85,6 +87,7 @@ class SabkeState {
     bool clearProfile = false,
     bool? isOnboarded,
     bool? isInitializing,
+    bool? isAdminViewMode,
     AppSettings? settings,
     List<DeliverySlot>? slots,
     String? activeSlotId,
@@ -101,6 +104,7 @@ class SabkeState {
       profile: clearProfile ? null : (profile ?? this.profile),
       isOnboarded: isOnboarded ?? this.isOnboarded,
       isInitializing: isInitializing ?? this.isInitializing,
+      isAdminViewMode: isAdminViewMode ?? this.isAdminViewMode,
       settings: settings ?? this.settings,
       slots: slots ?? this.slots,
       activeSlotId: activeSlotId ?? this.activeSlotId,
@@ -126,6 +130,7 @@ class SabkeController extends Notifier<SabkeState> {
   static const _buyCheckPrefKey = 'sabkesath_buy_checklist_v1';
   static const _themePrefKey = 'sabkesath_theme_mode_v1';
   static const _cachedProfileKey = 'sabkesath_cached_profile_v1';
+  static const _adminModePrefKey = 'sabkesath_admin_view_mode_v1';
   SupabaseRepository? _repo;
   RealtimeChannel? _liveChannel;
   StreamSubscription<AuthState>? _authSub;
@@ -192,6 +197,7 @@ class SabkeController extends Notifier<SabkeState> {
     );
     final prefs = ref.read(sharedPrefsProvider);
     final savedDark = prefs?.getBool(_themePrefKey);
+    final savedAdminMode = prefs?.getBool(_adminModePrefKey);
     final savedChecks = prefs?.getStringList(_buyCheckPrefKey)?.toSet() ?? const {};
     final initialTheme =
         savedDark == true ? ThemeMode.dark : ThemeMode.light;
@@ -204,6 +210,9 @@ class SabkeController extends Notifier<SabkeState> {
           currentSession != null ? _readCachedProfile() : null;
       final matchesSession = cachedProfile != null &&
           cachedProfile.id == currentSession?.user.id;
+      final initialAdminMode = matchesSession &&
+          cachedProfile.isAdmin &&
+          (savedAdminMode ?? true);
 
       // Stay subscribed to auth state changes (token refresh, sign-out, expiry)
       _authSub = client.auth.onAuthStateChange.listen((event) {
@@ -229,7 +238,8 @@ class SabkeController extends Notifier<SabkeState> {
         themeMode: initialTheme,
         profile: matchesSession ? cachedProfile : null,
         isOnboarded: matchesSession,
-        // Instant home boot when cached profile matches saved Supabase session!
+        isAdminViewMode: initialAdminMode,
+        // Instant home/admin boot when cached profile matches saved Supabase session!
         isInitializing: currentSession != null && !matchesSession,
         settings: const AppSettings(
           appName: AppConfig.appName,
@@ -344,10 +354,13 @@ class SabkeController extends Notifier<SabkeState> {
 
     // Cache valid profile immediately so next cold start is instant!
     await _saveCachedProfile(profile);
+    final savedAdminMode = ref.read(sharedPrefsProvider)?.getBool(_adminModePrefKey);
     state = state.copyWith(
       profile: profile,
       isOnboarded: true,
       isInitializing: false,
+      // Default admins straight into Admin Mode (unless they previously toggled Shop Mode)
+      isAdminViewMode: profile.isAdmin ? (savedAdminMode ?? true) : false,
     );
 
     // Fetch catalog, slots, settings, and orders independently so one slow/failed
@@ -682,6 +695,16 @@ class SabkeController extends Notifier<SabkeState> {
 
   // ---- Preferences & Auth ----
 
+  Future<void> setAdminViewMode(bool enabled) async {
+    if (state.profile?.isAdmin != true) return;
+    state = state.copyWith(isAdminViewMode: enabled);
+    try {
+      final prefs =
+          ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
+      await prefs.setBool(_adminModePrefKey, enabled);
+    } catch (_) {}
+  }
+
   Future<void> toggleThemeMode() async {
     final next =
         state.themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
@@ -762,20 +785,32 @@ class SabkeController extends Notifier<SabkeState> {
     _liveChannel?.unsubscribe();
     await _saveCachedProfile(null);
     await _repo?.signOut();
-    state = state.copyWith(clearProfile: true, isOnboarded: false);
+    state = state.copyWith(
+      clearProfile: true,
+      isOnboarded: false,
+      isAdminViewMode: false,
+    );
   }
 
   void updateProfile(UserProfile updated) {
     state = state.copyWith(profile: updated, isOnboarded: true);
   }
 
+  void selectSlot(String slotId) {
+    if (state.slots.any((s) => s.id == slotId)) {
+      state = state.copyWith(activeSlotId: slotId);
+    }
+  }
+
   void toggleDemoRole() {
     final p = state.profile;
     if (p == null) return;
+    final becomingAdmin = !p.isAdmin;
     state = state.copyWith(
       profile: p.copyWith(
-        role: p.isAdmin ? UserRole.student : UserRole.admin,
+        role: becomingAdmin ? UserRole.admin : UserRole.student,
       ),
+      isAdminViewMode: becomingAdmin,
     );
   }
 
