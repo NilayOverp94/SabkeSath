@@ -221,7 +221,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                       crossAxisCount: 2,
                       crossAxisSpacing: 10,
                       mainAxisSpacing: 10,
-                      childAspectRatio: 0.80,
+                      childAspectRatio: 0.68,
                     ),
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
@@ -291,48 +291,51 @@ class _ProductTile extends ConsumerWidget {
       duration: AppMotion.fast,
       opacity: product.inStock ? 1.0 : 0.52,
       child: SabkeCard(
-        padding: const EdgeInsets.all(11),
+        padding: const EdgeInsets.all(10),
         borderColor: qty > 0 ? c.brand.withValues(alpha: 0.45) : c.border,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Stack(
               children: [
-                ProductArtwork(product: product, size: 54),
-                const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: c.surfaceSunken,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    product.variantLabel,
-                    style: SabkeTheme.mono(
-                      context,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: c.inkSecondary,
+                ProductArtwork(product: product, size: 112, expandWidth: true),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xF0FFFFFF),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFE2DFD7), width: 0.8),
+                    ),
+                    child: Text(
+                      product.variantLabel,
+                      style: SabkeTheme.mono(
+                        context,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF57554E),
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 9),
             Text(
               product.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: context.text.titleSmall?.copyWith(height: 1.24, fontSize: 13.5),
+              style: context.text.titleSmall?.copyWith(height: 1.22, fontSize: 13),
             ),
             const SizedBox(height: 2),
             Text(
               product.brand,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: c.inkMuted),
+              style: TextStyle(fontSize: 11, color: c.inkMuted),
             ),
             const Spacer(),
             Row(

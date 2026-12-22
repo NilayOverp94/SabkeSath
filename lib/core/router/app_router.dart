@@ -1,8 +1,9 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../motion/app_motion.dart';
 import '../state/app_state.dart';
+import '../theme/app_tokens.dart';
 import '../../features/admin/admin_console.dart';
 import '../../features/student/catalog_screen.dart';
 import '../../features/student/checkout_screen.dart';
@@ -10,27 +11,67 @@ import '../../features/student/home_screen.dart';
 import '../../features/student/orders_and_profile.dart';
 import '../../features/student/student_shell.dart';
 
+/// Bridges Riverpod auth/session state into GoRouter's `refreshListenable`
+/// so persisted Supabase sessions restore directly to `/home` without ever
+/// flashing or forcing `/login` again on app restart.
+class _AuthRefreshNotifier extends ChangeNotifier {
+  _AuthRefreshNotifier(Ref ref) {
+    ref.listen<SabkeState>(sabkeProvider, (prev, next) {
+      if (prev?.isInitializing != next.isInitializing ||
+          prev?.profile?.id != next.profile?.id ||
+          prev?.profile?.role != next.profile?.role ||
+          prev?.isOnboarded != next.isOnboarded) {
+        notifyListeners();
+      }
+    });
+  }
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final rootKey = GlobalKey<NavigatorState>();
+  final refreshNotifier = _AuthRefreshNotifier(ref);
+  ref.onDispose(refreshNotifier.dispose);
 
   return GoRouter(
     navigatorKey: rootKey,
     initialLocation: '/home',
+    refreshListenable: refreshNotifier,
     redirect: (context, state) {
       final appState = ref.read(sabkeProvider);
       final loc = state.matchedLocation;
-      if (appState.profile == null && loc != '/login' && loc != '/onboarding') {
-        return '/login';
+
+      // Wait calmly on splash while Supabase restores the saved session
+      if (appState.isInitializing) {
+        return loc == '/splash' ? null : '/splash';
       }
-      if (appState.profile != null && !appState.isOnboarded && loc != '/onboarding') {
-        return '/onboarding';
+
+      if (appState.profile == null) {
+        return loc == '/login' ? null : '/login';
       }
-      if (loc.startsWith('/admin') && appState.profile?.isAdmin != true) {
+
+      if (!appState.isOnboarded) {
+        return loc == '/onboarding' ? null : '/onboarding';
+      }
+
+      // Signed-in & onboarded users leaving splash/login/onboarding go straight home
+      if (loc == '/splash' || loc == '/login' || loc == '/onboarding') {
+        return '/home';
+      }
+
+      if (loc.startsWith('/admin') && !appState.profile!.isAdmin) {
         return '/home';
       }
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/splash',
+        pageBuilder: (context, state) => AppMotion.page(
+          state: state,
+          child: const _SplashScreen(),
+          beginOffset: Offset.zero,
+        ),
+      ),
       GoRoute(
         path: '/login',
         pageBuilder: (context, state) => AppMotion.page(
@@ -117,3 +158,53 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+class _SplashScreen extends StatelessWidget {
+  const _SplashScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Scaffold(
+      backgroundColor: c.canvas,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: c.brand,
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: const Center(
+                child: Text(
+                  'S',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text('SabkeSath', style: context.text.titleMedium),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: 110,
+              child: LinearProgressIndicator(
+                minHeight: 3,
+                backgroundColor: c.border,
+                color: c.brand,
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

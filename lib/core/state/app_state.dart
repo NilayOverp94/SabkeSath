@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -29,12 +30,14 @@ class SabkeState {
     required this.usedUtrs,
     this.profile,
     this.isOnboarded = false,
+    this.isInitializing = false,
     this.seqCounter = 4,
   });
 
   final ThemeMode themeMode;
   final UserProfile? profile;
   final bool isOnboarded;
+  final bool isInitializing;
   final AppSettings settings;
   final List<DeliverySlot> slots;
   final String activeSlotId;
@@ -81,6 +84,7 @@ class SabkeState {
     UserProfile? profile,
     bool clearProfile = false,
     bool? isOnboarded,
+    bool? isInitializing,
     AppSettings? settings,
     List<DeliverySlot>? slots,
     String? activeSlotId,
@@ -96,6 +100,7 @@ class SabkeState {
       themeMode: themeMode ?? this.themeMode,
       profile: clearProfile ? null : (profile ?? this.profile),
       isOnboarded: isOnboarded ?? this.isOnboarded,
+      isInitializing: isInitializing ?? this.isInitializing,
       settings: settings ?? this.settings,
       slots: slots ?? this.slots,
       activeSlotId: activeSlotId ?? this.activeSlotId,
@@ -119,6 +124,7 @@ class SabkeController extends Notifier<SabkeState> {
   static const _themePrefKey = 'sabkesath_theme_mode_v1';
   SupabaseRepository? _repo;
   RealtimeChannel? _liveChannel;
+  StreamSubscription<AuthState>? _authSub;
 
   SupabaseRepository? get repo => _repo;
 
@@ -126,6 +132,7 @@ class SabkeController extends Notifier<SabkeState> {
   SabkeState build() {
     ref.onDispose(() {
       _liveChannel?.unsubscribe();
+      _authSub?.cancel();
     });
 
     final slots = _buildIstSlots();
@@ -135,12 +142,33 @@ class SabkeController extends Notifier<SabkeState> {
     );
 
     if (AppConfig.isSupabaseConfigured) {
-      _repo = SupabaseRepository(Supabase.instance.client);
+      final client = Supabase.instance.client;
+      _repo = SupabaseRepository(client);
+      final hasSession = client.auth.currentSession != null;
+
+      // Stay subscribed to auth state changes (token refresh, sign-out, expiry)
+      _authSub = client.auth.onAuthStateChange.listen((event) {
+        if (event.event == AuthChangeEvent.signedOut) {
+          _liveChannel?.unsubscribe();
+          state = state.copyWith(
+            clearProfile: true,
+            isOnboarded: false,
+            isInitializing: false,
+          );
+        } else if (event.event == AuthChangeEvent.signedIn ||
+            event.event == AuthChangeEvent.tokenRefreshed) {
+          if (state.profile == null && !state.isInitializing) {
+            loadLiveData();
+          }
+        }
+      });
+
       Future.microtask(_bootstrapSupabase);
       return SabkeState(
         themeMode: ThemeMode.light,
         profile: null,
         isOnboarded: false,
+        isInitializing: hasSession,
         settings: const AppSettings(
           appName: AppConfig.appName,
           merchantUpiId: AppConfig.defaultUpiId,
@@ -199,16 +227,27 @@ class SabkeController extends Notifier<SabkeState> {
     await _restorePrefs();
     final repo = _repo;
     if (repo == null) return;
-    final user = repo.currentUser;
-    if (user == null) return;
-    await loadLiveData();
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null || repo.currentUser == null) {
+      state = state.copyWith(isInitializing: false);
+      return;
+    }
+    try {
+      await loadLiveData();
+    } catch (_) {
+      // Never get stuck on splash if network hiccups on boot.
+      state = state.copyWith(isInitializing: false);
+    }
   }
 
   Future<void> loadLiveData() async {
     final repo = _repo;
     if (repo == null) return;
     final user = repo.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      state = state.copyWith(isInitializing: false);
+      return;
+    }
 
     final profile = await repo.fetchProfile(user.id);
     if (profile == null) {
@@ -225,6 +264,7 @@ class SabkeController extends Notifier<SabkeState> {
           email: user.email,
         ),
         isOnboarded: false,
+        isInitializing: false,
       );
       return;
     }
@@ -254,6 +294,7 @@ class SabkeController extends Notifier<SabkeState> {
     state = state.copyWith(
       profile: profile,
       isOnboarded: true,
+      isInitializing: false,
       settings: settings,
       slots: slots.isEmpty ? state.slots : slots,
       activeSlotId: activeSlot.id,

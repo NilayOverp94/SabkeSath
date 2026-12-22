@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import '../config/app_config.dart';
 import '../models/models.dart';
 import '../motion/app_motion.dart';
 import '../theme/app_theme.dart';
@@ -378,19 +379,76 @@ class SlotProgressBar extends StatelessWidget {
   }
 }
 
-/// Editorial minimal SKU artwork tile (brand monogram + subtle pack category code).
+/// Real product studio photo served from Supabase Storage (`product-images`).
+/// Smoothly fades in on load and falls back cleanly to an editorial monogram
+/// tile when offline or before an image is uploaded.
 class ProductArtwork extends StatelessWidget {
   const ProductArtwork({
     super.key,
     required this.product,
     this.size = 64,
+    this.expandWidth = false,
   });
 
   final Product product;
   final double size;
+  final bool expandWidth;
+
+  String? get _publicImageUrl {
+    final path = product.imagePath?.trim();
+    if (path == null || path.isEmpty) return null;
+    if (path.startsWith('http://') || path.startsWith('https://')) return path;
+    final base = AppConfig.supabaseUrl.trim().replaceAll(RegExp(r'/$'), '');
+    if (base.isEmpty) return null;
+    return '$base/storage/v1/object/public/product-images/$path';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final url = _publicImageUrl;
+    final radius = BorderRadius.circular(12);
+
+    if (url != null) {
+      return Container(
+        width: expandWidth ? double.infinity : size,
+        height: size,
+        padding: EdgeInsets.all(expandWidth ? 8 : 4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: radius,
+          border: Border.all(color: c.border, width: 1),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.network(
+            url,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.medium,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (wasSynchronouslyLoaded) return child;
+              return AnimatedOpacity(
+                opacity: frame == null ? 0.0 : 1.0,
+                duration: const Duration(milliseconds: 240),
+                curve: AppMotion.easeOutExpo,
+                child: child,
+              );
+            },
+            errorBuilder: (_, _, _) => _monogramFallback(context),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: expandWidth ? double.infinity : size,
+      height: size,
+      child: _monogramFallback(context),
+    );
+  }
+
+  Widget _monogramFallback(BuildContext context) {
     final c = context.colors;
     final (tint, label) = switch (product.categorySlug) {
       'chips-namkeen' => (const Color(0xFFB45309), 'CHIPS'),
@@ -401,15 +459,17 @@ class ProductArtwork extends StatelessWidget {
       _ => (const Color(0xFF47504A), 'HOME'),
     };
     final initials = product.brand.isNotEmpty
-        ? product.brand.replaceAll(RegExp(r'[^A-Za-z]'), '').toUpperCase().padRight(2, 'S').substring(0, 2)
+        ? product.brand
+            .replaceAll(RegExp(r'[^A-Za-z]'), '')
+            .toUpperCase()
+            .padRight(2, 'S')
+            .substring(0, 2)
         : 'SS';
 
     return Container(
-      width: size,
-      height: size,
       decoration: BoxDecoration(
         color: c.isDark ? c.surfaceSunken : tint.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: c.isDark ? c.border : tint.withValues(alpha: 0.16),
           width: 1,
@@ -422,28 +482,29 @@ class ProductArtwork extends StatelessWidget {
               initials,
               style: SabkeTheme.mono(
                 context,
-                fontSize: size * 0.30,
+                fontSize: (size * 0.28).clamp(13.0, 26.0),
                 fontWeight: FontWeight.w700,
                 color: c.isDark ? c.ink : tint,
                 letterSpacing: -0.5,
               ),
             ),
           ),
-          Positioned(
-            bottom: 5,
-            left: 0,
-            right: 0,
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 8.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.7,
-                color: (c.isDark ? c.inkMuted : tint).withValues(alpha: 0.72),
+          if (size >= 48)
+            Positioned(
+              bottom: 5,
+              left: 0,
+              right: 0,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.7,
+                  color: (c.isDark ? c.inkMuted : tint).withValues(alpha: 0.72),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
