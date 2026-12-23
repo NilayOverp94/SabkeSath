@@ -292,6 +292,7 @@ class Product {
     String? brand,
     String? categorySlug,
     int? mrpPaise,
+    String? imagePath,
     bool? inStock,
   }) {
     return Product(
@@ -302,7 +303,7 @@ class Product {
       variantLabel: variantLabel ?? this.variantLabel,
       brand: brand ?? this.brand,
       mrpPaise: mrpPaise ?? this.mrpPaise,
-      imagePath: imagePath,
+      imagePath: imagePath ?? this.imagePath,
       inStock: inStock ?? this.inStock,
       sortOrder: sortOrder,
     );

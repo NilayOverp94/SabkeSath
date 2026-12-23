@@ -1847,6 +1847,14 @@ class SabkeController extends Notifier<SabkeState> {
     _repo?.adminToggleProductStock(productId, newInStock);
   }
 
+  Future<void> adminDeleteProduct(String productId) async {
+    final nextProducts = state.products.where((p) => p.id != productId).toList();
+    final nextCart = Map<String, int>.from(state.cart)..remove(productId);
+    state = state.copyWith(products: nextProducts, cart: nextCart);
+    unawaited(_persistCart(nextCart, state.customItems));
+    await _repo?.adminArchiveProduct(productId);
+  }
+
   Future<void> adminUpsertProduct(Product product) async {
     final idx = state.products.indexWhere((p) => p.id == product.id);
     final next = List<Product>.from(state.products);

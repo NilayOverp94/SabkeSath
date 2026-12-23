@@ -513,6 +513,14 @@ class SupabaseRepository {
         .eq('id', productId);
   }
 
+  /// Soft-deletes (archives) a product so existing past orders remain intact.
+  Future<void> adminArchiveProduct(String productId) async {
+    await _client
+        .from('products')
+        .update({'is_archived': true, 'in_stock': false})
+        .eq('id', productId);
+  }
+
   /// Bulk-upserts SKUs via the existing SECURITY DEFINER RPC so Admin
   /// "Add SKU" and "CSV Import" persist permanently in Postgres.
   Future<void> adminBulkUpsertProducts(List<Product> products) async {

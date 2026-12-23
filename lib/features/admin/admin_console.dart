@@ -2450,12 +2450,19 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
     );
   }
 
-  void _addProductSheet() {
-    final nameCtrl = TextEditingController();
-    final varCtrl = TextEditingController();
-    final brandCtrl = TextEditingController();
-    final mrpCtrl = TextEditingController();
-    var catSlug = kCategories.first.slug;
+  void _openProductSheet({Product? existing}) {
+    final c = context.colors;
+    final isEdit = existing != null;
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final varCtrl = TextEditingController(text: existing?.variantLabel ?? '');
+    final brandCtrl = TextEditingController(text: existing?.brand ?? '');
+    final mrpCtrl = TextEditingController(
+      text: existing != null ? formatExactAmount(existing.mrpPaise) : '',
+    );
+    final imgCtrl = TextEditingController(text: existing?.imagePath ?? '');
+    var catSlug = existing?.categorySlug ?? kCategories.first.slug;
+    var inStock = existing?.inStock ?? true;
+    String? error;
 
     showModalBottomSheet<void>(
       context: context,
@@ -2467,87 +2474,207 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
             20,
             18,
             20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
+            MediaQuery.of(ctx).viewInsets.bottom +
+                MediaQuery.of(ctx).padding.bottom +
+                24,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Add New SKU', style: ctx.text.headlineSmall),
-              const SizedBox(height: 12),
-              TextField(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isEdit ? 'Edit Product' : 'Add New SKU',
+                  style: ctx.text.headlineSmall,
+                ),
+                if (isEdit) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    existing.skuCode,
+                    style: SabkeTheme.code(ctx,
+                        fontSize: 11.5, color: c.inkSecondary),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Product name')),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
+                  decoration: const InputDecoration(labelText: 'Product name'),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
                       child: TextField(
-                          controller: varCtrl,
-                          decoration: const InputDecoration(
-                              labelText: 'Pack / flavor (e.g. 48g)'))),
-                  const SizedBox(width: 8),
-                  Expanded(
+                        controller: varCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Pack / flavor (e.g. 48g)',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
                       child: TextField(
-                          controller: mrpCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration:
-                              const InputDecoration(labelText: 'MRP (₹)'))),
-                ],
-              ),
-              const SizedBox(height: 8),
-              TextField(
+                        controller: mrpCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: const InputDecoration(labelText: 'MRP (₹)'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
                   controller: brandCtrl,
-                  decoration: const InputDecoration(labelText: 'Brand')),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                initialValue: catSlug,
-                items: [
-                  for (final cat in kCategories)
-                    DropdownMenuItem(value: cat.slug, child: Text(cat.name)),
+                  decoration: const InputDecoration(labelText: 'Brand'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: imgCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Image URL or file name (optional)',
+                    hintText: 'https://... or SKU.jpg',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: kCategories.any((k) => k.slug == catSlug)
+                      ? catSlug
+                      : kCategories.first.slug,
+                  items: [
+                    for (final cat in kCategories)
+                      DropdownMenuItem(value: cat.slug, child: Text(cat.name)),
+                  ],
+                  onChanged: (v) => setModal(() => catSlug = v ?? catSlug),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text('In Stock', style: ctx.text.titleSmall),
+                    const Spacer(),
+                    Switch(
+                      value: inStock,
+                      activeThumbColor: c.brand,
+                      onChanged: (v) => setModal(() => inStock = v),
+                    ),
+                  ],
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.danger,
+                    ),
+                  ),
                 ],
-                onChanged: (v) => setModal(() => catSlug = v ?? catSlug),
-              ),
-              const SizedBox(height: 14),
-              SabkeButton(
-                label: 'Save SKU',
-                onPressed: () async {
-                  final mrp = double.tryParse(mrpCtrl.text.trim()) ?? 0;
-                  if (nameCtrl.text.trim().isEmpty || mrp <= 0) return;
-                  final id = 'p-${DateTime.now().millisecondsSinceEpoch}';
-                  final newProd = Product(
-                    id: id,
-                    skuCode: 'SKU-${id.substring(id.length - 5)}',
-                    categorySlug: catSlug,
-                    name: nameCtrl.text.trim(),
-                    variantLabel: varCtrl.text.trim().isEmpty
-                        ? 'Standard'
-                        : varCtrl.text.trim(),
-                    brand: brandCtrl.text.trim(),
-                    mrpPaise: (mrp * 100).round(),
-                  );
-                  Navigator.pop(ctx);
-                  try {
-                    await ref
-                        .read(sabkeProvider.notifier)
-                        .adminUpsertProduct(newProd);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Saved "${newProd.name}" to catalog.'),
+                const SizedBox(height: 12),
+                SabkeButton(
+                  label: isEdit ? 'Save Changes' : 'Save SKU',
+                  onPressed: () async {
+                    final mrp = double.tryParse(mrpCtrl.text.trim()) ?? 0;
+                    if (nameCtrl.text.trim().isEmpty || mrp <= 0) {
+                      setModal(
+                          () => error = 'Enter a product name and valid MRP.');
+                      return;
+                    }
+                    final id =
+                        existing?.id ?? 'p-${DateTime.now().millisecondsSinceEpoch}';
+                    final saved = Product(
+                      id: id,
+                      skuCode:
+                          existing?.skuCode ?? 'SKU-${id.substring(id.length - 5)}',
+                      categorySlug: catSlug,
+                      name: nameCtrl.text.trim(),
+                      variantLabel: varCtrl.text.trim().isEmpty
+                          ? 'Standard'
+                          : varCtrl.text.trim(),
+                      brand: brandCtrl.text.trim(),
+                      mrpPaise: (mrp * 100).round(),
+                      imagePath: imgCtrl.text.trim().isEmpty
+                          ? null
+                          : imgCtrl.text.trim(),
+                      inStock: inStock,
+                      sortOrder: existing?.sortOrder ?? 0,
+                    );
+                    Navigator.pop(ctx);
+                    try {
+                      await ref
+                          .read(sabkeProvider.notifier)
+                          .adminUpsertProduct(saved);
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              isEdit
+                                  ? 'Updated "${saved.name}" (${formatRupees(saved.mrpPaise)}).'
+                                  : 'Saved "${saved.name}" to catalog.',
+                            ),
+                          ),
+                        );
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Could not save SKU: $e')),
+                        );
+                      }
+                    }
+                  },
+                ),
+                if (isEdit) ...[
+                  const SizedBox(height: 8),
+                  SabkeButton(
+                    label: 'Remove Product',
+                    icon: Icons.delete_outline_rounded,
+                    variant: SabkeButtonVariant.danger,
+                    onPressed: () async {
+                      final ok = await showDialog<bool>(
+                        context: ctx,
+                        builder: (dctx) => AlertDialog(
+                          title: Text('Remove ${existing.name}?'),
+                          content: const Text(
+                            'It will be hidden from students immediately (past orders stay intact).',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dctx, false),
+                              child: const Text('Keep'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(dctx, true),
+                              child: const Text('Remove'),
+                            ),
+                          ],
                         ),
                       );
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Could not save SKU: $e')),
-                      );
-                    }
-                  }
-                },
-              ),
-            ],
+                      if (ok != true) return;
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      try {
+                        await ref
+                            .read(sabkeProvider.notifier)
+                            .adminDeleteProduct(existing.id);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content:
+                                  Text('Removed "${existing.name}" from catalog.'),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Could not remove: $e')),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -2930,7 +3057,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
             TextButton.icon(
               icon: const Icon(Icons.add_rounded, size: 17),
               label: const Text('Add SKU'),
-              onPressed: _addProductSheet,
+              onPressed: () => _openProductSheet(),
             ),
           ],
         ),
@@ -2948,35 +3075,48 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
           child: Column(
             children: [
               for (var i = 0; i < catalog.length; i++) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
-                      ProductArtwork(product: catalog[i], size: 40, radius: 10),
-                      const SizedBox(width: 11),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${catalog[i].name} (${catalog[i].variantLabel})',
-                              style: context.text.titleSmall,
-                            ),
-                            Text(
-                              '${formatRupees(catalog[i].mrpPaise)} · ${catalog[i].skuCode}',
-                              style: SabkeTheme.code(context,
-                                  fontSize: 11, color: c.inkSecondary),
-                            ),
-                          ],
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _openProductSheet(existing: catalog[i]),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        ProductArtwork(
+                            product: catalog[i], size: 40, radius: 10),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${catalog[i].name} (${catalog[i].variantLabel})',
+                                style: context.text.titleSmall,
+                              ),
+                              Text(
+                                '${formatRupees(catalog[i].mrpPaise)} · ${catalog[i].skuCode}',
+                                style: SabkeTheme.code(context,
+                                    fontSize: 11, color: c.inkSecondary),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      Switch(
-                        value: catalog[i].inStock,
-                        activeThumbColor: c.brand,
-                        onChanged: (_) =>
-                            ctrl.adminToggleProductStock(catalog[i].id),
-                      ),
-                    ],
+                        IconButton(
+                          tooltip: 'Edit price / details / remove',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(Icons.edit_outlined,
+                              size: 18, color: c.inkSecondary),
+                          onPressed: () =>
+                              _openProductSheet(existing: catalog[i]),
+                        ),
+                        Switch(
+                          value: catalog[i].inStock,
+                          activeThumbColor: c.brand,
+                          onChanged: (_) =>
+                              ctrl.adminToggleProductStock(catalog[i].id),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (i < catalog.length - 1) const Divider(height: 1),
