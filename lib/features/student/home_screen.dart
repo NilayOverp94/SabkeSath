@@ -418,15 +418,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 7, vertical: 2.5),
                           decoration: BoxDecoration(
-                            color: c.brandSoft,
+                            color: slot.minPoolPaise > 0
+                                ? c.amberSoft
+                                : c.brandSoft,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            'No min order · ₹0 fee',
+                            slot.minPoolPaise > 0
+                                ? 'Min ${formatRupees(slot.minPoolPaise)} · Online'
+                                : 'No min · Shop run',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              color: c.brand,
+                              color:
+                                  slot.minPoolPaise > 0 ? c.amber : c.brand,
                             ),
                           ),
                         ),
@@ -442,6 +447,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         itemBuilder: (_, i) {
                           final s = upcoming[i];
                           final selected = s.id == slot.id;
+                          final capTag = s.minPoolPaise > 0
+                              ? 'Min ${formatRupees(s.minPoolPaise)}'
+                              : 'No min';
                           return PressScale(
                             onTap: () {
                               HapticFeedback.selectionClick();
@@ -476,9 +484,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     ),
                                   ),
                                   Text(
-                                    selected
-                                        ? 'Selected · locks ${formatIstTime(s.cutoffAt)}'
-                                        : 'Locks ${formatIstTime(s.cutoffAt)}',
+                                    'Locks ${formatIstTime(s.cutoffAt)} · $capTag',
                                     style: TextStyle(
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.w600,
@@ -494,6 +500,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         },
                       ),
                     ),
+                    if (slot.minPoolPaise > 0) ...[
+                      const SizedBox(height: 9),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            size: 13,
+                            color: c.amber,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              slot.isUnlocked
+                                  ? 'Online slot unlocked (${formatRupees(slot.verifiedTotalPaise)} pooled)'
+                                  : 'Online order slot · ${formatRupees(slot.verifiedTotalPaise)} / ${formatRupees(slot.minPoolPaise)} pooled (${formatRupees(slot.remainingPaise)} to go)',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: c.inkSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               );

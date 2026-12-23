@@ -701,29 +701,64 @@ class SabkeController extends Notifier<SabkeState> {
   List<DeliverySlot> _buildIstSlots() {
     final nowUtc = DateTime.now().toUtc();
     final istNow = nowUtc.add(const Duration(hours: 5, minutes: 30));
-    final istMidnightUtc =
-        DateTime.utc(istNow.year, istNow.month, istNow.day).subtract(
-      const Duration(hours: 5, minutes: 30),
-    );
 
-    DateTime atIst(int hour, int minute, {int dayOffset = 0}) =>
-        istMidnightUtc.add(Duration(days: dayOffset, hours: hour, minutes: minute));
+    // Mon–Fri only schedule (Dart weekday: 1 = Mon .. 5 = Fri, 6 = Sat, 7 = Sun).
+    // Before 9 PM (6 PM, 7 PM): local shop run, no minimum cap (₹0).
+    // 9 PM to 11:30 PM: online order, ₹200 minimum pool cap.
+    DateTime nextWeekday = DateTime.utc(istNow.year, istNow.month, istNow.day);
+    while (nextWeekday.weekday > DateTime.friday) {
+      nextWeekday = nextWeekday.add(const Duration(days: 1));
+    }
 
-    final defs = [
-      ('slot-3pm', '3PM', '3:00 PM Drop', atIst(15, 0), atIst(14, 50)),
-      ('slot-8pm', '8PM', '8:00 PM Drop', atIst(20, 0), atIst(19, 50)),
-      (
-        'slot-12am',
-        '12AM',
-        '12:00 AM Drop',
-        atIst(0, 0, dayOffset: 1),
-        atIst(23, 50),
-      ),
-    ];
+    DateTime atIst(DateTime day, int hour, int minute) =>
+        DateTime.utc(day.year, day.month, day.day)
+            .subtract(const Duration(hours: 5, minutes: 30))
+            .add(Duration(hours: hour, minutes: minute));
 
+    List<(String, String, String, DateTime, DateTime, int)> defsForDay(
+      DateTime day, {
+      String suffix = '',
+      String labelSuffix = '',
+    }) =>
+        [
+          (
+            'slot-6pm$suffix',
+            '6PM',
+            '6:00 PM Drop$labelSuffix',
+            atIst(day, 18, 0),
+            atIst(day, 17, 50),
+            0,
+          ),
+          (
+            'slot-7pm$suffix',
+            '7PM',
+            '7:00 PM Drop$labelSuffix',
+            atIst(day, 19, 0),
+            atIst(day, 18, 50),
+            0,
+          ),
+          (
+            'slot-9pm$suffix',
+            '9PM',
+            '9:00 PM Drop$labelSuffix',
+            atIst(day, 21, 0),
+            atIst(day, 20, 50),
+            20000,
+          ),
+          (
+            'slot-1130pm$suffix',
+            '1130PM',
+            '11:30 PM Drop$labelSuffix',
+            atIst(day, 23, 30),
+            atIst(day, 23, 15),
+            20000,
+          ),
+        ];
+
+    final defs = defsForDay(nextWeekday);
     final out = <DeliverySlot>[];
     var assignedOpen = false;
-    for (final (id, code, label, drop, cutoff) in defs) {
+    for (final (id, code, label, drop, cutoff, minPool) in defs) {
       SlotStatus status;
       if (nowUtc.isAfter(cutoff)) {
         status = SlotStatus.locked;
@@ -739,24 +774,38 @@ class SabkeController extends Notifier<SabkeState> {
         label: label,
         dropAt: drop,
         cutoffAt: cutoff,
-        minPoolPaise: 19900,
+        minPoolPaise: minPool,
         status: status,
       ));
     }
 
-    // If past 11:50 PM IST, roll preview to tomorrow's 3:00 PM open slot.
+    // If past 11:15 PM IST on a weekday, roll preview to next weekday (Mon–Fri).
     if (!assignedOpen) {
-      final tmrDrop = atIst(15, 0, dayOffset: 1);
-      final tmrCutoff = atIst(14, 50, dayOffset: 1);
-      out[0] = DeliverySlot(
-        id: 'slot-3pm-next',
-        code: '3PM',
-        label: '3:00 PM Drop (Tmrw)',
-        dropAt: tmrDrop,
-        cutoffAt: tmrCutoff,
-        minPoolPaise: 19900,
-        status: SlotStatus.open,
+      var following = nextWeekday.add(const Duration(days: 1));
+      while (following.weekday > DateTime.friday) {
+        following = following.add(const Duration(days: 1));
+      }
+      final dayTag = following.weekday == DateTime.monday &&
+              nextWeekday.weekday == DateTime.friday
+          ? ' (Mon)'
+          : ' (Tmrw)';
+      final nextDefs = defsForDay(
+        following,
+        suffix: '-next',
+        labelSuffix: dayTag,
       );
+      return [
+        for (var i = 0; i < nextDefs.length; i++)
+          DeliverySlot(
+            id: nextDefs[i].$1,
+            code: nextDefs[i].$2,
+            label: nextDefs[i].$3,
+            dropAt: nextDefs[i].$4,
+            cutoffAt: nextDefs[i].$5,
+            minPoolPaise: nextDefs[i].$6,
+            status: i == 0 ? SlotStatus.open : SlotStatus.scheduled,
+          ),
+      ];
     }
     return out;
   }

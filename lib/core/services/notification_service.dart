@@ -23,61 +23,65 @@ class NotificationService {
   static const _afternoonNudgeId = 9101;
   static const _eveningNudgeId = 9102;
   static const _midnightNudgeId = 9103;
+  static const _lateEveningNudgeId = 9104;
 
   static const _afternoonLines = <(String, String)>[
     (
-      'Post-lunch nap hitting hard?',
-      'Cold coffee won’t order itself. 3 PM drop locks at 2:50 PM.',
+      'Evening cravings hitting hard?',
+      '6 PM drop locks at 5:50 PM. No min order — shop run!',
     ),
     (
       'Attendance low, energy lower',
-      'Fix at least one of those before 2:50 PM. ₹0 delivery fee.',
+      'Fix at least one before 5:50 PM. ₹0 delivery fee, no min cap.',
     ),
     (
-      'Professor: "Any doubts?"',
-      'Only doubt is Magic Masala or Cream & Onion. 3 PM pool closes soon.',
-    ),
-    (
-      'Afternoon brain fog alert',
-      'Chips + chilled drink solves 80% of engineering problems. Locks 2:50 PM.',
+      'Chai time without snacks?',
+      'Criminal behaviour. 6 PM drop locks at 5:50 PM.',
     ),
   ];
 
   static const _eveningLines = <(String, String)>[
     (
       'Mess food looking suspicious again?',
-      '8 PM drop locks at 7:50 PM. Save yourself before dinner hits.',
+      '7 PM drop locks at 6:50 PM. No min order, local shop run.',
     ),
     (
       'Stop paying ₹40 delivery for ₹20 Kurkure',
-      'Pool it in the 8 PM hostel drop. Your wallet just said thank you.',
-    ),
-    (
-      '7:35 PM reminder nobody asked for',
-      '8 PM drop locks in 15 mins. Please don’t DM the admin at 7:51 PM.',
+      'Pool it in the 7 PM hostel drop before 6:50 PM.',
     ),
     (
       'Your roommate definitely wants snacks too',
-      'Order together in the 8 PM drop at exact MRP. Zero handling fee.',
+      '7 PM drop locks at 6:50 PM. Zero min order.',
+    ),
+  ];
+
+  static const _lateEveningLines = <(String, String)>[
+    (
+      '9 PM online drop locks at 8:50 PM',
+      '₹200 pool for online order — rally your floor and skip surge fees!',
+    ),
+    (
+      '8:35 PM reminder nobody asked for',
+      '9 PM online drop closes in 15 mins. Don’t DM the admin at 8:51 PM.',
     ),
   ];
 
   static const _midnightLines = <(String, String)>[
     (
       'Still "just watching one episode"?',
-      'Liar. 12 AM drop locks at 11:50 PM — Maggi & Red Bull won’t judge.',
+      'Liar. 11:30 PM online drop locks at 11:15 PM — Maggi & Red Bull won’t judge.',
     ),
     (
       'POV: Hungry at midnight again',
-      'Last drop of the day locks at 11:50 PM. Prevent a 1 AM regret.',
+      'Last drop locks at 11:15 PM (₹200 online pool). Prevent a 1 AM regret.',
     ),
     (
       'Studying or staring at the ceiling?',
-      'Either way, midnight snacks help. 12 AM pool closes in 15 mins.',
+      'Either way, midnight snacks help. 11:30 PM drop closes at 11:15 PM.',
     ),
     (
       'Your future 1 AM self is begging you',
-      'Grab Maggi, Oreo, or Sting before 11:50 PM. Zero late-night surge.',
+      'Grab Maggi, Oreo, or Sting before 11:15 PM. Zero late-night surge.',
     ),
   ];
 
@@ -127,7 +131,7 @@ class NotificationService {
   }
 
   /// Schedules witty daily reminders 15 minutes before each hostel drop cutoff
-  /// (2:35 PM, 7:35 PM, and 11:35 PM IST). Works even when the app is closed.
+  /// (5:35 PM, 6:35 PM, 8:35 PM, and 11:00 PM IST). Works even when the app is closed.
   Future<void> syncFunCravingNudges() async {
     if (kIsWeb || !_initialized) return;
     if (!enabled || !funNudgesEnabled) {
@@ -138,26 +142,34 @@ class NotificationService {
     try {
       final a = _afternoonLines[_rng.nextInt(_afternoonLines.length)];
       final e = _eveningLines[_rng.nextInt(_eveningLines.length)];
+      final l = _lateEveningLines[_rng.nextInt(_lateEveningLines.length)];
       final m = _midnightLines[_rng.nextInt(_midnightLines.length)];
 
       await _scheduleDaily(
         id: _afternoonNudgeId,
-        hour: 14,
+        hour: 17,
         minute: 35,
         title: a.$1,
         body: a.$2,
       );
       await _scheduleDaily(
         id: _eveningNudgeId,
-        hour: 19,
+        hour: 18,
         minute: 35,
         title: e.$1,
         body: e.$2,
       );
       await _scheduleDaily(
+        id: _lateEveningNudgeId,
+        hour: 20,
+        minute: 35,
+        title: l.$1,
+        body: l.$2,
+      );
+      await _scheduleDaily(
         id: _midnightNudgeId,
         hour: 23,
-        minute: 35,
+        minute: 0,
         title: m.$1,
         body: m.$2,
       );
@@ -169,6 +181,7 @@ class NotificationService {
     try {
       await _plugin.cancel(id: _afternoonNudgeId);
       await _plugin.cancel(id: _eveningNudgeId);
+      await _plugin.cancel(id: _lateEveningNudgeId);
       await _plugin.cancel(id: _midnightNudgeId);
     } catch (_) {}
   }
@@ -176,7 +189,12 @@ class NotificationService {
   /// Fires one random fun craving notification immediately for preview/testing.
   Future<void> sendSampleFunNudge() async {
     if (kIsWeb || !_initialized) return;
-    const all = [..._afternoonLines, ..._eveningLines, ..._midnightLines];
+    const all = [
+      ..._afternoonLines,
+      ..._eveningLines,
+      ..._lateEveningLines,
+      ..._midnightLines,
+    ];
     final pick = all[_rng.nextInt(all.length)];
     await _show(
       id: 9199,
