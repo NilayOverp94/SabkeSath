@@ -24,7 +24,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-REPO = "somyamoonat/SabkeSath"
+REPO = "NilayOverp94/SabkeSath"
 ROOT = Path(__file__).resolve().parent.parent
 PUBSPEC = ROOT / "pubspec.yaml"
 APK_PATH = ROOT / "build" / "app" / "outputs" / "flutter-apk" / "app-release.apk"

@@ -23,7 +23,7 @@ class UpdateChecker {
   const UpdateChecker._();
 
   static const _latestUrl =
-      'https://api.github.com/repos/somyamoonat/SabkeSath/releases/latest';
+      'https://api.github.com/repos/NilayOverp94/SabkeSath/releases/latest';
 
   static Future<AppUpdateInfo?> checkForUpdate() async {
     if (kIsWeb) return null;
@@ -52,7 +52,7 @@ class UpdateChecker {
         }
       }
       final htmlUrl = data['html_url'] as String? ??
-          'https://github.com/somyamoonat/SabkeSath/releases';
+          'https://github.com/NilayOverp94/SabkeSath/releases';
       return AppUpdateInfo(
         latestVersion: remoteVersion,
         tagName: tag,
