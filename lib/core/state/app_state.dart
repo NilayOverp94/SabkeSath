@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import '../config/app_config.dart';
 import '../data/seed_catalog.dart';
 import '../models/models.dart';
+import '../services/analytics_service.dart';
 import '../services/notification_service.dart';
 import '../services/supabase_repository.dart';
 import '../utils/formatters.dart';
@@ -156,6 +157,67 @@ class SabkeController extends Notifier<SabkeState> {
   static const _cartPrefKey = 'sabkesath_cart_v1';
   static const _customCartPrefKey = 'sabkesath_custom_cart_v1';
   static const _notifPrefKey = 'sabkesath_notifications_v1';
+  static const _savedPhonesPrefKey = 'sabkesath_saved_phones_v1';
+  static const _referralPrefKey = 'sabkesath_applied_referral_v1';
+
+  List<String> getSavedPhones() {
+    try {
+      final prefs = ref.read(sharedPrefsProvider);
+      return prefs?.getStringList(_savedPhonesPrefKey) ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> savePhoneForQuickLogin(String rawPhone) async {
+    final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
+    final ten = digits.length >= 10
+        ? digits.substring(digits.length - 10)
+        : digits;
+    if (ten.length != 10) return;
+    try {
+      final prefs =
+          ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
+      final current = prefs.getStringList(_savedPhonesPrefKey) ?? <String>[];
+      final next = [ten, ...current.where((p) => p != ten)].take(3).toList();
+      await prefs.setStringList(_savedPhonesPrefKey, next);
+    } catch (_) {}
+  }
+
+  String referralCodeFor(UserProfile profile) {
+    final cleanRoom =
+        profile.roomNumber.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+    final suffix =
+        (profile.id.hashCode.abs() % 0xFFFF).toRadixString(16).toUpperCase().padLeft(4, '0');
+    return 'SS-${cleanRoom.isEmpty ? 'ROOM' : cleanRoom}-$suffix';
+  }
+
+  String? getAppliedReferralCode() {
+    try {
+      return ref.read(sharedPrefsProvider)?.getString(_referralPrefKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> applyReferralCode(String code) async {
+    final clean = code.trim().toUpperCase();
+    if (clean.length < 4) return;
+    try {
+      final prefs =
+          ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
+      await prefs.setString(_referralPrefKey, clean);
+    } catch (_) {}
+  }
+
+  /// Deterministic synthetic email mapping so 10-digit Indian mobile numbers
+  /// work with Supabase Email/Password Auth at ₹0 SMS cost.
+  static String phoneToAuthEmail(String rawPhone) {
+    final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
+    final ten =
+        digits.length >= 10 ? digits.substring(digits.length - 10) : digits;
+    return '$ten@phone.sabkesath.app';
+  }
 
   Map<String, int> _readCachedCart(SharedPreferences? prefs) {
     try {
@@ -311,6 +373,8 @@ class SabkeController extends Notifier<SabkeState> {
     final savedCustom = _readCachedCustomItems(prefs);
     final savedNotifs = prefs?.getBool(_notifPrefKey) ?? true;
     NotificationService.instance.enabled = savedNotifs;
+    AnalyticsService.instance.attachPrefs(prefs);
+    unawaited(AnalyticsService.instance.track('app_open'));
     final initialTheme =
         savedDark == true ? ThemeMode.dark : ThemeMode.light;
 
@@ -1006,6 +1070,7 @@ class SabkeController extends Notifier<SabkeState> {
     }
     state = state.copyWith(cart: next);
     unawaited(_persistCart(next, state.customItems));
+    if (qty > 0) unawaited(AnalyticsService.instance.track('add_to_cart'));
   }
 
   void increment(String productId) => setQty(productId, state.qtyOf(productId) + 1);
@@ -1081,6 +1146,7 @@ class SabkeController extends Notifier<SabkeState> {
     if (added > 0) {
       state = state.copyWith(cart: nextCart);
       unawaited(_persistCart(nextCart, state.customItems));
+      unawaited(AnalyticsService.instance.track('reorder'));
     }
     return added;
   }
@@ -1190,6 +1256,7 @@ class SabkeController extends Notifier<SabkeState> {
       await loadLiveData();
       state = state.copyWith(cart: const {}, customItems: const []);
       unawaited(_persistCart(const {}, const []));
+      unawaited(AnalyticsService.instance.track('submit_order'));
       final createdId = res['order_id'] as String?;
       return state.orders.firstWhere(
         (o) => o.id == createdId,
@@ -1348,6 +1415,120 @@ class SabkeController extends Notifier<SabkeState> {
       slots: _recomputeSlots(state.slots, nextOrders),
     );
     _repo?.adminMarkDelivered(orderId);
+  }
+
+  Future<void> studentCancelOrder(String orderId) async {
+    final nextOrders = state.orders.map((o) {
+      if (o.id != orderId) return o;
+      return o.copyWith(
+        status: OrderStatus.rejected,
+        rejectionReason: 'Cancelled by student before cutoff',
+      );
+    }).toList();
+    state = state.copyWith(
+      orders: nextOrders,
+      slots: _recomputeSlots(state.slots, nextOrders),
+    );
+    unawaited(AnalyticsService.instance.track('cancel_order'));
+    await _repo?.studentCancelPendingOrder(orderId);
+  }
+
+  Future<void> studentUpdateOrder({
+    required String orderId,
+    required String? notes,
+    required OosPreference oosPreference,
+  }) async {
+    final nextOrders = state.orders.map((o) {
+      if (o.id != orderId) return o;
+      return o.copyWith(
+        notes: notes,
+        clearNotes: notes == null,
+        oosPreference: oosPreference,
+      );
+    }).toList();
+    state = state.copyWith(orders: nextOrders);
+    await _repo?.studentUpdatePendingOrder(
+      orderId: orderId,
+      notes: notes,
+      oosPreference: oosPreference,
+    );
+  }
+
+  Future<void> adminSuggestItemSwap({
+    required String orderId,
+    required String itemId,
+    required String swapName,
+  }) async {
+    final nextOrders = state.orders.map((o) {
+      if (o.id != orderId) return o;
+      return o.copyWith(
+        items: o.items
+            .map((it) =>
+                it.id == itemId ? it.copyWith(suggestedSwap: swapName) : it)
+            .toList(),
+      );
+    }).toList();
+    state = state.copyWith(orders: nextOrders);
+    await _repo?.adminSuggestItemSwap(itemId: itemId, swapName: swapName);
+  }
+
+  Future<void> studentRespondToSwap({
+    required String orderId,
+    required String itemId,
+    required bool accept,
+  }) async {
+    final nextOrders = state.orders.map((o) {
+      if (o.id != orderId) return o;
+      return o.copyWith(
+        items: o.items
+            .map((it) => it.id == itemId
+                ? it.copyWith(
+                    clearSuggestedSwap: true,
+                    status: accept
+                        ? ItemFulfillmentStatus.oosSwapped
+                        : ItemFulfillmentStatus.oosRefundPending,
+                  )
+                : it)
+            .toList(),
+      );
+    }).toList();
+    state = state.copyWith(orders: nextOrders);
+    if (accept) unawaited(AnalyticsService.instance.track('accept_swap'));
+    await _repo?.adminResolveItemSwap(itemId: itemId, accept: accept);
+  }
+
+  Future<void> adminAddExtraSlot({
+    required String code,
+    required String label,
+    required DateTime dropAt,
+    required DateTime cutoffAt,
+    required int minPoolPaise,
+  }) async {
+    final newSlot = DeliverySlot(
+      id: 'slot-extra-${DateTime.now().millisecondsSinceEpoch}',
+      code: code.trim().toUpperCase(),
+      label: label.trim(),
+      dropAt: dropAt.toUtc(),
+      cutoffAt: cutoffAt.toUtc(),
+      minPoolPaise: minPoolPaise,
+      status: SlotStatus.open,
+      manualOverride: true,
+    );
+    state = state.copyWith(slots: [...state.slots, newSlot]);
+    final repo = _repo;
+    if (repo != null) {
+      await repo.adminAddExtraSlot(
+        code: code,
+        label: label,
+        dropAt: dropAt,
+        cutoffAt: cutoffAt,
+        minPoolPaise: minPoolPaise,
+      );
+      final refreshed = await repo.fetchUpcomingSlots();
+      if (refreshed.isNotEmpty) {
+        state = state.copyWith(slots: refreshed);
+      }
+    }
   }
 
   Future<void> adminMarkRefunded(String orderId) async {

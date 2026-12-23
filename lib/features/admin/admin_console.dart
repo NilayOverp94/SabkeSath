@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/data/seed_catalog.dart';
 import '../../core/models/models.dart';
 import '../../core/motion/app_motion.dart';
+import '../../core/services/analytics_service.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
@@ -37,6 +38,181 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
       (Icons.elevator_rounded, Icons.elevator_outlined, 'Drop List', 0),
       (Icons.tune_rounded, Icons.tune_outlined, 'Manage', 0),
     ];
+
+    final isDesktop = MediaQuery.of(context).size.width >= 900;
+    final bodyView = AnimatedSwitcher(
+      duration: AppMotion.reduced(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      switchInCurve: AppMotion.easeOutExpo,
+      child: switch (_tab) {
+        0 => _OverviewTab(
+            key: const ValueKey('overview'),
+            onJumpToTab: (i) => setState(() => _tab = i),
+          ),
+        1 => const _BuyListTab(key: ValueKey('buylist')),
+        2 => const _LiftDropTab(key: ValueKey('lift')),
+        _ => const _ManageTab(key: ValueKey('manage')),
+      },
+    );
+
+    if (isDesktop) {
+      return Scaffold(
+        backgroundColor: c.canvas,
+        body: Row(
+          children: [
+            // Full-width Admin Web Desktop Sidebar Cockpit (O)
+            Container(
+              width: 240,
+              decoration: BoxDecoration(
+                color: c.surface,
+                border: Border(right: BorderSide(color: c.border)),
+              ),
+              child: SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: c.ink,
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: const Center(
+                              child: Icon(Icons.shield_outlined,
+                                  size: 18, color: Colors.white),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('SabkeSath',
+                                    style: context.text.titleMedium),
+                                Text('Desktop Admin',
+                                    style: context.text.bodySmall),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    const SizedBox(height: 10),
+                    for (var i = 0; i < tabs.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 3),
+                        child: PressScale(
+                          onTap: () => setState(() => _tab = i),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 11),
+                            decoration: BoxDecoration(
+                              color: _tab == i
+                                  ? c.brandSoft
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _tab == i ? tabs[i].$1 : tabs[i].$2,
+                                  size: 20,
+                                  color:
+                                      _tab == i ? c.brand : c.inkSecondary,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    tabs[i].$3,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: _tab == i
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color:
+                                          _tab == i ? c.brand : c.ink,
+                                    ),
+                                  ),
+                                ),
+                                if (tabs[i].$4 > 0)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: c.amberFill,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      '${tabs[i].$4}',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    const Spacer(),
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        children: [
+                          SabkeButton(
+                            label: 'Switch to Shop Mode',
+                            icon: Icons.storefront_outlined,
+                            variant: SabkeButtonVariant.secondary,
+                            height: 40,
+                            onPressed: () {
+                              ref
+                                  .read(sabkeProvider.notifier)
+                                  .setAdminViewMode(false);
+                              context.go('/home');
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          SabkeButton(
+                            label: c.isDark ? 'Light Mode' : 'Night Mode',
+                            icon: c.isDark
+                                ? Icons.wb_sunny_outlined
+                                : Icons.dark_mode_outlined,
+                            variant: SabkeButtonVariant.secondary,
+                            height: 38,
+                            onPressed: () => ref
+                                .read(sabkeProvider.notifier)
+                                .toggleThemeMode(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1180),
+                  child: bodyView,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return ResponsiveFrame(
       maxWidth: _tab == 3 ? 920 : 540,
@@ -112,21 +288,7 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
             ],
           ),
         ),
-        body: AnimatedSwitcher(
-          duration: AppMotion.reduced(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          switchInCurve: AppMotion.easeOutExpo,
-          child: switch (_tab) {
-            0 => _OverviewTab(
-                key: const ValueKey('overview'),
-                onJumpToTab: (i) => setState(() => _tab = i),
-              ),
-            1 => const _BuyListTab(key: ValueKey('buylist')),
-            2 => const _LiftDropTab(key: ValueKey('lift')),
-            _ => const _ManageTab(key: ValueKey('manage')),
-          },
-        ),
+        body: bodyView,
         bottomNavigationBar: Container(
           decoration: BoxDecoration(
             color: c.surface,
@@ -1641,6 +1803,40 @@ class _LiftDropTab extends ConsumerWidget {
                 itemId: itemId,
                 refund: refund,
               ),
+              onSuggestSwap: (itemId) async {
+                final swapCtrl = TextEditingController();
+                final name = await showDialog<String>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Suggest Substitute'),
+                    content: TextField(
+                      controller: swapCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Substitute item & price',
+                        hintText: "e.g. Lay's Cream & Onion 48g (₹20)",
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.pop(ctx, swapCtrl.text.trim()),
+                        child: const Text('Send to Student'),
+                      ),
+                    ],
+                  ),
+                );
+                if (name != null && name.isNotEmpty) {
+                  await ctrl.adminSuggestItemSwap(
+                    orderId: dropOrders[i].id,
+                    itemId: itemId,
+                    swapName: name,
+                  );
+                }
+              },
             ),
             const SizedBox(height: 8),
           ],
@@ -1655,11 +1851,13 @@ class _LiftRoomCard extends StatelessWidget {
     required this.order,
     required this.onDelivered,
     required this.onOos,
+    required this.onSuggestSwap,
   });
 
   final OrderRecord order;
   final VoidCallback onDelivered;
   final void Function(String itemId, bool refund) onOos;
+  final void Function(String itemId) onSuggestSwap;
 
   @override
   Widget build(BuildContext context) {
@@ -1739,7 +1937,19 @@ class _LiftRoomCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (!done && it.status == ItemFulfillmentStatus.pending)
+                    if (!done && it.status == ItemFulfillmentStatus.pending) ...[
+                      GestureDetector(
+                        onTap: () => onSuggestSwap(it.id),
+                        child: Text(
+                          'Swap',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: c.amber,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
                       GestureDetector(
                         onTap: () => onOos(
                           it.id,
@@ -1753,7 +1963,8 @@ class _LiftRoomCard extends StatelessWidget {
                             color: c.danger,
                           ),
                         ),
-                      )
+                      ),
+                    ]
                     else if (it.status ==
                         ItemFulfillmentStatus.oosRefundPending)
                       Text('Refund ${formatRupees(it.lineTotalPaise)}',
@@ -2536,6 +2747,14 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                 runSpacing: 8,
                 children: [
                   SabkeButton(
+                    label: '+ Extra Slot',
+                    icon: Icons.add_rounded,
+                    variant: SabkeButtonVariant.secondary,
+                    height: 40,
+                    expand: false,
+                    onPressed: () => _showAddExtraSlotDialog(context, ref),
+                  ),
+                  SabkeButton(
                     label: 'Edit Target',
                     variant: SabkeButtonVariant.secondary,
                     height: 40,
@@ -2717,7 +2936,110 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
             ],
           ),
         ),
+        const SizedBox(height: 18),
+        Text('FUNNEL METRICS (THIS DEVICE)', style: context.text.labelSmall),
+        const SizedBox(height: 8),
+        SabkeCard(
+          padding: const EdgeInsets.all(14),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final entry in AnalyticsService.instance.counts.entries)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: c.canvas,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Text(
+                    '${entry.key}: ${entry.value}',
+                    style: SabkeTheme.mono(context,
+                        fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              if (AnalyticsService.instance.counts.isEmpty)
+                Text('No events recorded yet.', style: context.text.bodySmall),
+            ],
+          ),
+        ),
       ],
     );
   }
+}
+
+void _showAddExtraSlotDialog(BuildContext context, WidgetRef ref) {
+  final labelCtrl = TextEditingController(text: '2:00 AM Exam Drop');
+  final codeCtrl = TextEditingController(text: '2AM');
+  final minCtrl = TextEditingController(text: '199');
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Add Extra Drop Slot'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: labelCtrl,
+            decoration: const InputDecoration(labelText: 'Slot label'),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: codeCtrl,
+                  decoration: const InputDecoration(labelText: 'Code'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: minCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Min (₹)'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () async {
+            final now = DateTime.now();
+            final drop = now.add(const Duration(hours: 2));
+            final cutoff = drop.subtract(const Duration(minutes: 10));
+            final minRupees = int.tryParse(minCtrl.text.trim()) ?? 199;
+            Navigator.pop(ctx);
+            await ref.read(sabkeProvider.notifier).adminAddExtraSlot(
+                  code: codeCtrl.text.trim().isEmpty
+                      ? 'EXTRA'
+                      : codeCtrl.text.trim(),
+                  label: labelCtrl.text.trim().isEmpty
+                      ? 'Extra Drop'
+                      : labelCtrl.text.trim(),
+                  dropAt: drop,
+                  cutoffAt: cutoff,
+                  minPoolPaise: minRupees * 100,
+                );
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Added extra slot: ${labelCtrl.text.trim()}'),
+                ),
+              );
+            }
+          },
+          child: const Text('Create Slot'),
+        ),
+      ],
+    ),
+  );
 }

@@ -795,7 +795,7 @@ class _PastOrderCard extends StatelessWidget {
   }
 }
 
-class _OrderTrackerCard extends StatelessWidget {
+class _OrderTrackerCard extends ConsumerWidget {
   const _OrderTrackerCard({
     required this.order,
     required this.productMap,
@@ -825,10 +825,17 @@ class _OrderTrackerCard extends StatelessWidget {
       };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    final state = ref.watch(sabkeProvider);
+    final ctrl = ref.read(sabkeProvider.notifier);
     final (bg, fg, dot) = orderStatusColors(context, order.status);
     final idx = _stepIndex(order.status);
+    final slot = state.slots.where((s) => s.id == order.slotId).firstOrNull;
+    final canModifyBeforeCutoff =
+        order.status == OrderStatus.pendingVerification &&
+            slot != null &&
+            DateTime.now().isBefore(slot.cutoffAt);
 
     return SabkeCard(
       padding: const EdgeInsets.all(15),
@@ -944,37 +951,168 @@ class _OrderTrackerCard extends StatelessWidget {
           for (final item in order.items)
             Padding(
               padding: const EdgeInsets.only(bottom: 7),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _OrderItemThumb(
-                    product: productMap[item.productId],
-                    size: 36,
-                    qty: item.quantity,
+                  Row(
+                    children: [
+                      _OrderItemThumb(
+                        product: productMap[item.productId],
+                        size: 36,
+                        qty: item.quantity,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${item.name} (${item.variantLabel})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      if (item.status == ItemFulfillmentStatus.oosRefundPending ||
+                          item.status == ItemFulfillmentStatus.oosRefunded)
+                        Text(
+                          'OOS Refund',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.danger),
+                        )
+                      else if (item.status == ItemFulfillmentStatus.oosSwapped)
+                        Text(
+                          'Swapped',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.amber),
+                        )
+                      else
+                        Text(
+                          formatRupees(item.lineTotalPaise),
+                          style: SabkeTheme.mono(context, fontSize: 12, color: c.inkSecondary),
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '${item.name} (${item.variantLabel})',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w600),
+                  // Instant Out-of-Stock Swap Approval Banner (K)
+                  if (item.suggestedSwap != null &&
+                      item.suggestedSwap!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: c.amberSoft,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                            color: c.amber.withValues(alpha: 0.35)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Suggested swap: ${item.suggestedSwap}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: c.amber,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SabkeButton(
+                                  label: 'Accept Swap',
+                                  height: 34,
+                                  onPressed: () => ctrl.studentRespondToSwap(
+                                    orderId: order.id,
+                                    itemId: item.id,
+                                    accept: true,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: SabkeButton(
+                                  label: 'Refund Instead',
+                                  variant: SabkeButtonVariant.secondary,
+                                  height: 34,
+                                  onPressed: () => ctrl.studentRespondToSwap(
+                                    orderId: order.id,
+                                    itemId: item.id,
+                                    accept: false,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (item.status == ItemFulfillmentStatus.oosRefundPending ||
-                      item.status == ItemFulfillmentStatus.oosRefunded)
-                    Text(
-                      'OOS Refund',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.danger),
-                    )
-                  else
-                    Text(
-                      formatRupees(item.lineTotalPaise),
-                      style: SabkeTheme.mono(context, fontSize: 12, color: c.inkSecondary),
-                    ),
+                  ],
                 ],
               ),
             ),
+          // Self-service Edit / Cancel Window before T-10 Freeze (Y)
+          if (canModifyBeforeCutoff) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: SabkeButton(
+                    label: 'Edit Notes / OOS',
+                    icon: Icons.edit_outlined,
+                    variant: SabkeButtonVariant.secondary,
+                    height: 38,
+                    onPressed: () =>
+                        _showEditPendingOrderSheet(context, ref, order),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SabkeButton(
+                  label: 'Cancel',
+                  variant: SabkeButtonVariant.danger,
+                  height: 38,
+                  expand: false,
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Cancel pending order?'),
+                        content: Text(
+                          'Cancel ${order.orderCode} before the slot locks? You can reorder anytime.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: const Text('Keep Order'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: const Text('Cancel Order'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (ok == true) {
+                      try {
+                        await ctrl.studentCancelOrder(order.id);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Cancelled ${order.orderCode}.'),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Could not cancel: $e')),
+                          );
+                        }
+                      }
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
           if (onReorder != null && order.items.any((i) => !i.isCustom)) ...[
             const SizedBox(height: 10),
             SabkeButton(
@@ -1247,6 +1385,107 @@ class ProfileScreen extends ConsumerWidget {
             );
           }),
 
+          // Referral Loop & Drop Streak Card (F)
+          Builder(builder: (context) {
+            final ctrl = ref.read(sabkeProvider.notifier);
+            final myVerified = state.orders
+                .where((o) =>
+                    o.userId == profile.id &&
+                    o.status != OrderStatus.rejected &&
+                    o.status != OrderStatus.pendingVerification)
+                .length;
+            final code = ctrl.referralCodeFor(profile);
+            final applied = ctrl.getAppliedReferralCode();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: SabkeCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.local_fire_department_rounded,
+                            size: 20, color: c.amber),
+                        const SizedBox(width: 6),
+                        Text(
+                          myVerified == 0
+                              ? 'Start your hostel drop streak'
+                              : '$myVerified drop${myVerified == 1 ? '' : 's'} completed!',
+                          style: context.text.titleSmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 11, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: c.canvas,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: c.border),
+                            ),
+                            child: Text(
+                              code,
+                              style: SabkeTheme.mono(
+                                context,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SabkeButton(
+                          label: 'Copy Invite',
+                          icon: Icons.copy_rounded,
+                          variant: SabkeButtonVariant.secondary,
+                          height: 38,
+                          expand: false,
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: code));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Copied referral code $code'),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    if (applied != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Referred by: $applied',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: c.brand,
+                        ),
+                      ),
+                    ] else ...[
+                      const SizedBox(height: 6),
+                      GestureDetector(
+                        onTap: () => _showApplyReferralDialog(context, ref),
+                        child: Text(
+                          'Have a friend’s invite code? Tap to apply',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: c.brand,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }),
+
           if (profile.isAdmin) ...[
             StaggerReveal(
               index: 1,
@@ -1416,6 +1655,153 @@ class ProfileScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+void _showApplyReferralDialog(BuildContext context, WidgetRef ref) {
+  final ctrl = TextEditingController();
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Apply Referral Code'),
+      content: TextField(
+        controller: ctrl,
+        textCapitalization: TextCapitalization.characters,
+        decoration: const InputDecoration(
+          labelText: 'Friend’s invite code',
+          hintText: 'e.g. SS-305-A1B2',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () async {
+            final code = ctrl.text.trim().toUpperCase();
+            if (code.length < 4) return;
+            await ref.read(sabkeProvider.notifier).applyReferralCode(code);
+            if (ctx.mounted) Navigator.pop(ctx);
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Applied referral code $code!')),
+              );
+            }
+          },
+          child: const Text('Apply'),
+        ),
+      ],
+    ),
+  );
+}
+
+void _showEditPendingOrderSheet(
+  BuildContext context,
+  WidgetRef ref,
+  OrderRecord order,
+) {
+  final c = context.colors;
+  final notesCtrl = TextEditingController(text: order.notes ?? '');
+  OosPreference oos = order.oosPreference;
+  bool saving = false;
+
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setModal) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          14,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom +
+              MediaQuery.of(ctx).padding.bottom +
+              24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: c.borderStrong,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('Edit ${order.orderCode}', style: ctx.text.headlineSmall),
+            const SizedBox(height: 12),
+            Text('IF OUT OF STOCK', style: ctx.text.labelSmall),
+            const SizedBox(height: 8),
+            SlidingSegment<OosPreference>(
+              options: const [
+                OosPreference.swapSimilar,
+                OosPreference.refundUpi,
+              ],
+              value: oos,
+              onChanged: (v) => setModal(() => oos = v),
+              labelBuilder: (v) => v == OosPreference.swapSimilar
+                  ? 'Swap similar'
+                  : 'Refund UPI',
+              trackColor: c.surfaceSunken,
+              thumbColor: c.surface,
+              activeTextColor: c.ink,
+              inactiveTextColor: c.inkSecondary,
+              borderColor: c.border,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: notesCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Delivery notes',
+                hintText: 'Leave outside door, don’t ring bell...',
+              ),
+            ),
+            const SizedBox(height: 16),
+            SabkeButton(
+              label: saving ? 'Saving...' : 'Save Changes',
+              onPressed: saving
+                  ? null
+                  : () async {
+                      setModal(() => saving = true);
+                      try {
+                        await ref
+                            .read(sabkeProvider.notifier)
+                            .studentUpdateOrder(
+                              orderId: order.id,
+                              notes: notesCtrl.text.trim().isEmpty
+                                  ? null
+                                  : notesCtrl.text.trim(),
+                              oosPreference: oos,
+                            );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Order preferences updated!'),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          setModal(() => saving = false);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Could not update: $e')),
+                          );
+                        }
+                      }
+                    },
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 void _showHelpSheet(BuildContext context, {String? orderCode}) {
@@ -1671,33 +2057,164 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final _phoneCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _pwCtrl = TextEditingController();
+  final _pwFocus = FocusNode();
   bool _isSignUp = false;
+  bool _useEmail = false;
   bool _loading = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // Auto-show compact saved phone selector popup as soon as Login opens
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final saved = ref.read(sabkeProvider.notifier).getSavedPhones();
+      if (saved.isNotEmpty) {
+        _showSavedNumberPopup(saved);
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _phoneCtrl.dispose();
     _emailCtrl.dispose();
     _pwCtrl.dispose();
+    _pwFocus.dispose();
     super.dispose();
+  }
+
+  void _showSavedNumberPopup(List<String> savedPhones) {
+    final c = context.colors;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.phone_android_rounded, size: 20, color: c.brand),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Continue with saved number',
+                      style: ctx.text.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Tap your number to fill it and enter your password.',
+                style: ctx.text.bodySmall,
+              ),
+              const SizedBox(height: 14),
+              for (final phone in savedPhones) ...[
+                PressScale(
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    setState(() {
+                      _useEmail = false;
+                      _isSignUp = false;
+                      _phoneCtrl.text = phone;
+                      _error = null;
+                    });
+                    Future.delayed(
+                      const Duration(milliseconds: 120),
+                      () {
+                        if (mounted) _pwFocus.requestFocus();
+                      },
+                    );
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 13),
+                    decoration: BoxDecoration(
+                      color: c.brandSoft,
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(
+                        color: c.brand.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: c.brand,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.person_rounded,
+                              size: 18, color: Colors.white),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Text(
+                            '+91 ${phone.length == 10 ? '${phone.substring(0, 5)} ${phone.substring(5)}' : phone}',
+                            style: SabkeTheme.mono(
+                              ctx,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: c.ink,
+                            ),
+                          ),
+                        ),
+                        Icon(Icons.arrow_forward_rounded,
+                            size: 18, color: c.brand),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Use another number'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   String _friendlyAuthError(Object e) {
     final raw = e.toString();
     final lower = raw.toLowerCase();
-    if (lower.contains('unable to validate email') || lower.contains('invalid email')) {
-      return 'Enter a valid email address (e.g. you@gmail.com). You’ll add your phone number on the next step.';
+    if (lower.contains('unable to validate email') ||
+        lower.contains('invalid email')) {
+      return _useEmail
+          ? 'Enter a valid email address (e.g. you@gmail.com).'
+          : 'Enter a valid 10-digit mobile number (e.g. 9876543210).';
     }
     if (lower.contains('invalid login credentials')) {
-      return 'Wrong email or password. Try again or switch to Create Account.';
+      return _useEmail
+          ? 'Wrong email or password. Try again.'
+          : 'Wrong phone number or password. Try again or switch to Create Account.';
     }
     if (lower.contains('user already registered')) {
-      return 'An account with this email already exists. Switch to Sign In.';
+      return _useEmail
+          ? 'An account with this email already exists. Switch to Sign In.'
+          : 'This phone number is already registered. Switch to Sign In.';
     }
     if (lower.contains('email not confirmed')) {
-      return 'Confirm your email from your inbox first, then sign in.';
+      return 'Account created — ask admin to disable "Confirm email" in Supabase Auth (or confirm inbox for email accounts).';
     }
     if (lower.contains('password')) {
       return 'Password must be at least 6 characters.';
@@ -1706,14 +2223,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    final email = _emailCtrl.text.trim();
     final pw = _pwCtrl.text;
+    final rawPhone = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
+    final email = _useEmail
+        ? _emailCtrl.text.trim()
+        : SabkeController.phoneToAuthEmail(rawPhone);
+
     if (!AppConfig.isDemoMode) {
-      if (!email.contains('@') || !email.contains('.')) {
-        setState(() {
-          _error = 'Enter a valid email address (e.g. you@gmail.com). You’ll add your phone number on the next step.';
-        });
-        return;
+      if (_useEmail) {
+        if (!email.contains('@') || !email.contains('.')) {
+          setState(() => _error = 'Enter a valid email address.');
+          return;
+        }
+      } else {
+        if (rawPhone.length != 10) {
+          setState(() => _error = 'Enter your 10-digit mobile number.');
+          return;
+        }
       }
       if (pw.length < 6) {
         setState(() => _error = 'Password must be at least 6 characters.');
@@ -1731,12 +2257,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             password: pw,
             isSignUp: _isSignUp,
           );
+      if (!_useEmail && rawPhone.length == 10) {
+        await ref.read(sabkeProvider.notifier).savePhoneForQuickLogin(rawPhone);
+      }
       if (!mounted) return;
       final st = ref.read(sabkeProvider);
       if (!AppConfig.isDemoMode && _isSignUp && st.profile == null) {
         setState(() {
           _isSignUp = false;
-          _error = 'Account created! Check your email to verify, then sign in.';
+          _error = _useEmail
+              ? 'Account created! Check your email to verify, then sign in.'
+              : 'Account created! Sign in with your phone number & password.';
         });
         return;
       }
@@ -1849,24 +2380,68 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('EMAIL ADDRESS', style: context.text.labelSmall),
-                          const SizedBox(height: 6),
-                          TextField(
-                            controller: _emailCtrl,
-                            keyboardType: TextInputType.emailAddress,
-                            autofillHints: const [AutofillHints.email],
-                            onChanged: (_) {
-                              if (_error != null) setState(() => _error = null);
-                            },
-                            decoration: const InputDecoration(
-                              hintText: 'you@gmail.com',
-                            ),
+                          Row(
+                            children: [
+                              Text(
+                                _useEmail ? 'EMAIL ADDRESS' : 'PHONE NUMBER',
+                                style: context.text.labelSmall,
+                              ),
+                              const Spacer(),
+                              GestureDetector(
+                                onTap: () => setState(() {
+                                  _useEmail = !_useEmail;
+                                  _error = null;
+                                }),
+                                child: Text(
+                                  _useEmail ? 'Use phone' : 'Use email (Admin)',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: c.brand,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 6),
+                          if (_useEmail)
+                            TextField(
+                              controller: _emailCtrl,
+                              keyboardType: TextInputType.emailAddress,
+                              autofillHints: const [AutofillHints.email],
+                              onChanged: (_) {
+                                if (_error != null) setState(() => _error = null);
+                              },
+                              decoration: const InputDecoration(
+                                hintText: 'you@gmail.com',
+                              ),
+                            )
+                          else
+                            TextField(
+                              controller: _phoneCtrl,
+                              keyboardType: TextInputType.phone,
+                              maxLength: 10,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              autofillHints: const [
+                                AutofillHints.telephoneNumber
+                              ],
+                              onChanged: (_) {
+                                if (_error != null) setState(() => _error = null);
+                              },
+                              decoration: const InputDecoration(
+                                counterText: '',
+                                prefixText: '+91 ',
+                                hintText: '9876543210',
+                              ),
+                            ),
                           const SizedBox(height: 14),
                           Text('PASSWORD', style: context.text.labelSmall),
                           const SizedBox(height: 6),
                           TextField(
                             controller: _pwCtrl,
+                            focusNode: _pwFocus,
                             obscureText: true,
                             onSubmitted: (_) => _submit(),
                             onChanged: (_) {

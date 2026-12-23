@@ -372,6 +372,50 @@ class CheckoutIntent {
 }
 
 @immutable
+class SlotTemplate {
+  const SlotTemplate({
+    required this.id,
+    required this.code,
+    required this.label,
+    required this.dropHour,
+    required this.dropMinute,
+    this.cutoffLeadMins = 10,
+    this.defaultMinPoolPaise = 19900,
+    this.isActive = true,
+  });
+
+  final String id;
+  final String code;
+  final String label;
+  final int dropHour;
+  final int dropMinute;
+  final int cutoffLeadMins;
+  final int defaultMinPoolPaise;
+  final bool isActive;
+
+  SlotTemplate copyWith({
+    String? code,
+    String? label,
+    int? dropHour,
+    int? dropMinute,
+    int? cutoffLeadMins,
+    int? defaultMinPoolPaise,
+    bool? isActive,
+  }) {
+    return SlotTemplate(
+      id: id,
+      code: code ?? this.code,
+      label: label ?? this.label,
+      dropHour: dropHour ?? this.dropHour,
+      dropMinute: dropMinute ?? this.dropMinute,
+      cutoffLeadMins: cutoffLeadMins ?? this.cutoffLeadMins,
+      defaultMinPoolPaise: defaultMinPoolPaise ?? this.defaultMinPoolPaise,
+      isActive: isActive ?? this.isActive,
+    );
+  }
+}
+
+@immutable
 class OrderLineRecord {
   const OrderLineRecord({
     required this.id,
@@ -384,6 +428,7 @@ class OrderLineRecord {
     this.isCustom = false,
     this.productUrl,
     this.status = ItemFulfillmentStatus.pending,
+    this.suggestedSwap,
   });
 
   final String id;
@@ -396,10 +441,15 @@ class OrderLineRecord {
   final bool isCustom;
   final String? productUrl;
   final ItemFulfillmentStatus status;
+  final String? suggestedSwap;
 
   int get lineTotalPaise => unitPricePaise * quantity;
 
-  OrderLineRecord copyWith({ItemFulfillmentStatus? status}) {
+  OrderLineRecord copyWith({
+    ItemFulfillmentStatus? status,
+    String? suggestedSwap,
+    bool clearSuggestedSwap = false,
+  }) {
     return OrderLineRecord(
       id: id,
       productId: productId,
@@ -411,6 +461,8 @@ class OrderLineRecord {
       isCustom: isCustom,
       productUrl: productUrl,
       status: status ?? this.status,
+      suggestedSwap:
+          clearSuggestedSwap ? null : (suggestedSwap ?? this.suggestedSwap),
     );
   }
 }
@@ -486,9 +538,12 @@ class OrderRecord {
     String? slotId,
     String? slotLabel,
     OrderStatus? status,
+    OosPreference? oosPreference,
     List<OrderLineRecord>? items,
     int? refundDuePaise,
     String? rejectionReason,
+    String? notes,
+    bool clearNotes = false,
     String? originalSlotLabel,
   }) {
     return OrderRecord(
@@ -503,7 +558,7 @@ class OrderRecord {
       floor: floor,
       room: room,
       status: status ?? this.status,
-      oosPreference: oosPreference,
+      oosPreference: oosPreference ?? this.oosPreference,
       items: items ?? this.items,
       subtotalPaise: subtotalPaise,
       paisaOffsetPaise: paisaOffsetPaise,
@@ -514,7 +569,7 @@ class OrderRecord {
       rejectionReason: rejectionReason ?? this.rejectionReason,
       screenshotBytes: screenshotBytes,
       hasDemoScreenshot: hasDemoScreenshot,
-      notes: notes,
+      notes: clearNotes ? null : (notes ?? this.notes),
       originalSlotLabel: originalSlotLabel ?? this.originalSlotLabel,
     );
   }

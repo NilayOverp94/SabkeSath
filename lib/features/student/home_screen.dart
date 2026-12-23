@@ -557,6 +557,130 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
 
+          // "Complete the Drop" smart cart nudge when slot is still below minimum
+          if (!isClosed && slot.remainingPaise > 0) ...[
+            Builder(builder: (context) {
+              final fillers = state.products
+                  .where((p) => p.inStock && p.mrpPaise <= slot.remainingPaise)
+                  .take(6)
+                  .toList();
+              if (fillers.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: c.amberSoft,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: c.amber.withValues(alpha: 0.28),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.bolt_rounded, size: 17, color: c.amber),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              '${formatRupees(slot.remainingPaise)} left to unlock free drop',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: c.amber,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 9),
+                      SizedBox(
+                        height: 62,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: fillers.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (_, i) {
+                            final p = fillers[i];
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: c.surface,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: c.border),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ProductArtwork(
+                                      product: p, size: 42, radius: 9),
+                                  const SizedBox(width: 8),
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      SizedBox(
+                                        width: 88,
+                                        child: Text(
+                                          p.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        formatRupees(p.mrpPaise),
+                                        style: SabkeTheme.mono(
+                                          context,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: c.inkSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(width: 6),
+                                  PressScale(
+                                    onTap: () => ref
+                                        .read(sabkeProvider.notifier)
+                                        .increment(p.id),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: c.brand,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text(
+                                        'ADD',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+
           // Active Order Live Card
           if (myActiveOrders.isNotEmpty) ...[
             const SizedBox(height: 14),

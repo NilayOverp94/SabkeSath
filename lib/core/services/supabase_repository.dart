@@ -169,6 +169,7 @@ class SupabaseRepository {
           quantity: m['quantity'] as int,
           unitPricePaise: m['unit_price_paise_snapshot'] as int,
           status: _mapItemStatus(m['item_status'] as String),
+          suggestedSwap: m['suggested_swap'] as String?,
         );
       });
       final customItems = (r['custom_item_requests'] as List? ?? []).map((it) {
@@ -317,6 +318,89 @@ class SupabaseRepository {
   Future<void> adminMarkDelivered(String orderId) async {
     await _client.rpc('admin_mark_order_delivered', params: {
       'p_order_id': orderId,
+    });
+  }
+
+  Future<void> studentCancelPendingOrder(String orderId) async {
+    await _client.rpc('student_cancel_pending_order', params: {
+      'p_order_id': orderId,
+    });
+  }
+
+  Future<void> studentUpdatePendingOrder({
+    required String orderId,
+    required String? notes,
+    required OosPreference oosPreference,
+  }) async {
+    await _client.rpc('student_update_pending_order', params: {
+      'p_order_id': orderId,
+      'p_notes': notes,
+      'p_oos_preference': oosPreference.dbValue,
+    });
+  }
+
+  Future<void> adminSuggestItemSwap({
+    required String itemId,
+    required String swapName,
+  }) async {
+    await _client
+        .from('order_items')
+        .update({'suggested_swap': swapName.trim()})
+        .eq('id', itemId);
+  }
+
+  Future<void> adminResolveItemSwap({
+    required String itemId,
+    required bool accept,
+  }) async {
+    await _client
+        .from('order_items')
+        .update({
+          'suggested_swap': null,
+          'item_status': accept ? 'oos_swapped' : 'oos_refund_pending',
+        })
+        .eq('id', itemId);
+  }
+
+  Future<void> adminAddExtraSlot({
+    required String code,
+    required String label,
+    required DateTime dropAt,
+    required DateTime cutoffAt,
+    required int minPoolPaise,
+  }) async {
+    final dropUtc = dropAt.toUtc();
+    final cutoffUtc = cutoffAt.toUtc();
+    final opensUtc = cutoffUtc.subtract(const Duration(hours: 4));
+    final ist = dropUtc.add(const Duration(hours: 5, minutes: 30));
+    final slotDate =
+        '${ist.year.toString().padLeft(4, '0')}-${ist.month.toString().padLeft(2, '0')}-${ist.day.toString().padLeft(2, '0')}';
+
+    final tmpl = await _client
+        .from('slot_templates')
+        .insert({
+          'code': code.trim().toUpperCase(),
+          'label': label.trim(),
+          'drop_time_ist':
+              '${ist.hour.toString().padLeft(2, '0')}:${ist.minute.toString().padLeft(2, '0')}:00',
+          'cutoff_lead_minutes': dropUtc.difference(cutoffUtc).inMinutes.clamp(1, 120),
+          'default_min_pool_paise': minPoolPaise,
+          'is_active': true,
+        })
+        .select('id')
+        .single();
+
+    await _client.from('delivery_slots').insert({
+      'template_id': tmpl['id'],
+      'slot_date': slotDate,
+      'code': code.trim().toUpperCase(),
+      'label': label.trim(),
+      'opens_at': opensUtc.toIso8601String(),
+      'cutoff_at': cutoffUtc.toIso8601String(),
+      'drop_at': dropUtc.toIso8601String(),
+      'min_pool_paise': minPoolPaise,
+      'status': 'open',
+      'manual_override': true,
     });
   }
 
