@@ -19,6 +19,29 @@ class OrdersScreen extends ConsumerStatefulWidget {
 
 class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   int _tab = 0; // 0 active, 1 past
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _handleReorder(BuildContext context, OrderRecord order) {
+    final added = ref.read(sabkeProvider.notifier).reorderFrom(order);
+    if (added > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Added $added item(s) to cart!')),
+      );
+      context.push('/checkout');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Items from this order are currently out of stock.'),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,12 +93,24 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
         ),
       );
     }
+    final byId = {for (final p in state.products) p.id: p};
+    final q = _searchCtrl.text.trim().toLowerCase();
     final myOrders = state.orders
         .where((o) =>
             o.userId == state.profile?.id || state.profile?.isAdmin == true)
         .toList();
-    final filtered =
-        myOrders.where((o) => _tab == 0 ? o.isActive : !o.isActive).toList();
+    final filtered = myOrders.where((o) {
+      if (_tab == 0 ? !o.isActive : o.isActive) return false;
+      if (_tab == 1 && q.isNotEmpty) {
+        final matchItem = o.items.any(
+          (i) => i.name.toLowerCase().contains(q),
+        );
+        final matchCode = o.orderCode.toLowerCase().contains(q);
+        final matchSlot = o.slotLabel.toLowerCase().contains(q);
+        return matchItem || matchCode || matchSlot;
+      }
+      return true;
+    }).toList();
 
     return SafeArea(
       child: Column(
@@ -83,7 +118,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            child: Text('Orders', style: context.text.headlineSmall),
+            child: Text('Your Orders', style: context.text.headlineSmall),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -91,7 +126,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               options: const [0, 1],
               value: _tab,
               onChanged: (v) => setState(() => _tab = v),
-              labelBuilder: (v) => v == 0 ? 'Active' : 'Past',
+              labelBuilder: (v) => v == 0 ? 'Active' : 'Past Orders',
               trackColor: c.surfaceSunken,
               thumbColor: c.surface,
               activeTextColor: c.ink,
@@ -99,13 +134,59 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               borderColor: c.border,
             ),
           ),
+          if (_tab == 1) ...[
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (_) => setState(() {}),
+                style: context.text.bodyMedium,
+                decoration: InputDecoration(
+                  hintText: 'Search your past orders...',
+                  prefixIcon:
+                      Icon(Icons.search_rounded, size: 20, color: c.inkMuted),
+                  suffixIcon: q.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(Icons.close_rounded,
+                              size: 18, color: c.inkMuted),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() {});
+                          },
+                        )
+                      : null,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Expanded(
             child: filtered.isEmpty
                 ? Center(
-                    child: Text(
-                      _tab == 0 ? 'No active orders right now.' : 'No past orders yet.',
-                      style: context.text.bodySmall,
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _tab == 0
+                                ? Icons.local_shipping_outlined
+                                : Icons.shopping_bag_outlined,
+                            size: 38,
+                            color: c.inkMuted,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _tab == 0
+                                ? 'No active orders right now.'
+                                : (q.isNotEmpty
+                                    ? 'No orders match "$q".'
+                                    : 'No past orders yet.'),
+                            style: context.text.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 : RefreshIndicator(
@@ -118,30 +199,25 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, i) => StaggerReveal(
                         index: i,
-                        child: _OrderTrackerCard(
-                          order: filtered[i],
-                          onReorder: () {
-                            final added = ref
-                                .read(sabkeProvider.notifier)
-                                .reorderFrom(filtered[i]);
-                            if (added > 0) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                      'Added $added item(s) to cart!'),
+                        child: _tab == 0
+                            ? _OrderTrackerCard(
+                                order: filtered[i],
+                                productMap: byId,
+                                onReorder: () =>
+                                    _handleReorder(context, filtered[i]),
+                              )
+                            : _PastOrderCard(
+                                order: filtered[i],
+                                productMap: byId,
+                                onReorder: () =>
+                                    _handleReorder(context, filtered[i]),
+                                onOpenDetails: () => _showOrderDetailsSheet(
+                                  context,
+                                  filtered[i],
+                                  byId,
+                                  () => _handleReorder(context, filtered[i]),
                                 ),
-                              );
-                              context.push('/checkout');
-                            } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                      'Items from this order are currently out of stock.'),
-                                ),
-                              );
-                            }
-                          },
-                        ),
+                              ),
                       ),
                     ),
                   ),
@@ -152,9 +228,570 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   }
 }
 
-class _OrderTrackerCard extends StatelessWidget {
-  const _OrderTrackerCard({required this.order, this.onReorder});
+void _showOrderDetailsSheet(
+  BuildContext context,
+  OrderRecord order,
+  Map<String, Product> productMap,
+  VoidCallback onReorder,
+) {
+  final c = context.colors;
+  final (bg, fg, dot) = orderStatusColors(context, order.status);
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+      ),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(SabkeRadii.sheet),
+        ),
+        border: Border(top: BorderSide(color: c.border)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 14, 6),
+            child: Row(
+              children: [
+                Text('Order Details', style: ctx.text.titleMedium),
+                const Spacer(),
+                IconButton(
+                  icon: Icon(Icons.close_rounded, color: c.ink),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+              children: [
+                Row(
+                  children: [
+                    StatusPill(
+                      label: order.status.label,
+                      bg: bg,
+                      fg: fg,
+                      dotColor: dot,
+                    ),
+                    const Spacer(),
+                    Text(
+                      formatRupees(order.totalPayablePaise),
+                      style: SabkeTheme.mono(
+                        ctx,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: c.canvas,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Column(
+                    children: [
+                      _orderMetaRow(ctx, 'Order code', order.orderCode, mono: true),
+                      const Divider(height: 14),
+                      _orderMetaRow(ctx, 'Slot', order.slotLabel),
+                      const Divider(height: 14),
+                      _orderMetaRow(ctx, 'Room drop', order.roomTag),
+                      const Divider(height: 14),
+                      _orderMetaRow(
+                        ctx,
+                        'Placed',
+                        _formatOrderDateTime(order.createdAt),
+                      ),
+                      if (order.utrNumber.isNotEmpty) ...[
+                        const Divider(height: 14),
+                        _orderMetaRow(ctx, 'UTR Ref', order.utrNumber, mono: true),
+                      ],
+                    ],
+                  ),
+                ),
+                if (order.rejectionReason != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: c.dangerSoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'Reason: ${order.rejectionReason}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: c.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Text('ITEMS (${order.items.length})',
+                    style: ctx.text.labelSmall),
+                const SizedBox(height: 10),
+                for (final item in order.items) ...[
+                  Row(
+                    children: [
+                      _OrderItemThumb(
+                        product: productMap[item.productId],
+                        size: 46,
+                        qty: item.quantity,
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ctx.text.titleSmall,
+                            ),
+                            Text(
+                              '${item.variantLabel} · ${item.quantity}× ${formatRupees(item.unitPricePaise)}',
+                              style: ctx.text.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (item.status ==
+                              ItemFulfillmentStatus.oosRefundPending ||
+                          item.status == ItemFulfillmentStatus.oosRefunded)
+                        Text(
+                          'OOS Refund',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: c.danger,
+                          ),
+                        )
+                      else
+                        Text(
+                          formatRupees(item.lineTotalPaise),
+                          style: SabkeTheme.mono(
+                            ctx,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (order.items.any((i) => !i.isCustom)) ...[
+                  const SizedBox(height: 6),
+                  SabkeButton(
+                    label: 'Order Again',
+                    icon: Icons.replay_rounded,
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      onReorder();
+                    },
+                  ),
+                ],
+                SizedBox(height: MediaQuery.of(ctx).padding.bottom),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget _orderMetaRow(BuildContext context, String label, String value,
+    {bool mono = false}) {
+  final c = context.colors;
+  return Row(
+    children: [
+      Text(label,
+          style: TextStyle(
+              fontSize: 12.5,
+              color: c.inkSecondary,
+              fontWeight: FontWeight.w500)),
+      const Spacer(),
+      Flexible(
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: mono
+              ? SabkeTheme.code(context, fontSize: 12, color: c.ink)
+              : TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w700, color: c.ink),
+        ),
+      ),
+    ],
+  );
+}
+
+String _formatOrderDateTime(DateTime dt) {
+  final local = dt.toLocal();
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final hour24 = local.hour;
+  final hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+  final min = local.minute.toString().padLeft(2, '0');
+  final ampm = hour24 >= 12 ? 'pm' : 'am';
+  return '${local.day} ${months[local.month - 1]} ${local.year}, $hour12:$min $ampm';
+}
+
+class _OrderItemThumb extends StatelessWidget {
+  const _OrderItemThumb({
+    required this.product,
+    this.size = 56,
+    this.qty = 1,
+  });
+
+  final Product? product;
+  final double size;
+  final int qty;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: size,
+          height: size,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: c.isDark ? c.surfaceSunken : const Color(0xFFFFFFFF),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.border, width: 1),
+          ),
+          child: product != null
+              ? ProductArtwork(
+                  product: product!,
+                  size: size - 6,
+                  radius: 9,
+                )
+              : Center(
+                  child: Icon(
+                    Icons.inventory_2_outlined,
+                    size: size * 0.42,
+                    color: c.inkMuted,
+                  ),
+                ),
+        ),
+        if (qty > 1)
+          Positioned(
+            top: -4,
+            right: -4,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 19, minHeight: 19),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                color: c.ink,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: c.surface, width: 1.5),
+              ),
+              child: Center(
+                child: Text(
+                  '$qty',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Visual consumer-grade Past Order card inspired by Blinkit / Zepto / Instamart.
+class _PastOrderCard extends StatelessWidget {
+  const _PastOrderCard({
+    required this.order,
+    required this.productMap,
+    required this.onReorder,
+    required this.onOpenDetails,
+  });
+
   final OrderRecord order;
+  final Map<String, Product> productMap;
+  final VoidCallback onReorder;
+  final VoidCallback onOpenDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isDelivered = order.status == OrderStatus.delivered;
+    final isCancelledOrRejected = order.status == OrderStatus.rejected ||
+        order.status == OrderStatus.cancelledRefundPending;
+    final isRefunded = order.status == OrderStatus.refunded ||
+        order.status == OrderStatus.oosRefunded;
+
+    final iconData = isDelivered
+        ? Icons.check_rounded
+        : (isCancelledOrRejected
+            ? Icons.close_rounded
+            : Icons.currency_rupee_rounded);
+    final iconBg = isDelivered
+        ? c.brandSoft
+        : (isCancelledOrRejected ? c.dangerSoft : c.amberSoft);
+    final iconFg = isDelivered
+        ? c.brand
+        : (isCancelledOrRejected ? c.danger : c.amber);
+
+    final headline = switch (order.status) {
+      OrderStatus.delivered => 'Order delivered',
+      OrderStatus.rejected => 'Order cancelled',
+      OrderStatus.cancelledRefundPending => 'Order cancelled · Refund queued',
+      OrderStatus.refunded => 'Order refunded',
+      OrderStatus.oosRefunded => 'Item refunded (OOS)',
+      OrderStatus.rolledOver => 'Rolled to next slot',
+      _ => order.status.label,
+    };
+
+    const maxThumbs = 4;
+    final visibleItems = order.items.take(maxThumbs).toList();
+    final overflow = order.items.length - maxThumbs;
+    final canReorder = order.items.any((i) => !i.isCustom);
+
+    return PressScale(
+      scale: 0.99,
+      onTap: onOpenDetails,
+      child: SabkeCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 10, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: iconBg,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(iconData, size: 20, color: iconFg),
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              headline,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.titleMedium?.copyWith(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _formatOrderDateTime(order.createdAt),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.bodySmall?.copyWith(
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            formatRupees(order.totalPayablePaise),
+                            style: SabkeTheme.mono(
+                              context,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (isDelivered) ...[
+                            const SizedBox(height: 3),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: c.amberSoft,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'Saved ₹40',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: c.amber,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      Icon(Icons.more_vert_rounded,
+                          size: 19, color: c.inkMuted),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  // Product thumbnail strip
+                  Row(
+                    children: [
+                      for (var i = 0; i < visibleItems.length; i++) ...[
+                        _OrderItemThumb(
+                          product: productMap[visibleItems[i].productId],
+                          size: 56,
+                          qty: visibleItems[i].quantity,
+                        ),
+                        if (i < visibleItems.length - 1 || overflow > 0)
+                          const SizedBox(width: 9),
+                      ],
+                      if (overflow > 0)
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: c.surfaceSunken,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '+$overflow',
+                              style: SabkeTheme.mono(
+                                context,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: c.inkSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (isRefunded) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: c.brandSoft,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.check_circle_rounded,
+                              size: 15, color: c.brand),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Refund processed to your UPI',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: c.brand,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (order.rejectionReason != null &&
+                      order.rejectionReason!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      order.rejectionReason!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.danger,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (canReorder) ...[
+              const Divider(height: 1),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(SabkeRadii.card),
+                  ),
+                  onTap: onReorder,
+                  child: Container(
+                    height: 44,
+                    width: double.infinity,
+                    alignment: Alignment.center,
+                    child: Text(
+                      'Order Again',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: c.brand,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderTrackerCard extends StatelessWidget {
+  const _OrderTrackerCard({
+    required this.order,
+    required this.productMap,
+    this.onReorder,
+  });
+  final OrderRecord order;
+  final Map<String, Product> productMap;
   final VoidCallback? onReorder;
 
   static const _steps = [
@@ -295,20 +932,22 @@ class _OrderTrackerCard extends StatelessWidget {
           const SizedBox(height: 10),
           for (final item in order.items)
             Padding(
-              padding: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.only(bottom: 7),
               child: Row(
                 children: [
-                  Text(
-                    '${item.quantity}×',
-                    style: SabkeTheme.mono(context, fontSize: 12, color: c.inkSecondary),
+                  _OrderItemThumb(
+                    product: productMap[item.productId],
+                    size: 36,
+                    qty: item.quantity,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       '${item.name} (${item.variantLabel})',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+                      style: const TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
                   ),
                   if (item.status == ItemFulfillmentStatus.oosRefundPending ||
@@ -349,17 +988,18 @@ class ProfileScreen extends ConsumerWidget {
     final c = context.colors;
     final state = ref.watch(sabkeProvider);
     final profile = state.profile;
+    final dailySlots = state.slots.take(3).toList();
     final scheduleCard = SabkeCard(
       padding: const EdgeInsets.all(14),
       child: Column(
         children: [
-          for (var i = 0; i < state.slots.length; i++) ...[
+          for (var i = 0; i < dailySlots.length; i++) ...[
             _schedRow(
               context,
-              state.slots[i].label,
-              'Freezes ${formatIstTime(state.slots[i].cutoffAt)}',
+              dailySlots[i].label,
+              'Freezes ${formatIstTime(dailySlots[i].cutoffAt)}',
             ),
-            if (i < state.slots.length - 1) const Divider(height: 16),
+            if (i < dailySlots.length - 1) const Divider(height: 16),
           ],
         ],
       ),

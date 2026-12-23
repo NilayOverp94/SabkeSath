@@ -707,22 +707,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
           const SizedBox(height: 22),
 
-          // Today's 3-slot schedule strip
-          Text('Today’s drop schedule', style: context.text.titleMedium),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              for (var i = 0; i < state.slots.length; i++) ...[
-                Expanded(
-                  child: _SlotMiniTile(
-                    slot: state.slots[i],
-                    isActive: state.slots[i].id == slot.id,
-                  ),
+          // Today's 3-slot schedule strip (show only the next 3 daily slots, never 6!)
+          Builder(builder: (context) {
+            final todaySlots = state.slots.take(3).toList();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Today’s drop schedule', style: context.text.titleMedium),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (var i = 0; i < todaySlots.length; i++) ...[
+                      Expanded(
+                        child: _SlotMiniTile(
+                          slot: todaySlots[i],
+                          isActive: todaySlots[i].id == slot.id,
+                        ),
+                      ),
+                      if (i < todaySlots.length - 1) const SizedBox(width: 9),
+                    ],
+                  ],
                 ),
-                if (i < state.slots.length - 1) const SizedBox(width: 9),
               ],
-            ],
-          ),
+            );
+          }),
         ],
         ),
       ),
@@ -790,19 +798,57 @@ class _HomeFavoriteCard extends ConsumerWidget {
                           ),
                         )
                       : Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 4),
+                          height: 30,
                           decoration: BoxDecoration(
                             color: c.brand,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(9),
+                            boxShadow: [
+                              BoxShadow(
+                                color: c.brand.withValues(alpha: 0.3),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
                           ),
-                          child: Text(
-                            '×$qty',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  ctrl.decrement(product.id);
+                                },
+                                child: const SizedBox(
+                                  width: 26,
+                                  height: 30,
+                                  child: Icon(Icons.remove_rounded,
+                                      size: 14, color: Colors.white),
+                                ),
+                              ),
+                              Text(
+                                '$qty',
+                                style: SabkeTheme.mono(
+                                  context,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  ctrl.increment(product.id);
+                                },
+                                child: const SizedBox(
+                                  width: 26,
+                                  height: 30,
+                                  child: Icon(Icons.add_rounded,
+                                      size: 14, color: Colors.white),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                 ),
@@ -864,8 +910,9 @@ class _SlotMiniTile extends StatelessWidget {
       SlotStatus.completed => 'Done',
       SlotStatus.cancelled => 'Cancelled',
     };
+    final isOpen = slot.status == SlotStatus.open;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
       decoration: BoxDecoration(
         color: isActive ? c.brandSoft : c.surface,
         borderRadius: BorderRadius.circular(14),
@@ -878,22 +925,58 @@ class _SlotMiniTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            slot.code,
-            style: SabkeTheme.mono(
-              context,
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: isActive ? c.brand : c.ink,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatIstTime(slot.dropAt),
+              maxLines: 1,
+              softWrap: false,
+              style: SabkeTheme.mono(
+                context,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: isActive ? c.brand : c.ink,
+              ),
             ),
+          ),
+          const SizedBox(height: 3),
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isOpen ? c.brand : c.inkMuted,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  stateLabel,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: isOpen ? c.brand : c.inkMuted,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 2),
           Text(
-            stateLabel,
+            'Locks ${formatIstTime(slot.cutoffAt)}',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              color: slot.status == SlotStatus.open ? c.brand : c.inkMuted,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w500,
+              color: c.inkMuted,
             ),
           ),
         ],
