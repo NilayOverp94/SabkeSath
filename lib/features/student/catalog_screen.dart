@@ -23,6 +23,8 @@ class CatalogScreen extends ConsumerStatefulWidget {
 class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   final _searchCtrl = TextEditingController();
   late String _selectedCategory;
+  String _sortMode = 'default'; // default | price_asc | price_desc
+  bool _inStockOnly = false;
 
   @override
   void initState() {
@@ -58,6 +60,74 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     return m.isEmpty ? null : m.first;
   }
 
+  void _openSortSheet() {
+    final c = context.colors;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              20, 14, 20, MediaQuery.of(ctx).padding.bottom + 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.borderStrong,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text('Sort & filter', style: ctx.text.headlineSmall),
+              const SizedBox(height: 12),
+              for (final (key, label) in const [
+                ('default', 'Recommended'),
+                ('price_asc', 'Price: Low to High'),
+                ('price_desc', 'Price: High to Low'),
+              ]) ...[
+                SabkeButton(
+                  label: label,
+                  icon: _sortMode == key ? Icons.check_rounded : null,
+                  variant: _sortMode == key
+                      ? SabkeButtonVariant.ink
+                      : SabkeButtonVariant.secondary,
+                  height: 44,
+                  onPressed: () {
+                    setState(() => _sortMode = key);
+                    Navigator.pop(ctx);
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+              const Divider(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Hide out-of-stock items',
+                        style: ctx.text.titleSmall),
+                  ),
+                  Switch(
+                    value: _inStockOnly,
+                    activeThumbColor: c.brand,
+                    onChanged: (v) {
+                      setModal(() => _inStockOnly = v);
+                      setState(() => _inStockOnly = v);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -65,18 +135,33 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     final query = _searchCtrl.text.trim();
 
     final categoryScoped = state.products.where((p) {
+      if (_inStockOnly && !p.inStock) return false;
+      if (_selectedCategory == 'saved') {
+        return state.favoriteProductIds.contains(p.id);
+      }
       if (_selectedCategory != 'all' && p.categorySlug != _selectedCategory) {
         return false;
       }
       return true;
     }).toList();
 
-    final filtered = query.isEmpty
+    final searched = query.isEmpty
         ? categoryScoped
         : SemanticCatalogSearch.filter(
-            _selectedCategory == 'all' ? state.products : categoryScoped,
+            _selectedCategory == 'all'
+                ? state.products
+                    .where((p) => !_inStockOnly || p.inStock)
+                    .toList()
+                : categoryScoped,
             query,
           );
+
+    final filtered = List<Product>.from(searched);
+    if (_sortMode == 'price_asc') {
+      filtered.sort((a, b) => a.mrpPaise.compareTo(b.mrpPaise));
+    } else if (_sortMode == 'price_desc') {
+      filtered.sort((a, b) => b.mrpPaise.compareTo(a.mrpPaise));
+    }
 
     return SafeArea(
       child: Column(
@@ -209,7 +294,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
 
           const Divider(height: 1),
 
-          // Category rail with real thumbnail chips
+          // Category rail with real thumbnail chips + Saved + Sort pill
           Container(
             height: 52,
             color: c.canvas,
@@ -217,7 +302,52 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: PressScale(
+                    onTap: _openSortSheet,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: (_sortMode != 'default' || _inStockOnly)
+                            ? c.brandSoft
+                            : c.surface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: (_sortMode != 'default' || _inStockOnly)
+                              ? c.brand
+                              : c.border,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.tune_rounded,
+                              size: 15,
+                              color: (_sortMode != 'default' || _inStockOnly)
+                                  ? c.brand
+                                  : c.ink),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Sort',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: (_sortMode != 'default' || _inStockOnly)
+                                  ? c.brand
+                                  : c.ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
                 _catChip('all', 'All', null),
+                if (state.favoriteProductIds.isNotEmpty ||
+                    _selectedCategory == 'saved')
+                  _catChip('saved', 'Saved ♥', null),
                 for (final cat in kCategories)
                   _catChip(
                     cat.slug,
@@ -296,30 +426,36 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                       ),
                     ),
                   )
-                : GridView.builder(
-                    key: ValueKey<String>('${_selectedCategory}_$query'),
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      4,
-                      16,
-                      state.cartCount > 0 ? 96 : 24,
+                : RefreshIndicator(
+                    color: c.brand,
+                    onRefresh: () =>
+                        ref.read(sabkeProvider.notifier).refreshLiveData(),
+                    child: GridView.builder(
+                      key: ValueKey<String>(
+                          '${_selectedCategory}_${query}_${_sortMode}_$_inStockOnly'),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        4,
+                        16,
+                        state.cartCount > 0 ? 96 : 24,
+                      ),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 11,
+                        mainAxisSpacing: 11,
+                        childAspectRatio: 0.67,
+                      ),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        return StaggerReveal(
+                          index: index,
+                          stepMs: 24,
+                          offsetY: 10,
+                          child: _ProductTile(product: filtered[index]),
+                        );
+                      },
                     ),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 11,
-                      mainAxisSpacing: 11,
-                      childAspectRatio: 0.67,
-                    ),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      return StaggerReveal(
-                        index: index,
-                        stepMs: 24,
-                        offsetY: 10,
-                        child: _ProductTile(product: filtered[index]),
-                      );
-                    },
                   ),
           ),
         ],

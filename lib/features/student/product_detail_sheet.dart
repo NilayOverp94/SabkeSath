@@ -38,6 +38,9 @@ class _ProductDetailSheetState extends ConsumerState<_ProductDetailSheet> {
   void initState() {
     super.initState();
     _product = widget.initialProduct;
+    Future.microtask(
+      () => ref.read(sabkeProvider.notifier).recordRecentlyViewed(_product.id),
+    );
   }
 
   @override
@@ -86,12 +89,36 @@ class _ProductDetailSheetState extends ConsumerState<_ProductDetailSheet> {
           ),
           child: Column(
             children: [
-              // Drag handle + close bar
+              // Drag handle + favorite heart + close bar
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 12, 6),
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
                 child: Row(
                   children: [
-                    const SizedBox(width: 36),
+                    PressScale(
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        ctrl.toggleFavorite(liveProduct.id);
+                      },
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: state.favoriteProductIds.contains(liveProduct.id)
+                              ? c.dangerSoft
+                              : c.surfaceSunken,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          state.favoriteProductIds.contains(liveProduct.id)
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          size: 18,
+                          color: state.favoriteProductIds.contains(liveProduct.id)
+                              ? c.danger
+                              : c.ink,
+                        ),
+                      ),
+                    ),
                     Expanded(
                       child: Center(
                         child: Container(

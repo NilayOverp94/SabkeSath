@@ -73,8 +73,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ...state.products.where((p) => p.skuCode == sku && p.inStock),
     ];
 
+    final byId = {for (final p in state.products) p.id: p};
+
+    // Order Again shelf from signed-in student's previous orders (Blinkit-style)
+    final buyAgainIds = <String>{};
+    if (state.profile != null) {
+      for (final o in state.orders) {
+        if (o.userId != state.profile!.id) continue;
+        for (final it in o.items) {
+          if (!it.isCustom && byId[it.productId]?.inStock == true) {
+            buyAgainIds.add(it.productId);
+          }
+        }
+      }
+    }
+    final buyAgain = buyAgainIds.take(8).map((id) => byId[id]!).toList();
+
+    // Recently Viewed shelf (local SharedPreferences memory)
+    final recentlyViewed = state.recentlyViewedIds
+        .map((id) => byId[id])
+        .whereType<Product>()
+        .where((p) => p.inStock)
+        .toList();
+
     return SafeArea(
-      child: ListView(
+      child: RefreshIndicator(
+        color: c.brand,
+        onRefresh: () => ref.read(sabkeProvider.notifier).refreshLiveData(),
+        child: ListView(
         padding: EdgeInsets.fromLTRB(
           16,
           12,
@@ -637,6 +663,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
 
+          // Order Again strip (Blinkit-style personalized reorder!)
+          if (buyAgain.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                Text('Order again', style: context.text.titleMedium),
+                const Spacer(),
+                Text(
+                  'From past drops',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.inkMuted,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 11),
+            SizedBox(
+              height: 196,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: buyAgain.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, i) =>
+                    _HomeFavoriteCard(product: buyAgain[i]),
+              ),
+            ),
+          ],
+
+          // Recently Viewed strip
+          if (recentlyViewed.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            Text('Recently viewed', style: context.text.titleMedium),
+            const SizedBox(height: 11),
+            SizedBox(
+              height: 196,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: recentlyViewed.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, i) =>
+                    _HomeFavoriteCard(product: recentlyViewed[i]),
+              ),
+            ),
+          ],
+
           const SizedBox(height: 22),
 
           // Today's 3-slot schedule strip
@@ -656,6 +729,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ],
           ),
         ],
+        ),
       ),
     );
   }

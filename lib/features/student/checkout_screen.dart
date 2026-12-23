@@ -262,10 +262,50 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       );
     }
 
+    // Contextual "Before you checkout" pairings (Blinkit / Zepto style!)
+    final inCartIds = state.cart.keys.toSet();
+    final hasDrink = state.cartItems
+        .any((ci) => ci.product.categorySlug == 'cold-drinks-energy');
+    final targetCat = hasDrink ? 'chips-namkeen' : 'cold-drinks-energy';
+    final pairings = state.products
+        .where((p) =>
+            p.inStock &&
+            !inCartIds.contains(p.id) &&
+            p.categorySlug == targetCat)
+        .take(6)
+        .toList();
+
     return ListView(
       key: const ValueKey('review'),
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
       children: [
+        // Zepto/Blinkit-style Fee Savings Banner
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: c.brandSoft,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: c.brand.withValues(alpha: 0.28)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.savings_outlined, size: 19, color: c.brand),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  'Saving ~₹40 on this drop — ₹0 delivery, handling & small-cart fees.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: c.brand,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
         // Delivery destination
         SabkeCard(
           padding: const EdgeInsets.all(14),
@@ -367,6 +407,86 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           ),
         ),
         const SizedBox(height: 16),
+
+        // "Before you checkout" contextual pairing carousel
+        if (pairings.isNotEmpty) ...[
+          Text(
+            hasDrink ? 'PAIR WITH A SNACK' : 'ADD A COLD DRINK',
+            style: context.text.labelSmall,
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 128,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: pairings.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 9),
+              itemBuilder: (_, i) {
+                final p = pairings[i];
+                return Container(
+                  width: 112,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Stack(
+                        children: [
+                          ProductArtwork(
+                              product: p,
+                              size: 58,
+                              expandWidth: true,
+                              radius: 10),
+                          Positioned(
+                            bottom: 2,
+                            right: 2,
+                            child: GestureDetector(
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                ctrl.increment(p.id);
+                              },
+                              child: Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: c.brand,
+                                  borderRadius: BorderRadius.circular(7),
+                                ),
+                                child: const Icon(Icons.add_rounded,
+                                    size: 16, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        p.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        formatRupees(p.mrpPaise),
+                        style: SabkeTheme.mono(context,
+                            fontSize: 11.5, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
 
         // Mandatory OOS preference selector
         Text('IF AN ITEM IS OUT OF STOCK *', style: context.text.labelSmall),
@@ -702,8 +822,54 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+              // Blinkit-style 1-tap delivery instruction chips
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final preset in const [
+                    'Leave at door',
+                    'Call before knocking',
+                    'Ring softly',
+                    'Hand to roommate',
+                  ])
+                    PressScale(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _notesCtrl.text = preset);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: _notesCtrl.text == preset
+                              ? c.brandSoft
+                              : c.surfaceSunken,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: _notesCtrl.text == preset
+                                ? c.brand
+                                : c.border,
+                          ),
+                        ),
+                        child: Text(
+                          preset,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: _notesCtrl.text == preset
+                                ? c.brand
+                                : c.inkSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
               TextField(
                 controller: _notesCtrl,
+                onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
                   hintText: 'Optional note (e.g., call before knocking)',
                 ),

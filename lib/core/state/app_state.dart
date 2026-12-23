@@ -28,6 +28,8 @@ class SabkeState {
     required this.orders,
     required this.buyChecklistKeys,
     required this.usedUtrs,
+    this.favoriteProductIds = const {},
+    this.recentlyViewedIds = const [],
     this.profile,
     this.isOnboarded = false,
     this.isInitializing = false,
@@ -51,6 +53,8 @@ class SabkeState {
   final List<OrderRecord> orders;
   final Set<String> buyChecklistKeys; // "$slotId::$productId"
   final Set<String> usedUtrs;
+  final Set<String> favoriteProductIds;
+  final List<String> recentlyViewedIds;
   final int seqCounter;
 
   DeliverySlot get activeSlot =>
@@ -101,6 +105,8 @@ class SabkeState {
     List<OrderRecord>? orders,
     Set<String>? buyChecklistKeys,
     Set<String>? usedUtrs,
+    Set<String>? favoriteProductIds,
+    List<String>? recentlyViewedIds,
     int? seqCounter,
   }) {
     return SabkeState(
@@ -121,6 +127,8 @@ class SabkeState {
       orders: orders ?? this.orders,
       buyChecklistKeys: buyChecklistKeys ?? this.buyChecklistKeys,
       usedUtrs: usedUtrs ?? this.usedUtrs,
+      favoriteProductIds: favoriteProductIds ?? this.favoriteProductIds,
+      recentlyViewedIds: recentlyViewedIds ?? this.recentlyViewedIds,
       seqCounter: seqCounter ?? this.seqCounter,
     );
   }
@@ -138,6 +146,8 @@ class SabkeController extends Notifier<SabkeState> {
   static const _themePrefKey = 'sabkesath_theme_mode_v1';
   static const _cachedProfileKey = 'sabkesath_cached_profile_v1';
   static const _adminModePrefKey = 'sabkesath_admin_view_mode_v1';
+  static const _favoritesPrefKey = 'sabkesath_favorites_v1';
+  static const _recentPrefKey = 'sabkesath_recent_viewed_v1';
   SupabaseRepository? _repo;
   RealtimeChannel? _liveChannel;
   StreamSubscription<AuthState>? _authSub;
@@ -206,6 +216,8 @@ class SabkeController extends Notifier<SabkeState> {
     final savedDark = prefs?.getBool(_themePrefKey);
     final savedAdminMode = prefs?.getBool(_adminModePrefKey);
     final savedChecks = prefs?.getStringList(_buyCheckPrefKey)?.toSet() ?? const {};
+    final savedFavs = prefs?.getStringList(_favoritesPrefKey)?.toSet() ?? const {};
+    final savedRecent = prefs?.getStringList(_recentPrefKey) ?? const [];
     final initialTheme =
         savedDark == true ? ThemeMode.dark : ThemeMode.light;
 
@@ -260,6 +272,8 @@ class SabkeController extends Notifier<SabkeState> {
         orders: const [],
         buyChecklistKeys: savedChecks,
         usedUtrs: const {},
+        favoriteProductIds: savedFavs,
+        recentlyViewedIds: savedRecent,
         seqCounter: 1,
       );
     }
@@ -295,6 +309,8 @@ class SabkeController extends Notifier<SabkeState> {
       orders: seededOrders,
       buyChecklistKeys: savedChecks,
       usedUtrs: {for (final o in seededOrders) o.utrNumber},
+      favoriteProductIds: savedFavs,
+      recentlyViewedIds: savedRecent,
       seqCounter: seededOrders.length + 1,
     );
   }
@@ -899,6 +915,61 @@ class SabkeController extends Notifier<SabkeState> {
     state = state.copyWith(
       customItems: state.customItems.where((c) => c.id != id).toList(),
     );
+  }
+
+  Future<void> toggleFavorite(String productId) async {
+    final next = Set<String>.from(state.favoriteProductIds);
+    if (!next.add(productId)) {
+      next.remove(productId);
+    }
+    state = state.copyWith(favoriteProductIds: next);
+    try {
+      final prefs =
+          ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
+      await prefs.setStringList(_favoritesPrefKey, next.toList());
+    } catch (_) {}
+  }
+
+  Future<void> recordRecentlyViewed(String productId) async {
+    final next = [
+      productId,
+      ...state.recentlyViewedIds.where((id) => id != productId),
+    ].take(8).toList();
+    state = state.copyWith(recentlyViewedIds: next);
+    try {
+      final prefs =
+          ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
+      await prefs.setStringList(_recentPrefKey, next);
+    } catch (_) {}
+  }
+
+  int reorderFrom(OrderRecord order) {
+    final available = {
+      for (final p in state.products)
+        if (p.inStock) p.id: p,
+    };
+    final nextCart = Map<String, int>.from(state.cart);
+    var added = 0;
+    for (final it in order.items) {
+      if (it.isCustom) continue;
+      if (available.containsKey(it.productId)) {
+        nextCart[it.productId] = (nextCart[it.productId] ?? 0) + it.quantity;
+        added += it.quantity;
+      }
+    }
+    if (added > 0) {
+      state = state.copyWith(cart: nextCart);
+    }
+    return added;
+  }
+
+  Future<void> refreshLiveData() async {
+    if (_repo == null) return;
+    if (state.profile != null) {
+      await loadLiveData();
+    } else {
+      await loadPublicCatalog();
+    }
   }
 
   void clearCart() {

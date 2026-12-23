@@ -108,13 +108,41 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                       style: context.text.bodySmall,
                     ),
                   )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, i) => StaggerReveal(
-                      index: i,
-                      child: _OrderTrackerCard(order: filtered[i]),
+                : RefreshIndicator(
+                    color: c.brand,
+                    onRefresh: () =>
+                        ref.read(sabkeProvider.notifier).refreshLiveData(),
+                    child: ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, i) => StaggerReveal(
+                        index: i,
+                        child: _OrderTrackerCard(
+                          order: filtered[i],
+                          onReorder: () {
+                            final added = ref
+                                .read(sabkeProvider.notifier)
+                                .reorderFrom(filtered[i]);
+                            if (added > 0) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                      'Added $added item(s) to cart!'),
+                                ),
+                              );
+                              context.push('/checkout');
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                      'Items from this order are currently out of stock.'),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      ),
                     ),
                   ),
           ),
@@ -125,8 +153,9 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 }
 
 class _OrderTrackerCard extends StatelessWidget {
-  const _OrderTrackerCard({required this.order});
+  const _OrderTrackerCard({required this.order, this.onReorder});
   final OrderRecord order;
+  final VoidCallback? onReorder;
 
   static const _steps = [
     (OrderStatus.pendingVerification, 'UPI check'),
@@ -296,6 +325,16 @@ class _OrderTrackerCard extends StatelessWidget {
                 ],
               ),
             ),
+          if (onReorder != null && order.items.any((i) => !i.isCustom)) ...[
+            const SizedBox(height: 10),
+            SabkeButton(
+              label: 'Order Again',
+              icon: Icons.replay_rounded,
+              variant: SabkeButtonVariant.secondary,
+              height: 40,
+              onPressed: onReorder,
+            ),
+          ],
         ],
       ),
     );
@@ -434,6 +473,52 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 14),
+
+          // Blinkit/Zepto-style estimated savings badge
+          Builder(builder: (context) {
+            final myOrderCount = state.orders
+                .where((o) =>
+                    o.userId == profile.id && o.status != OrderStatus.rejected)
+                .length;
+            if (myOrderCount == 0) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: c.brandSoft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.brand.withValues(alpha: 0.28)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.savings_outlined, color: c.brand, size: 22),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'You’ve saved ~${formatRupees(myOrderCount * 4000)}',
+                            style: context.text.titleSmall
+                                ?.copyWith(color: c.brand),
+                          ),
+                          Text(
+                            'Est. delivery & handling fees avoided across $myOrderCount drop${myOrderCount == 1 ? '' : 's'}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: c.brand.withValues(alpha: 0.85),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
 
           if (profile.isAdmin) ...[
             StaggerReveal(
