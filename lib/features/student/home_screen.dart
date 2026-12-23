@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,28 +23,17 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  Timer? _ticker;
-  DateTime _now = DateTime.now();
   AppUpdateInfo? _update;
   bool _dismissedUpdate = false;
 
   @override
   void initState() {
     super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
-    });
     UpdateChecker.checkForUpdate().then((info) {
       if (mounted && info != null) {
         setState(() => _update = info);
       }
     });
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    super.dispose();
   }
 
   Product? _representativeFor(List<Product> products, String slug) {
@@ -58,9 +46,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final c = context.colors;
     final state = ref.watch(sabkeProvider);
     final slot = state.activeSlot;
-    final remaining = slot.cutoffAt.difference(_now);
-    final isUrgent = remaining.inMinutes < 2 && !remaining.isNegative;
-    final isClosed = remaining.isNegative || slot.status != SlotStatus.open;
 
     final myActiveOrders = state.orders
         .where((o) => o.userId == state.profile?.id && o.isActive)
@@ -390,296 +375,130 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
           const SizedBox(height: 14),
 
-          // Flagship dark Hero Drop Card (bold contrast, zero gradients)
+          // Subtle Upcoming Drops strip (no black hero box, no timer, no min-order bar)
           StaggerReveal(
             index: 2,
-            child: Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: c.heroSurface,
-                borderRadius: BorderRadius.circular(SabkeRadii.hero),
-                boxShadow: c.floatingShadow,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 9, vertical: 4.5),
-                        decoration: BoxDecoration(
-                          color: isClosed
-                              ? Colors.white.withValues(alpha: 0.12)
-                              : (isUrgent
-                                  ? const Color(0xFFF97316).withValues(alpha: 0.22)
-                                  : const Color(0xFF22C55E).withValues(alpha: 0.2)),
-                          borderRadius: BorderRadius.circular(999),
+            child: Builder(builder: (context) {
+              // Show upcoming unique drop times cleanly without clutter.
+              final seen = <String>{};
+              final upcoming = <DeliverySlot>[];
+              for (final s in state.slots) {
+                if (seen.add(s.code)) upcoming.add(s);
+                if (upcoming.length >= 4) break;
+              }
+              return Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: c.border, width: 1),
+                  boxShadow: c.cardShadow,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        BreathingDot(
+                          color: c.brand,
+                          size: 6,
+                          active: true,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            BreathingDot(
-                              color: isClosed
-                                  ? const Color(0xFF9CA3AF)
-                                  : (isUrgent
-                                      ? const Color(0xFFFB923C)
-                                      : const Color(0xFF22C55E)),
-                              size: 6,
-                              active: !isClosed,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              isClosed
-                                  ? 'Locked'
-                                  : (isUrgent ? 'Closing soon' : 'Pool live'),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: isClosed
-                                    ? const Color(0xFFD1D5DB)
-                                    : (isUrgent
-                                        ? const Color(0xFFFB923C)
-                                        : const Color(0xFF4ADE80)),
-                              ),
-                            ),
-                          ],
+                        const SizedBox(width: 6),
+                        Text(
+                          'UPCOMING DROPS',
+                          style: context.text.labelSmall?.copyWith(
+                            fontSize: 10,
+                            letterSpacing: 0.7,
+                            color: c.inkSecondary,
+                          ),
                         ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        'Locks ${formatIstTime(slot.cutoffAt)}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: c.heroMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              slot.label,
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.6,
-                                color: c.heroInk,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '₹0 delivery · ₹0 handling · ₹0 surge',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: c.heroMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            'TIME LEFT',
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2.5),
+                          decoration: BoxDecoration(
+                            color: c.brandSoft,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'No min order · ₹0 fee',
                             style: TextStyle(
-                              fontSize: 9.5,
+                              fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: 0.7,
-                              color: c.heroMuted,
+                              color: c.brand,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          FlipText(
-                            text:
-                                isClosed ? '00:00' : formatCountdown(remaining),
-                            style: SabkeTheme.mono(
-                              context,
-                              fontSize: 25,
-                              fontWeight: FontWeight.w800,
-                              color: isClosed
-                                  ? c.heroMuted
-                                  : (isUrgent
-                                      ? const Color(0xFFFB923C)
-                                      : Colors.white),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  SlotProgressBar(slot: slot, onDark: true),
-                  const SizedBox(height: 16),
-                  PressScale(
-                    onTap: () => context.go('/catalog'),
-                    child: Container(
-                      height: 46,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            isClosed
-                                ? 'Browse for Next Drop'
-                                : 'Shop ${slot.code} Drop',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF111827),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 17,
-                            color: Color(0xFF111827),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // "Complete the Drop" smart cart nudge when slot is still below minimum
-          if (!isClosed && slot.remainingPaise > 0) ...[
-            Builder(builder: (context) {
-              final fillers = state.products
-                  .where((p) => p.inStock && p.mrpPaise <= slot.remainingPaise)
-                  .take(6)
-                  .toList();
-              if (fillers.isEmpty) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(top: 14),
-                child: Container(
-                  padding: const EdgeInsets.all(13),
-                  decoration: BoxDecoration(
-                    color: c.amberSoft,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: c.amber.withValues(alpha: 0.28),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.bolt_rounded, size: 17, color: c.amber),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              '${formatRupees(slot.remainingPaise)} left to unlock free drop',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: c.amber,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      SizedBox(
-                        height: 62,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: fillers.length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 8),
-                          itemBuilder: (_, i) {
-                            final p = fillers[i];
-                            return Container(
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 50,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: upcoming.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (_, i) {
+                          final s = upcoming[i];
+                          final selected = s.id == slot.id;
+                          return PressScale(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(sabkeProvider.notifier)
+                                  .selectSlot(s.id);
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: AppMotion.easeOutExpo,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 6),
+                                  horizontal: 13, vertical: 7),
                               decoration: BoxDecoration(
-                                color: c.surface,
+                                color: selected ? c.brandSoft : c.canvas,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: c.border),
+                                border: Border.all(
+                                  color: selected ? c.brand : c.border,
+                                  width: selected ? 1.3 : 1,
+                                ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  ProductArtwork(
-                                      product: p, size: 42, radius: 9),
-                                  const SizedBox(width: 8),
-                                  Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      SizedBox(
-                                        width: 88,
-                                        child: Text(
-                                          p.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                      Text(
-                                        formatRupees(p.mrpPaise),
-                                        style: SabkeTheme.mono(
-                                          context,
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: c.inkSecondary,
-                                        ),
-                                      ),
-                                    ],
+                                  Text(
+                                    formatIstTime(s.dropAt),
+                                    style: SabkeTheme.mono(
+                                      context,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: selected ? c.brand : c.ink,
+                                    ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  PressScale(
-                                    onTap: () => ref
-                                        .read(sabkeProvider.notifier)
-                                        .increment(p.id),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: c.brand,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: const Text(
-                                        'ADD',
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                        ),
-                                      ),
+                                  Text(
+                                    selected
+                                        ? 'Selected · locks ${formatIstTime(s.cutoffAt)}'
+                                        : 'Locks ${formatIstTime(s.cutoffAt)}',
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: selected
+                                          ? c.brand.withValues(alpha: 0.85)
+                                          : c.inkMuted,
                                     ),
                                   ),
                                 ],
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          );
+                        },
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               );
             }),
-          ],
+          ),
 
           // Active Order Live Card
           if (myActiveOrders.isNotEmpty) ...[
@@ -886,32 +705,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
 
-          const SizedBox(height: 22),
-
-          // Today's 3-slot schedule strip (show only the next 3 daily slots, never 6!)
-          Builder(builder: (context) {
-            final todaySlots = state.slots.take(3).toList();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Today’s drop schedule', style: context.text.titleMedium),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    for (var i = 0; i < todaySlots.length; i++) ...[
-                      Expanded(
-                        child: _SlotMiniTile(
-                          slot: todaySlots[i],
-                          isActive: todaySlots[i].id == slot.id,
-                        ),
-                      ),
-                      if (i < todaySlots.length - 1) const SizedBox(width: 9),
-                    ],
-                  ],
-                ),
-              ],
-            );
-          }),
         ],
         ),
       ),
@@ -1067,100 +860,6 @@ class _HomeFavoriteCard extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SlotMiniTile extends StatelessWidget {
-  const _SlotMiniTile({required this.slot, required this.isActive});
-
-  final DeliverySlot slot;
-  final bool isActive;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final stateLabel = switch (slot.status) {
-      SlotStatus.open => 'Open now',
-      SlotStatus.scheduled => 'Upcoming',
-      SlotStatus.locked ||
-      SlotStatus.ordered ||
-      SlotStatus.delivering =>
-        'Locked',
-      SlotStatus.completed => 'Done',
-      SlotStatus.cancelled => 'Cancelled',
-    };
-    final isOpen = slot.status == SlotStatus.open;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
-      decoration: BoxDecoration(
-        color: isActive ? c.brandSoft : c.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isActive ? c.brand : c.border,
-          width: isActive ? 1.4 : 1,
-        ),
-        boxShadow: isActive ? null : c.cardShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              formatIstTime(slot.dropAt),
-              maxLines: 1,
-              softWrap: false,
-              style: SabkeTheme.mono(
-                context,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: isActive ? c.brand : c.ink,
-              ),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Row(
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isOpen ? c.brand : c.inkMuted,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  stateLabel,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: isOpen ? c.brand : c.inkMuted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Locks ${formatIstTime(slot.cutoffAt)}',
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w500,
-              color: c.inkMuted,
-            ),
-          ),
-        ],
       ),
     );
   }
