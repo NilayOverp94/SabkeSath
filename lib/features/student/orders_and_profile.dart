@@ -113,7 +113,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                     onRefresh: () =>
                         ref.read(sabkeProvider.notifier).refreshLiveData(),
                     child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 108),
                       itemCount: filtered.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, i) => StaggerReveal(
@@ -349,75 +349,106 @@ class ProfileScreen extends ConsumerWidget {
     final c = context.colors;
     final state = ref.watch(sabkeProvider);
     final profile = state.profile;
-    if (profile == null) {
-      return SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
-          children: [
-            Text('Account', style: context.text.headlineSmall),
-            const SizedBox(height: 16),
-            SabkeCard(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Sign in when you’re ready',
-                      style: context.text.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Browse freely now — sign in to save your hostel room, track orders, and pay via UPI.',
-                    style: context.text.bodySmall,
-                  ),
-                  const SizedBox(height: 16),
-                  SabkeButton(
-                    label: 'Sign In / Create Account',
-                    onPressed: () => context.push('/login'),
-                  ),
-                ],
-              ),
+    final scheduleCard = SabkeCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        children: [
+          for (var i = 0; i < state.slots.length; i++) ...[
+            _schedRow(
+              context,
+              state.slots[i].label,
+              'Freezes ${formatIstTime(state.slots[i].cutoffAt)}',
             ),
-            const SizedBox(height: 14),
-            SabkeCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: _tile(
-                context,
-                Icons.dark_mode_outlined,
-                'Night Mode (12 AM Drop)',
-                trailing: Switch(
-                  value: state.themeMode == ThemeMode.dark,
-                  activeThumbColor: c.brand,
-                  onChanged: (_) =>
-                      ref.read(sabkeProvider.notifier).toggleThemeMode(),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('DAILY DROP SCHEDULE (IST)', style: context.text.labelSmall),
-            const SizedBox(height: 8),
-            SabkeCard(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                children: [
-                  _schedRow(context, '3:00 PM Drop', 'Freezes 2:50 PM'),
-                  const Divider(height: 16),
-                  _schedRow(context, '8:00 PM Drop', 'Freezes 7:50 PM'),
-                  const Divider(height: 16),
-                  _schedRow(context, '12:00 AM Drop', 'Freezes 11:50 PM'),
-                ],
-              ),
-            ),
+            if (i < state.slots.length - 1) const Divider(height: 16),
           ],
+        ],
+      ),
+    );
+
+    if (profile == null) {
+      return ResponsiveFrame(
+        maxWidth: 480,
+        child: Scaffold(
+          backgroundColor: c.canvas,
+          appBar: AppBar(
+            title: const Text('Profile & Settings'),
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: () =>
+                  context.canPop() ? context.pop() : context.go('/home'),
+            ),
+          ),
+          body: SafeArea(
+            top: false,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                SabkeCard(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Sign in when you’re ready',
+                          style: context.text.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Browse freely now — sign in to save your hostel room, track orders, and pay via UPI.',
+                        style: context.text.bodySmall,
+                      ),
+                      const SizedBox(height: 16),
+                      SabkeButton(
+                        label: 'Sign In / Create Account',
+                        onPressed: () => context.push('/login'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SabkeCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: _tile(
+                    context,
+                    Icons.dark_mode_outlined,
+                    'Night Mode (12 AM Drop)',
+                    trailing: Switch(
+                      value: state.themeMode == ThemeMode.dark,
+                      activeThumbColor: c.brand,
+                      onChanged: (_) =>
+                          ref.read(sabkeProvider.notifier).toggleThemeMode(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text('DAILY DROP SCHEDULE (IST)',
+                    style: context.text.labelSmall),
+                const SizedBox(height: 8),
+                scheduleCard,
+              ],
+            ),
+          ),
         ),
       );
     }
 
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
-        children: [
-          Text('Profile', style: context.text.headlineSmall),
-          const SizedBox(height: 16),
-          StaggerReveal(
+    return ResponsiveFrame(
+      maxWidth: 480,
+      child: Scaffold(
+        backgroundColor: c.canvas,
+        appBar: AppBar(
+          title: const Text('Profile & Settings'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: () =>
+                context.canPop() ? context.pop() : context.go('/home'),
+          ),
+        ),
+        body: SafeArea(
+          top: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              StaggerReveal(
             index: 0,
             child: SabkeCard(
               child: Row(
@@ -590,19 +621,10 @@ class ProfileScreen extends ConsumerWidget {
             style: context.text.labelSmall,
           ),
           const SizedBox(height: 8),
-          SabkeCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              children: [
-                _schedRow(context, '3:00 PM Drop', 'Freezes 2:50 PM'),
-                const Divider(height: 16),
-                _schedRow(context, '8:00 PM Drop', 'Freezes 7:50 PM'),
-                const Divider(height: 16),
-                _schedRow(context, '12:00 AM Drop', 'Freezes 11:50 PM'),
-              ],
-            ),
-          ),
+          scheduleCard,
         ],
+          ),
+        ),
       ),
     );
   }

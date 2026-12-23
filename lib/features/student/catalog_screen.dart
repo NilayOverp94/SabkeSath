@@ -50,6 +50,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   void _openCustomItemSheet() {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (_) => const _CustomItemSheet(),
     );
@@ -64,6 +65,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     final c = context.colors;
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) => Padding(
           padding: EdgeInsets.fromLTRB(
@@ -174,7 +176,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               children: [
                 Row(
                   children: [
-                    Text('Browse', style: context.text.headlineSmall),
+                    Text('Categories', style: context.text.headlineSmall),
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -437,7 +439,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                         16,
                         4,
                         16,
-                        state.cartCount > 0 ? 96 : 24,
+                        state.cartCount > 0 ? 174 : 102,
                       ),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(

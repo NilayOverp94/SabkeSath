@@ -105,7 +105,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           16,
           12,
           16,
-          state.cartCount > 0 ? 96 : 28,
+          state.cartCount > 0 ? 174 : 102,
         ),
         children: [
           // Top delivery address & utility header
@@ -113,26 +113,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             index: 0,
             child: Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: c.brand,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'S',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 19,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -257,22 +237,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const SizedBox(width: 6),
                 ],
                 PressScale(
-                  onTap: () =>
-                      ref.read(sabkeProvider.notifier).toggleThemeMode(),
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(color: c.border, width: 1),
-                    ),
-                    child: Icon(
-                      c.isDark
-                          ? Icons.wb_sunny_outlined
-                          : Icons.dark_mode_outlined,
-                      size: 18,
-                      color: c.ink,
+                  onTap: () => context.push('/profile'),
+                  child: Tooltip(
+                    message: 'Profile & Settings',
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: c.border, width: 1),
+                        boxShadow: c.cardShadow,
+                      ),
+                      child: Center(
+                        child: state.profile != null &&
+                                state.profile!.fullName.trim().isNotEmpty
+                            ? Text(
+                                state.profile!.fullName
+                                    .trim()[0]
+                                    .toUpperCase(),
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: c.brand,
+                                ),
+                              )
+                            : Icon(
+                                Icons.person_outline_rounded,
+                                size: 20,
+                                color: c.ink,
+                              ),
+                      ),
                     ),
                   ),
                 ),

@@ -360,6 +360,41 @@ class SupabaseRepository {
         .eq('id', slotId);
   }
 
+  Future<void> adminUpdateSlotTiming({
+    required String slotId,
+    required String code,
+    required String label,
+    required DateTime dropAt,
+    required DateTime cutoffAt,
+    int? minPoolPaise,
+  }) async {
+    final existing = await _client
+        .from('delivery_slots')
+        .select('opens_at')
+        .eq('id', slotId)
+        .maybeSingle();
+
+    final payload = <String, dynamic>{
+      'code': code.trim(),
+      'label': label.trim(),
+      'drop_at': dropAt.toUtc().toIso8601String(),
+      'cutoff_at': cutoffAt.toUtc().toIso8601String(),
+      'manual_override': true,
+      'min_pool_paise': ?minPoolPaise,
+    };
+
+    // Keep Postgres CHECK (opens_at < cutoff_at AND cutoff_at < drop_at) valid
+    if (existing != null && existing['opens_at'] is String) {
+      final currentOpens = DateTime.parse(existing['opens_at'] as String).toUtc();
+      if (!currentOpens.isBefore(cutoffAt.toUtc())) {
+        payload['opens_at'] =
+            cutoffAt.toUtc().subtract(const Duration(hours: 2)).toIso8601String();
+      }
+    }
+
+    await _client.from('delivery_slots').update(payload).eq('id', slotId);
+  }
+
   Future<void> adminRolloverSlot(String fromId, String toId) async {
     await _client.rpc('admin_rollover_slot', params: {
       'p_from_slot_id': fromId,

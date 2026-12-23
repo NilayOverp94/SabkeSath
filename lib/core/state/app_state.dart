@@ -1331,6 +1331,41 @@ class SabkeController extends Notifier<SabkeState> {
     _repo?.adminUpdateSlotMinPool(slotId, minPoolPaise);
   }
 
+  Future<void> adminUpdateSlotTiming({
+    required String slotId,
+    required String code,
+    required String label,
+    required DateTime dropAt,
+    required DateTime cutoffAt,
+    int? minPoolPaise,
+  }) async {
+    if (!cutoffAt.isBefore(dropAt)) {
+      throw ArgumentError('Cutoff time must be before drop time.');
+    }
+    state = state.copyWith(
+      slots: state.slots
+          .map((s) => s.id == slotId
+              ? s.copyWith(
+                  code: code.trim(),
+                  label: label.trim(),
+                  dropAt: dropAt,
+                  cutoffAt: cutoffAt,
+                  minPoolPaise: minPoolPaise ?? s.minPoolPaise,
+                  manualOverride: true,
+                )
+              : s)
+          .toList(),
+    );
+    await _repo?.adminUpdateSlotTiming(
+      slotId: slotId,
+      code: code,
+      label: label,
+      dropAt: dropAt,
+      cutoffAt: cutoffAt,
+      minPoolPaise: minPoolPaise,
+    );
+  }
+
   void adminSetSlotStatus(String slotId, SlotStatus status) {
     final nextSlots = state.slots.map((s) {
       if (s.id != slotId) return s;

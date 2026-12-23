@@ -144,18 +144,15 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/profile',
-                pageBuilder: (context, state) => AppMotion.page(
-                  state: state,
-                  child: const ProfileScreen(),
-                ),
-              ),
-            ],
-          ),
         ],
+      ),
+      GoRoute(
+        path: '/profile',
+        pageBuilder: (context, state) => AppMotion.page(
+          state: state,
+          child: const ProfileScreen(),
+          beginOffset: const Offset(0.05, 0),
+        ),
       ),
       GoRoute(
         path: '/checkout',

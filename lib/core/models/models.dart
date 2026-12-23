@@ -218,6 +218,9 @@ class DeliverySlot {
       : ((verifiedTotalPaise + pendingTotalPaise) / minPoolPaise).clamp(0.0, 1.0);
 
   DeliverySlot copyWith({
+    String? code,
+    String? label,
+    DateTime? dropAt,
     DateTime? cutoffAt,
     int? minPoolPaise,
     SlotStatus? status,
@@ -229,9 +232,9 @@ class DeliverySlot {
   }) {
     return DeliverySlot(
       id: id,
-      code: code,
-      label: label,
-      dropAt: dropAt,
+      code: code ?? this.code,
+      label: label ?? this.label,
+      dropAt: dropAt ?? this.dropAt,
       cutoffAt: cutoffAt ?? this.cutoffAt,
       minPoolPaise: minPoolPaise ?? this.minPoolPaise,
       status: status ?? this.status,

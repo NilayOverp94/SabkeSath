@@ -1800,6 +1800,7 @@ class _ManageTab extends ConsumerStatefulWidget {
 
 class _ManageTabState extends ConsumerState<_ManageTab> {
   final _searchCtrl = TextEditingController();
+  String? _selectedSlotId;
 
   @override
   void dispose() {
@@ -1843,6 +1844,367 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
         SnackBar(content: Text('CSV error: $e')),
       );
     }
+  }
+
+  void _editSlotTiming(DeliverySlot slot) {
+    final c = context.colors;
+    final labelCtrl = TextEditingController(text: slot.label);
+    final codeCtrl = TextEditingController(text: slot.code);
+    final minPoolCtrl = TextEditingController(
+      text: (slot.minPoolPaise / 100).round().toString(),
+    );
+
+    DateTime dropAt = slot.dropAt.toLocal();
+    DateTime cutoffAt = slot.cutoffAt.toLocal();
+    int? selectedLeadMins = () {
+      final diff = dropAt.difference(cutoffAt).inMinutes;
+      return const [5, 10, 15, 20, 30].contains(diff) ? diff : null;
+    }();
+    String? error;
+    bool saving = false;
+
+    String defaultCodeFor(TimeOfDay t) {
+      final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+      final suffix = t.hour >= 12 ? 'PM' : 'AM';
+      return t.minute == 0
+          ? '$h$suffix'
+          : '$h:${t.minute.toString().padLeft(2, '0')}$suffix';
+    }
+
+    String defaultLabelFor(TimeOfDay t) {
+      final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+      final suffix = t.hour >= 12 ? 'PM' : 'AM';
+      final mm = t.minute.toString().padLeft(2, '0');
+      return '$h:$mm $suffix Drop';
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            14,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom +
+                MediaQuery.of(ctx).padding.bottom +
+                24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.borderStrong,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text('Edit Slot Timing', style: ctx.text.headlineSmall),
+                const SizedBox(height: 4),
+                Text(
+                  'Changes reflect live on the student slot board and schedule.',
+                  style: ctx.text.bodySmall,
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: labelCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Display label',
+                          hintText: '8:00 PM Drop',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: codeCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Short code',
+                          hintText: '8PM',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: PressScale(
+                        onTap: () async {
+                          final picked = await showTimePicker(
+                            context: ctx,
+                            initialTime: TimeOfDay.fromDateTime(dropAt),
+                          );
+                          if (picked == null) return;
+                          final updatedDrop = DateTime(
+                            dropAt.year,
+                            dropAt.month,
+                            dropAt.day,
+                            picked.hour,
+                            picked.minute,
+                          );
+                          setModal(() {
+                            dropAt = updatedDrop;
+                            if (selectedLeadMins != null) {
+                              cutoffAt = updatedDrop.subtract(
+                                Duration(minutes: selectedLeadMins!),
+                              );
+                            }
+                            labelCtrl.text = defaultLabelFor(picked);
+                            codeCtrl.text = defaultCodeFor(picked);
+                            error = null;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: c.canvas,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('DROP TIME',
+                                  style: ctx.text.labelSmall
+                                      ?.copyWith(fontSize: 9.5)),
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  Icon(Icons.schedule_rounded,
+                                      size: 16, color: c.brand),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    formatIstTime(dropAt),
+                                    style: SabkeTheme.mono(
+                                      ctx,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: PressScale(
+                        onTap: () async {
+                          final picked = await showTimePicker(
+                            context: ctx,
+                            initialTime: TimeOfDay.fromDateTime(cutoffAt),
+                          );
+                          if (picked == null) return;
+                          setModal(() {
+                            cutoffAt = DateTime(
+                              cutoffAt.year,
+                              cutoffAt.month,
+                              cutoffAt.day,
+                              picked.hour,
+                              picked.minute,
+                            );
+                            final diff = dropAt.difference(cutoffAt).inMinutes;
+                            selectedLeadMins =
+                                const [5, 10, 15, 20, 30].contains(diff)
+                                    ? diff
+                                    : null;
+                            error = null;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: c.canvas,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('FREEZE / CUTOFF',
+                                  style: ctx.text.labelSmall
+                                      ?.copyWith(fontSize: 9.5)),
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  Icon(Icons.lock_clock_outlined,
+                                      size: 16, color: c.amber),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    formatIstTime(cutoffAt),
+                                    style: SabkeTheme.mono(
+                                      ctx,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text('CUTOFF BEFORE DROP', style: ctx.text.labelSmall),
+                const SizedBox(height: 7),
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: [
+                    for (final mins in const [5, 10, 15, 20, 30])
+                      PressScale(
+                        onTap: () => setModal(() {
+                          selectedLeadMins = mins;
+                          cutoffAt = dropAt.subtract(Duration(minutes: mins));
+                          error = null;
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: selectedLeadMins == mins
+                                ? c.brand
+                                : c.surfaceSunken,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '$mins min',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: selectedLeadMins == mins
+                                  ? Colors.white
+                                  : c.ink,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: minPoolCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Minimum pool target (₹)',
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.danger,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: c.brandSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Preview: Locks ${formatIstTime(cutoffAt)} · Drops ${formatIstTime(dropAt)}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: c.brand,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SabkeButton(
+                  label: saving ? 'Saving...' : 'Save Slot Timing',
+                  icon: Icons.check_rounded,
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final label = labelCtrl.text.trim();
+                          final code = codeCtrl.text.trim();
+                          final minRupees =
+                              int.tryParse(minPoolCtrl.text.trim()) ??
+                                  (slot.minPoolPaise / 100).round();
+                          if (label.isEmpty || code.isEmpty) {
+                            setModal(
+                                () => error = 'Enter both label and short code.');
+                            return;
+                          }
+                          if (!cutoffAt.isBefore(dropAt)) {
+                            setModal(() => error =
+                                'Cutoff time must be earlier than drop time.');
+                            return;
+                          }
+                          if (minRupees < 0) {
+                            setModal(() =>
+                                error = 'Minimum target cannot be negative.');
+                            return;
+                          }
+                          setModal(() {
+                            saving = true;
+                            error = null;
+                          });
+                          try {
+                            await ref
+                                .read(sabkeProvider.notifier)
+                                .adminUpdateSlotTiming(
+                                  slotId: slot.id,
+                                  code: code,
+                                  label: label,
+                                  dropAt: dropAt.toUtc(),
+                                  cutoffAt: cutoffAt.toUtc(),
+                                  minPoolPaise: minRupees * 100,
+                                );
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                      'Updated $code · locks ${formatIstTime(cutoffAt)}'),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setModal(() {
+                                saving = false;
+                                error = 'Could not save timing: $e';
+                              });
+                            }
+                          }
+                        },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _editMinPool(DeliverySlot slot) {
@@ -1966,7 +2328,11 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
     final c = context.colors;
     final state = ref.watch(sabkeProvider);
     final ctrl = ref.read(sabkeProvider.notifier);
-    final slot = state.activeSlot;
+    final activeSlot = state.activeSlot;
+    final slot = state.slots.firstWhere(
+      (s) => s.id == _selectedSlotId,
+      orElse: () => activeSlot,
+    );
     final nextSlot = state.slots.firstWhere(
       (s) => s.id != slot.id,
       orElse: () => slot,
@@ -1989,6 +2355,41 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Choose any slot to inspect or edit timings
+              SizedBox(
+                height: 34,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: state.slots.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 7),
+                  itemBuilder: (_, i) {
+                    final s = state.slots[i];
+                    final selected = s.id == slot.id;
+                    return PressScale(
+                      onTap: () => setState(() => _selectedSlotId = s.id),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(horizontal: 13),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: selected ? c.ink : c.surfaceSunken,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          s.code,
+                          style: SabkeTheme.mono(
+                            context,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: selected ? c.surface : c.ink,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -1997,15 +2398,16 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                       children: [
                         Text(slot.label, style: context.text.titleMedium),
                         Text(
-                          'Min target ${formatRupees(slot.minPoolPaise)} · ${slot.status.name.toUpperCase()}',
+                          'Locks ${formatIstTime(slot.cutoffAt)} · Min ${formatRupees(slot.minPoolPaise)} · ${slot.status.name.toUpperCase()}',
                           style: context.text.bodySmall,
                         ),
                       ],
                     ),
                   ),
-                  TextButton(
-                    onPressed: () => _editMinPool(slot),
-                    child: const Text('Edit Target'),
+                  TextButton.icon(
+                    onPressed: () => _editSlotTiming(slot),
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('Edit Timing'),
                   ),
                 ],
               ),
@@ -2014,6 +2416,13 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  SabkeButton(
+                    label: 'Edit Target',
+                    variant: SabkeButtonVariant.secondary,
+                    height: 40,
+                    expand: false,
+                    onPressed: () => _editMinPool(slot),
+                  ),
                   SabkeButton(
                     label: slot.status == SlotStatus.open
                         ? 'Lock Slot'

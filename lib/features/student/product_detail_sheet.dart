@@ -15,6 +15,7 @@ void showProductDetailSheet(BuildContext context, Product product) {
   HapticFeedback.selectionClick();
   showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
