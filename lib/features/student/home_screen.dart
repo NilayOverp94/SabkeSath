@@ -64,7 +64,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
     final favorites = [
       for (final sku in featuredSkus)
-        ...state.products.where((p) => p.skuCode == sku && p.inStock),
+        ...state.products.where((p) => p.skuCode == sku && p.isAvailableForSlot(slot)),
     ];
 
     final byId = {for (final p in state.products) p.id: p};
@@ -75,7 +75,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       for (final o in state.orders) {
         if (o.userId != state.profile!.id) continue;
         for (final it in o.items) {
-          if (!it.isCustom && byId[it.productId]?.inStock == true) {
+          if (!it.isCustom && byId[it.productId]?.isAvailableForSlot(slot) == true) {
             buyAgainIds.add(it.productId);
           }
         }
@@ -87,7 +87,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final recentlyViewed = state.recentlyViewedIds
         .map((id) => byId[id])
         .whereType<Product>()
-        .where((p) => p.inStock)
+        .where((p) => p.isAvailableForSlot(slot))
         .toList();
 
     return SafeArea(

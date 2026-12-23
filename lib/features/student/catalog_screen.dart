@@ -158,12 +158,29 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
             query,
           );
 
+    final activeSlot = state.activeSlot;
+    final originalIdx = {
+      for (var i = 0; i < searched.length; i++) searched[i].id: i,
+    };
     final filtered = List<Product>.from(searched);
-    if (_sortMode == 'price_asc') {
-      filtered.sort((a, b) => a.mrpPaise.compareTo(b.mrpPaise));
-    } else if (_sortMode == 'price_desc') {
-      filtered.sort((a, b) => b.mrpPaise.compareTo(a.mrpPaise));
+    int availabilityRank(Product p) {
+      if (p.isAvailableForSlot(activeSlot)) return 0; // orderable right now
+      if (p.inStock) return 1; // 6–7 PM only (locked on online slot)
+      return 2; // out of stock
     }
+
+    filtered.sort((a, b) {
+      final cmp = availabilityRank(a).compareTo(availabilityRank(b));
+      if (cmp != 0) return cmp;
+      if (_sortMode == 'price_asc') {
+        final pCmp = a.mrpPaise.compareTo(b.mrpPaise);
+        if (pCmp != 0) return pCmp;
+      } else if (_sortMode == 'price_desc') {
+        final pCmp = b.mrpPaise.compareTo(a.mrpPaise);
+        if (pCmp != 0) return pCmp;
+      }
+      return (originalIdx[a.id] ?? 0).compareTo(originalIdx[b.id] ?? 0);
+    });
 
     return SafeArea(
       child: Column(
