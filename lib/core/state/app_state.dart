@@ -342,6 +342,7 @@ class SabkeController extends Notifier<SabkeState> {
         roomNumber: m['room_number'] as String,
         defaultUpiId: m['default_upi_id'] as String?,
         email: m['email'] as String?,
+        whatsappVerified: m['whatsapp_verified'] as bool? ?? false,
       );
     } catch (_) {
       return null;
@@ -366,6 +367,7 @@ class SabkeController extends Notifier<SabkeState> {
             'room_number': profile.roomNumber,
             'default_upi_id': profile.defaultUpiId,
             'email': profile.email,
+            'whatsapp_verified': profile.whatsappVerified,
           }),
         );
       }
@@ -1950,10 +1952,23 @@ class SabkeController extends Notifier<SabkeState> {
 
   void adminUpdateSettings(AppSettings next) {
     final offsetChanged = next.enablePaisaOffset != state.settings.enablePaisaOffset;
+    final waChanged = next.adminWhatsappPhone != state.settings.adminWhatsappPhone;
     state = state.copyWith(settings: next);
     if (offsetChanged) {
       _repo?.adminUpdatePaisaOffset(next.enablePaisaOffset);
     }
+    if (waChanged) {
+      _repo?.adminUpdateWhatsappPhone(next.adminWhatsappPhone ?? '');
+    }
+  }
+
+  Future<void> adminSetWhatsappVerified(String userId, bool verified) async {
+    if (state.profile?.id == userId) {
+      final updated = state.profile!.copyWith(whatsappVerified: verified);
+      state = state.copyWith(profile: updated);
+      await _saveCachedProfile(updated);
+    }
+    await _repo?.adminSetWhatsappVerified(userId, verified);
   }
 
   Future<int> adminImportCsv(List<int> bytes) async {

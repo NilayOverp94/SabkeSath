@@ -100,6 +100,7 @@ class UserProfile {
     required this.roomNumber,
     this.defaultUpiId,
     this.email,
+    this.whatsappVerified = false,
   });
 
   final String id;
@@ -111,9 +112,16 @@ class UserProfile {
   final String roomNumber;
   final String? defaultUpiId;
   final String? email;
+  final bool whatsappVerified;
 
   bool get isAdmin => role == UserRole.admin;
   String get roomTag => '$hostelBlock-$roomNumber';
+
+  /// Short deterministic verification code for Tap-to-Verify on WhatsApp.
+  String get whatsappVerifyCode {
+    final code = (id.hashCode.abs() % 9000) + 1000;
+    return 'SS-$code';
+  }
 
   UserProfile copyWith({
     UserRole? role,
@@ -124,6 +132,7 @@ class UserProfile {
     String? roomNumber,
     String? defaultUpiId,
     String? email,
+    bool? whatsappVerified,
   }) {
     return UserProfile(
       id: id,
@@ -135,6 +144,7 @@ class UserProfile {
       roomNumber: roomNumber ?? this.roomNumber,
       defaultUpiId: defaultUpiId ?? this.defaultUpiId,
       email: email ?? this.email,
+      whatsappVerified: whatsappVerified ?? this.whatsappVerified,
     );
   }
 }
@@ -148,6 +158,7 @@ class AppSettings {
     this.requireScreenshot = false,
     this.convenienceFeePaise = 0,
     this.roomDeliveryFeePaise = 0,
+    this.adminWhatsappPhone,
   });
 
   final String appName;
@@ -156,6 +167,7 @@ class AppSettings {
   final bool requireScreenshot;
   final int convenienceFeePaise;
   final int roomDeliveryFeePaise;
+  final String? adminWhatsappPhone;
 
   AppSettings copyWith({
     String? appName,
@@ -164,6 +176,7 @@ class AppSettings {
     bool? requireScreenshot,
     int? convenienceFeePaise,
     int? roomDeliveryFeePaise,
+    String? adminWhatsappPhone,
   }) {
     return AppSettings(
       appName: appName ?? this.appName,
@@ -172,6 +185,7 @@ class AppSettings {
       requireScreenshot: requireScreenshot ?? this.requireScreenshot,
       convenienceFeePaise: convenienceFeePaise ?? this.convenienceFeePaise,
       roomDeliveryFeePaise: roomDeliveryFeePaise ?? this.roomDeliveryFeePaise,
+      adminWhatsappPhone: adminWhatsappPhone ?? this.adminWhatsappPhone,
     );
   }
 }

@@ -1401,6 +1401,100 @@ class ProfileScreen extends ConsumerWidget {
             );
           }),
 
+          // Tap-to-Verify on WhatsApp (₹0 forever)
+          if (!profile.isAdmin)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: profile.whatsappVerified
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 13, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: c.brandSoft,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                            color: c.brand.withValues(alpha: 0.25)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.verified_rounded,
+                              size: 18, color: c.brand),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'WhatsApp Verified · +91 ${profile.phone}',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: c.brand,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : PressScale(
+                      onTap: () => _showWhatsappVerifySheet(
+                        context,
+                        profile,
+                        state.settings.adminWhatsappPhone,
+                      ),
+                      child: SabkeCard(
+                        padding: const EdgeInsets.all(14),
+                        borderColor: c.brand.withValues(alpha: 0.35),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: c.brandSoft,
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Icon(Icons.chat_rounded,
+                                  size: 20, color: c.brand),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Verify on WhatsApp',
+                                    style: context.text.titleSmall,
+                                  ),
+                                  Text(
+                                    '1-tap free check · Code ${profile.whatsappVerifyCode}',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: c.inkMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: c.brand,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: const Text(
+                                'Verify',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
+
           // Referral Loop & Drop Streak Card (F)
           Builder(builder: (context) {
             final ctrl = ref.read(sabkeProvider.notifier);
@@ -1553,7 +1647,7 @@ class ProfileScreen extends ConsumerWidget {
                     context,
                     Icons.sentiment_satisfied_alt_outlined,
                     'Fun Craving Nudges',
-                    subtitle: 'Witty reminders before 3 PM, 8 PM & 12 AM · Tap to preview',
+                    subtitle: 'Witty reminders before 6 PM, 7 PM, 9 PM & 11:30 PM · Tap to preview',
                     onTap: () {
                       NotificationService.instance.sendSampleFunNudge();
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -1917,6 +2011,125 @@ void _showHelpSheet(BuildContext context, {String? orderCode}) {
             label: 'Got it',
             onPressed: () => Navigator.pop(ctx),
           ),
+        ],
+      ),
+    ),
+  );
+}
+
+void _showWhatsappVerifySheet(
+  BuildContext context,
+  UserProfile profile,
+  String? adminWhatsappPhone,
+) {
+  final c = context.colors;
+  final code = profile.whatsappVerifyCode;
+  final message =
+      'Hi SabkeSath Admin! Please verify my hostel account.\n'
+      'Code: $code\n'
+      'Name: ${profile.fullName}\n'
+      'Phone: +91 ${profile.phone}\n'
+      'Room: ${profile.hostelBlock} · ${profile.roomNumber}';
+  final cleanAdmin = (adminWhatsappPhone ?? '').replaceAll(RegExp(r'\D'), '');
+  final hasAdminNumber = cleanAdmin.length >= 10;
+  final e164 = cleanAdmin.length == 10 ? '91$cleanAdmin' : cleanAdmin;
+
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        MediaQuery.of(ctx).padding.bottom + 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: c.borderStrong,
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('Verify on WhatsApp', style: ctx.text.headlineSmall),
+          const SizedBox(height: 6),
+          Text(
+            'Send the pre-filled message below to the hostel drop admin from +91 ${profile.phone}. Takes 2 seconds, ₹0 forever.',
+            style: ctx.text.bodySmall?.copyWith(height: 1.45),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: c.canvas,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: c.border),
+            ),
+            child: Row(
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('YOUR VERIFY CODE', style: ctx.text.labelSmall),
+                    const SizedBox(height: 2),
+                    Text(
+                      code,
+                      style: SabkeTheme.mono(
+                        ctx,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: c.brand,
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                CopyPill(valueToCopy: message, label: 'Copy msg'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (hasAdminNumber)
+            SabkeButton(
+              label: 'Open WhatsApp & Send',
+              icon: Icons.chat_rounded,
+              onPressed: () {
+                final uri = Uri.parse(
+                  'https://wa.me/$e164?text=${Uri.encodeComponent(message)}',
+                );
+                launchUrl(uri, mode: LaunchMode.externalApplication);
+                Navigator.pop(ctx);
+              },
+            )
+          else ...[
+            Text(
+              'Admin WhatsApp number is not set yet. Copy this message and send it directly to your hostel drop admin.',
+              style: TextStyle(fontSize: 12, color: c.amber, height: 1.4),
+            ),
+            const SizedBox(height: 10),
+            SabkeButton(
+              label: 'Copy Verification Message',
+              icon: Icons.copy_rounded,
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: message));
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Verification message copied!'),
+                  ),
+                );
+              },
+            ),
+          ],
         ],
       ),
     ),

@@ -654,7 +654,14 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
                         const Spacer(),
                         Text(order.studentPhone,
                             style: SabkeTheme.code(ctx, fontSize: 12.5)),
-                        const SizedBox(width: 8),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.end,
+                      children: [
                         PressScale(
                           onTap: () => launchUrl(
                               Uri.parse('tel:${order.studentPhone}')),
@@ -671,6 +678,82 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                                 color: c.brand,
+                              ),
+                            ),
+                          ),
+                        ),
+                        PressScale(
+                          onTap: () {
+                            final digits = order.studentPhone
+                                .replaceAll(RegExp(r'\D'), '');
+                            final e164 =
+                                digits.length == 10 ? '91$digits' : digits;
+                            final msg = Uri.encodeComponent(
+                              'Hi ${order.studentName}! Checking your SabkeSath order ${order.orderCode} (${formatRupees(order.totalPayablePaise)}).',
+                            );
+                            launchUrl(
+                              Uri.parse('https://wa.me/$e164?text=$msg'),
+                              mode: LaunchMode.externalApplication,
+                            );
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: c.brand,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Text(
+                              'WhatsApp',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                        PressScale(
+                          onTap: () async {
+                            try {
+                              await ref
+                                  .read(sabkeProvider.notifier)
+                                  .adminSetWhatsappVerified(order.userId, true);
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Marked ${order.studentName} as WhatsApp Verified!',
+                                    ),
+                                  ),
+                                );
+                              }
+                            } catch (_) {
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Run migration 008 first to save WA status.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: c.canvas,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: c.borderStrong),
+                            ),
+                            child: Text(
+                              'WA Verify ✓',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: c.ink,
                               ),
                             ),
                           ),
@@ -3017,6 +3100,75 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                     label: 'Protected in Supabase Secrets',
                     bg: c.brandSoft,
                     fg: c.brand,
+                  ),
+                ],
+              ),
+              const Divider(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('ADMIN WHATSAPP', style: context.text.labelSmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          (state.settings.adminWhatsappPhone ?? '').isEmpty
+                              ? 'Not set — tap Edit to enable 1-tap verify'
+                              : '+91 ${state.settings.adminWhatsappPhone}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: c.inkSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      final phoneCtrl = TextEditingController(
+                        text: state.settings.adminWhatsappPhone ?? '',
+                      );
+                      showDialog<void>(
+                        context: context,
+                        builder: (dCtx) => AlertDialog(
+                          title: const Text('Admin WhatsApp Number'),
+                          content: TextField(
+                            controller: phoneCtrl,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              labelText: '10-digit WhatsApp number',
+                              hintText: 'Used for 1-tap student verification',
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dCtx),
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              onPressed: () {
+                                final digits = phoneCtrl.text
+                                    .replaceAll(RegExp(r'\D'), '');
+                                ctrl.adminUpdateSettings(
+                                  state.settings.copyWith(
+                                    adminWhatsappPhone: digits,
+                                  ),
+                                );
+                                Navigator.pop(dCtx);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Admin WhatsApp updated!'),
+                                  ),
+                                );
+                              },
+                              child: const Text('Save'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    child: const Text('Edit'),
                   ),
                 ],
               ),

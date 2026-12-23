@@ -97,6 +97,7 @@ class SupabaseRepository {
       requireScreenshot: row['require_payment_screenshot'] as bool? ?? false,
       convenienceFeePaise: row['convenience_fee_paise'] as int? ?? 0,
       roomDeliveryFeePaise: row['room_delivery_fee_paise'] as int? ?? 0,
+      adminWhatsappPhone: row['admin_whatsapp_phone'] as String?,
     );
   }
 
@@ -616,6 +617,22 @@ class SupabaseRepository {
         .eq('id', 1);
   }
 
+  Future<void> adminUpdateWhatsappPhone(String rawPhone) async {
+    final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
+    final value = digits.isEmpty ? null : (digits.length >= 10 ? digits.substring(digits.length - 10) : digits);
+    await _client
+        .from('app_settings')
+        .update({'admin_whatsapp_phone': value})
+        .eq('id', 1);
+  }
+
+  Future<void> adminSetWhatsappVerified(String userId, bool verified) async {
+    await _client.rpc('admin_set_whatsapp_verified', params: {
+      'p_user_id': userId,
+      'p_verified': verified,
+    });
+  }
+
   RealtimeChannel subscribeToLiveUpdates({
     required void Function() onSlotsChanged,
     required void Function() onOrdersChanged,
@@ -647,6 +664,7 @@ class SupabaseRepository {
         roomNumber: r['room_number'] as String,
         defaultUpiId: r['default_upi_id'] as String?,
         email: _client.auth.currentUser?.email,
+        whatsappVerified: r['whatsapp_verified'] as bool? ?? false,
       );
 
   DeliverySlot _mapSlot(Map<String, dynamic> r) => DeliverySlot(
