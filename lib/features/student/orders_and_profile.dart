@@ -1997,7 +1997,13 @@ void _showEditProfileSheet(
                         final room = roomCtrl.text.trim();
                         final upi = upiCtrl.text.trim();
                         if (name.length < 2 ||
-                            phone.length < 10 ||
+                            !RegExp(r'^[A-Za-z]+(?: [A-Za-z]+)*$')
+                                .hasMatch(name)) {
+                          setModal(() => error =
+                              'Please enter a valid name (letters and spaces only).');
+                          return;
+                        }
+                        if (phone.length < 10 ||
                             hostel.isEmpty ||
                             floor == null ||
                             room.isEmpty) {
@@ -2546,8 +2552,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final room = _roomCtrl.text.trim();
     final upi = _upiCtrl.text.trim();
 
-    if (name.length < 2) {
-      setState(() => _error = 'Enter your full name.');
+    if (name.length < 2 ||
+        !RegExp(r'^[A-Za-z]+(?: [A-Za-z]+)*$').hasMatch(name)) {
+      setState(() =>
+          _error = 'Please enter a valid name (letters and spaces only).');
       return;
     }
     if (phone.length != 10) {
@@ -2624,7 +2632,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   const SizedBox(height: 6),
                   TextField(
                     controller: _nameCtrl,
-                    decoration: const InputDecoration(hintText: 'Somya Moonat'),
+                    textCapitalization: TextCapitalization.words,
+                    onChanged: (_) {
+                      if (_error != null) setState(() => _error = null);
+                    },
+                    decoration:
+                        const InputDecoration(hintText: 'Enter your full name'),
                   ),
                   const SizedBox(height: 12),
                   Text('10-DIGIT PHONE *', style: context.text.labelSmall),
@@ -2633,9 +2646,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     controller: _phoneCtrl,
                     keyboardType: TextInputType.phone,
                     maxLength: 10,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(
                       counterText: '',
-                      hintText: '9294761215',
+                      hintText: 'Enter 10-digit mobile number',
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -2643,7 +2657,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   const SizedBox(height: 6),
                   TextField(
                     controller: _hostelCtrl,
-                    decoration: const InputDecoration(hintText: 'e.g. Aryabhatta Hostel'),
+                    decoration:
+                        const InputDecoration(hintText: 'Enter your hostel name'),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -2657,7 +2672,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             TextField(
                               controller: _floorCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(hintText: '3'),
+                              decoration: const InputDecoration(hintText: '1'),
                             ),
                           ],
                         ),
@@ -2671,7 +2686,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             const SizedBox(height: 6),
                             TextField(
                               controller: _roomCtrl,
-                              decoration: const InputDecoration(hintText: '305'),
+                              decoration:
+                                  const InputDecoration(hintText: 'e.g. 101'),
                             ),
                           ],
                         ),
@@ -2683,7 +2699,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   const SizedBox(height: 6),
                   TextField(
                     controller: _upiCtrl,
-                    decoration: const InputDecoration(hintText: 'e.g. name@okaxis (leave blank if unsure)'),
+                    decoration:
+                        const InputDecoration(hintText: 'yourname@upi (optional)'),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),

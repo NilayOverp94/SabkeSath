@@ -1647,6 +1647,26 @@ class SabkeController extends Notifier<SabkeState> {
     return list;
   }
 
+  Future<void> adminDeleteSlot(String slotId) async {
+    if (state.slots.length <= 1) {
+      throw StateError('Keep at least one active slot.');
+    }
+    final hasOrders = state.orders.any((o) => o.slotId == slotId);
+    if (hasOrders) {
+      throw StateError(
+        'Cannot delete a slot that already has orders. Cancel or roll over orders first.',
+      );
+    }
+    final repo = _repo;
+    if (repo != null) {
+      await repo.adminDeleteSlot(slotId);
+    }
+    final nextSlots = state.slots.where((s) => s.id != slotId).toList();
+    final nextActive =
+        state.activeSlotId == slotId ? nextSlots.first.id : state.activeSlotId;
+    state = state.copyWith(slots: nextSlots, activeSlotId: nextActive);
+  }
+
   void adminUpdateSlotMinPool(String slotId, int minPoolPaise) {
     state = state.copyWith(
       slots: state.slots

@@ -59,8 +59,8 @@ class NotificationService {
     if (!enabled || kIsWeb || !_initialized) return;
     final (title, body) = switch (order.status) {
       OrderStatus.verifiedQueued => (
-          'Payment verified · ${order.orderCode}',
-          'Queued for ${order.slotLabel}. Zero delivery fees!',
+          'Order confirmed! · ${order.orderCode}',
+          'Payment verified and queued for ${order.slotLabel}. Zero delivery fees!',
         ),
       OrderStatus.slotLocked => (
           '${order.slotLabel} locked',
@@ -79,8 +79,8 @@ class NotificationService {
           '${order.orderCode} handed over to Room ${order.roomTag}. Enjoy!',
         ),
       OrderStatus.rejected => (
-          'Payment rejected · ${order.orderCode}',
-          order.rejectionReason ?? 'Check your UTR or contact the hostel admin.',
+          'Order cancelled · ${order.orderCode}',
+          order.rejectionReason ?? 'Payment could not be verified. Contact the hostel admin if you already paid.',
         ),
       OrderStatus.rolledOver => (
           'Rolled to ${order.slotLabel}',
@@ -91,8 +91,8 @@ class NotificationService {
           'An out-of-stock item was refunded to your UPI.',
         ),
       OrderStatus.cancelledRefundPending => (
-          'Refund queued · ${order.orderCode}',
-          'Your slot was cancelled; refund will be sent to your UPI.',
+          'Order cancelled · Refund queued',
+          '${order.orderCode} was cancelled; your refund will be sent to your UPI.',
         ),
       OrderStatus.refunded => (
           'Refund completed · ${order.orderCode}',

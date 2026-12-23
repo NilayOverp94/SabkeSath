@@ -162,9 +162,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   Future<void> _submitOrder() async {
     try {
+      // Generate a unique 12-digit numeric payment ref internally so students
+      // don't need to hunt down and type a UTR number after paying.
+      final nowMs = DateTime.now().millisecondsSinceEpoch.toString();
+      final autoRef = nowMs.length >= 12
+          ? nowMs.substring(nowMs.length - 12)
+          : nowMs.padLeft(12, '0');
       final order = await ref.read(sabkeProvider.notifier).submitOrderAsync(
             intent: _intent!,
-            rawUtr: _utrCtrl.text,
+            rawUtr: autoRef,
             oosPreference: _oosPref,
             screenshotBytes: _screenshotBytes,
             notes: _notesCtrl.text,
@@ -562,7 +568,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final intent = _intent!;
     final rem = intent.cutoffAt.difference(_now);
     final isUrgent = rem.inMinutes < 2 && !rem.isNegative;
-    final digits = _utrCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
 
     return ListView(
       key: const ValueKey('pay'),
@@ -766,37 +771,35 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
         const SizedBox(height: 16),
 
-        // UTR & optional screenshot form
+        // Optional screenshot + delivery instructions (no manual UTR needed!)
         SabkeCard(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Text('ENTER 12-DIGIT UTR *', style: context.text.labelSmall),
-                  const Spacer(),
-                  Text(
-                    '${digits.length}/12',
-                    style: SabkeTheme.mono(
-                      context,
-                      fontSize: 11.5,
-                      color: digits.length == 12 ? c.brand : c.inkMuted,
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: c.brandSoft,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.notifications_active_outlined,
+                        size: 18, color: c.brand),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        'No UTR needed! After paying the exact amount, tap below. We’ll notify you as soon as your order is confirmed or cancelled.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.35,
+                          fontWeight: FontWeight.w600,
+                          color: c.brand,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _utrCtrl,
-                keyboardType: TextInputType.number,
-                maxLength: 12,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: SabkeTheme.mono(context, fontSize: 16, letterSpacing: 1.4),
-                onChanged: (_) => setState(() => _error = null),
-                decoration: const InputDecoration(
-                  counterText: '',
-                  hintText: '435712345678',
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
@@ -916,9 +919,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
         const SizedBox(height: 18),
         SabkeButton(
-          label: 'Submit Order for Verification',
+          label: 'I Have Paid — Submit Order',
           icon: Icons.check_rounded,
-          onPressed: digits.length == 12 ? _submitOrder : null,
+          onPressed: _submitOrder,
         ),
       ],
     );

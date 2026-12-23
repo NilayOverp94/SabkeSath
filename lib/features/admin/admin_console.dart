@@ -2808,6 +2808,54 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                       );
                     },
                   ),
+                  SabkeButton(
+                    label: 'Delete Slot',
+                    icon: Icons.delete_outline_rounded,
+                    variant: SabkeButtonVariant.danger,
+                    height: 40,
+                    expand: false,
+                    onPressed: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: Text('Delete ${slot.label}?'),
+                          content: const Text(
+                            'Only empty slots with zero orders can be deleted.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Keep'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Delete'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok != true) return;
+                      try {
+                        await ctrl.adminDeleteSlot(slot.id);
+                        if (context.mounted) {
+                          setState(() => _selectedSlotId = null);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Deleted ${slot.label}.')),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                e.toString().replaceFirst('Bad state: ', ''),
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                  ),
                 ],
               ),
               const Divider(height: 22),

@@ -451,6 +451,11 @@ class SupabaseRepository {
         .eq('id', slotId);
   }
 
+  /// Deletes an empty delivery slot (fails safely if any orders reference it).
+  Future<void> adminDeleteSlot(String slotId) async {
+    await _client.from('delivery_slots').delete().eq('id', slotId);
+  }
+
   Future<void> adminUpdateSlotTiming({
     required String slotId,
     required String code,
