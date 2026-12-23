@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config/app_config.dart';
 import 'core/router/app_router.dart';
+import 'core/services/notification_service.dart';
 import 'core/state/app_state.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/offline_gate.dart';
@@ -16,6 +17,9 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
   ]);
+
+  // Initialize local OS notification channels (safe no-op on Web).
+  await NotificationService.instance.init();
 
   // Preload SharedPreferences once so cached profile hydrates synchronously on
   // frame 1 (zero login flash / zero re-login on app restart).

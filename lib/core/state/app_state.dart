@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import '../config/app_config.dart';
 import '../data/seed_catalog.dart';
 import '../models/models.dart';
+import '../services/notification_service.dart';
 import '../services/supabase_repository.dart';
 import '../utils/formatters.dart';
 
@@ -30,6 +31,7 @@ class SabkeState {
     required this.usedUtrs,
     this.favoriteProductIds = const {},
     this.recentlyViewedIds = const [],
+    this.notificationsEnabled = true,
     this.profile,
     this.isOnboarded = false,
     this.isInitializing = false,
@@ -55,6 +57,7 @@ class SabkeState {
   final Set<String> usedUtrs;
   final Set<String> favoriteProductIds;
   final List<String> recentlyViewedIds;
+  final bool notificationsEnabled;
   final int seqCounter;
 
   DeliverySlot get activeSlot =>
@@ -107,6 +110,7 @@ class SabkeState {
     Set<String>? usedUtrs,
     Set<String>? favoriteProductIds,
     List<String>? recentlyViewedIds,
+    bool? notificationsEnabled,
     int? seqCounter,
   }) {
     return SabkeState(
@@ -129,6 +133,7 @@ class SabkeState {
       usedUtrs: usedUtrs ?? this.usedUtrs,
       favoriteProductIds: favoriteProductIds ?? this.favoriteProductIds,
       recentlyViewedIds: recentlyViewedIds ?? this.recentlyViewedIds,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       seqCounter: seqCounter ?? this.seqCounter,
     );
   }
@@ -148,6 +153,90 @@ class SabkeController extends Notifier<SabkeState> {
   static const _adminModePrefKey = 'sabkesath_admin_view_mode_v1';
   static const _favoritesPrefKey = 'sabkesath_favorites_v1';
   static const _recentPrefKey = 'sabkesath_recent_viewed_v1';
+  static const _cartPrefKey = 'sabkesath_cart_v1';
+  static const _customCartPrefKey = 'sabkesath_custom_cart_v1';
+  static const _notifPrefKey = 'sabkesath_notifications_v1';
+
+  Map<String, int> _readCachedCart(SharedPreferences? prefs) {
+    try {
+      final raw = prefs?.getString(_cartPrefKey);
+      if (raw == null || raw.isEmpty) return const {};
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      return {
+        for (final e in m.entries)
+          if (e.value is num && (e.value as num).toInt() > 0)
+            e.key: (e.value as num).toInt(),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  List<CustomItemDraft> _readCachedCustomItems(SharedPreferences? prefs) {
+    try {
+      final raw = prefs?.getString(_customCartPrefKey);
+      if (raw == null || raw.isEmpty) return const [];
+      final list = jsonDecode(raw) as List<dynamic>;
+      return [
+        for (final e in list)
+          CustomItemDraft(
+            id: (e as Map<String, dynamic>)['id'] as String,
+            itemName: e['item_name'] as String,
+            brandDetails: e['brand_details'] as String?,
+            quantity: (e['quantity'] as num).toInt(),
+            maxBudgetPaise: (e['max_budget_paise'] as num).toInt(),
+            productUrl: e['product_url'] as String?,
+          ),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _persistCart(
+      Map<String, int> cart, List<CustomItemDraft> customItems) async {
+    try {
+      final prefs =
+          ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
+      if (cart.isEmpty) {
+        await prefs.remove(_cartPrefKey);
+      } else {
+        await prefs.setString(_cartPrefKey, jsonEncode(cart));
+      }
+      if (customItems.isEmpty) {
+        await prefs.remove(_customCartPrefKey);
+      } else {
+        await prefs.setString(
+          _customCartPrefKey,
+          jsonEncode([
+            for (final c in customItems)
+              {
+                'id': c.id,
+                'item_name': c.itemName,
+                'brand_details': c.brandDetails,
+                'quantity': c.quantity,
+                'max_budget_paise': c.maxBudgetPaise,
+                'product_url': c.productUrl,
+              },
+          ]),
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> toggleNotifications() async {
+    final next = !state.notificationsEnabled;
+    NotificationService.instance.enabled = next;
+    state = state.copyWith(notificationsEnabled: next);
+    if (next) {
+      await NotificationService.instance.requestPermission();
+    }
+    try {
+      final prefs =
+          ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
+      await prefs.setBool(_notifPrefKey, next);
+    } catch (_) {}
+  }
   SupabaseRepository? _repo;
   RealtimeChannel? _liveChannel;
   StreamSubscription<AuthState>? _authSub;
@@ -218,6 +307,10 @@ class SabkeController extends Notifier<SabkeState> {
     final savedChecks = prefs?.getStringList(_buyCheckPrefKey)?.toSet() ?? const {};
     final savedFavs = prefs?.getStringList(_favoritesPrefKey)?.toSet() ?? const {};
     final savedRecent = prefs?.getStringList(_recentPrefKey) ?? const [];
+    final savedCart = _readCachedCart(prefs);
+    final savedCustom = _readCachedCustomItems(prefs);
+    final savedNotifs = prefs?.getBool(_notifPrefKey) ?? true;
+    NotificationService.instance.enabled = savedNotifs;
     final initialTheme =
         savedDark == true ? ThemeMode.dark : ThemeMode.light;
 
@@ -267,13 +360,14 @@ class SabkeController extends Notifier<SabkeState> {
         slots: slots,
         activeSlotId: activeSlot.id,
         products: List<Product>.from(kSeedProducts),
-        cart: const {},
-        customItems: const [],
+        cart: savedCart,
+        customItems: savedCustom,
         orders: const [],
         buyChecklistKeys: savedChecks,
         usedUtrs: const {},
         favoriteProductIds: savedFavs,
         recentlyViewedIds: savedRecent,
+        notificationsEnabled: savedNotifs,
         seqCounter: 1,
       );
     }
@@ -304,13 +398,14 @@ class SabkeController extends Notifier<SabkeState> {
       slots: hydratedSlots,
       activeSlotId: activeSlot.id,
       products: List<Product>.from(kSeedProducts),
-      cart: const {},
-      customItems: const [],
+      cart: savedCart,
+      customItems: savedCustom,
       orders: seededOrders,
       buyChecklistKeys: savedChecks,
       usedUtrs: {for (final o in seededOrders) o.utrNumber},
       favoriteProductIds: savedFavs,
       recentlyViewedIds: savedRecent,
+      notificationsEnabled: savedNotifs,
       seqCounter: seededOrders.length + 1,
     );
   }
@@ -469,10 +564,30 @@ class SabkeController extends Notifier<SabkeState> {
         }
       },
       onOrdersChanged: () async {
+        final prevById = {for (final o in state.orders) o.id: o};
         final refreshed = await repo.fetchOrders();
         state = state.copyWith(orders: refreshed);
+
+        // Fire crisp OS notifications on live status changes or new admin orders.
+        final me = state.profile;
+        if (me == null) return;
+        for (final order in refreshed) {
+          final prev = prevById[order.id];
+          if (me.isAdmin &&
+              prev == null &&
+              order.status == OrderStatus.pendingVerification) {
+            await NotificationService.instance.notifyAdminNewOrder(order);
+          } else if (prev != null &&
+              prev.status != order.status &&
+              order.userId == me.id) {
+            await NotificationService.instance.notifyOrderStatusChanged(order);
+          }
+        }
       },
     );
+    if (state.notificationsEnabled) {
+      unawaited(NotificationService.instance.requestPermission());
+    }
   }
 
   Future<void> _restorePrefs() async {
@@ -887,6 +1002,7 @@ class SabkeController extends Notifier<SabkeState> {
       next[productId] = qty.clamp(1, 50);
     }
     state = state.copyWith(cart: next);
+    unawaited(_persistCart(next, state.customItems));
   }
 
   void increment(String productId) => setQty(productId, state.qtyOf(productId) + 1);
@@ -908,13 +1024,15 @@ class SabkeController extends Notifier<SabkeState> {
       maxBudgetPaise: maxBudgetPaise,
       productUrl: productUrl?.trim().isEmpty == true ? null : productUrl?.trim(),
     );
-    state = state.copyWith(customItems: [...state.customItems, draft]);
+    final nextCustom = [...state.customItems, draft];
+    state = state.copyWith(customItems: nextCustom);
+    unawaited(_persistCart(state.cart, nextCustom));
   }
 
   void removeCustomItem(String id) {
-    state = state.copyWith(
-      customItems: state.customItems.where((c) => c.id != id).toList(),
-    );
+    final nextCustom = state.customItems.where((c) => c.id != id).toList();
+    state = state.copyWith(customItems: nextCustom);
+    unawaited(_persistCart(state.cart, nextCustom));
   }
 
   Future<void> toggleFavorite(String productId) async {
@@ -959,6 +1077,7 @@ class SabkeController extends Notifier<SabkeState> {
     }
     if (added > 0) {
       state = state.copyWith(cart: nextCart);
+      unawaited(_persistCart(nextCart, state.customItems));
     }
     return added;
   }
@@ -974,6 +1093,7 @@ class SabkeController extends Notifier<SabkeState> {
 
   void clearCart() {
     state = state.copyWith(cart: const {}, customItems: const []);
+    unawaited(_persistCart(const {}, const []));
   }
 
   // ---- Checkout & Order Submission ----
@@ -1066,6 +1186,7 @@ class SabkeController extends Notifier<SabkeState> {
       );
       await loadLiveData();
       state = state.copyWith(cart: const {}, customItems: const []);
+      unawaited(_persistCart(const {}, const []));
       final createdId = res['order_id'] as String?;
       return state.orders.firstWhere(
         (o) => o.id == createdId,
@@ -1180,6 +1301,7 @@ class SabkeController extends Notifier<SabkeState> {
       customItems: const [],
       seqCounter: state.seqCounter + 1,
     );
+    unawaited(_persistCart(const {}, const []));
     return order;
   }
 
@@ -1476,7 +1598,7 @@ class SabkeController extends Notifier<SabkeState> {
     _repo?.adminToggleProductStock(productId, newInStock);
   }
 
-  void adminUpsertProduct(Product product) {
+  Future<void> adminUpsertProduct(Product product) async {
     final idx = state.products.indexWhere((p) => p.id == product.id);
     final next = List<Product>.from(state.products);
     if (idx >= 0) {
@@ -1485,6 +1607,15 @@ class SabkeController extends Notifier<SabkeState> {
       next.insert(0, product);
     }
     state = state.copyWith(products: next);
+
+    final repo = _repo;
+    if (repo != null) {
+      await repo.adminBulkUpsertProducts([product]);
+      final refreshed = await repo.fetchProducts();
+      if (refreshed.isNotEmpty) {
+        state = state.copyWith(products: refreshed);
+      }
+    }
   }
 
   void adminUpdateSettings(AppSettings next) {
@@ -1495,7 +1626,7 @@ class SabkeController extends Notifier<SabkeState> {
     }
   }
 
-  int adminImportCsv(List<int> bytes) {
+  Future<int> adminImportCsv(List<int> bytes) async {
     final raw = utf8.decode(bytes);
     final rows = Csv().decode(raw);
     if (rows.length < 2) throw FormatException('CSV has no product rows.');
@@ -1513,7 +1644,7 @@ class SabkeController extends Notifier<SabkeState> {
     }
 
     final map = {for (final p in state.products) p.skuCode: p};
-    var count = 0;
+    final imported = <Product>[];
     for (final r in rows.skip(1)) {
       if (r.length <= math.max(skuIdx, mrpIdx)) continue;
       final sku = r[skuIdx].toString().trim().toUpperCase();
@@ -1521,7 +1652,7 @@ class SabkeController extends Notifier<SabkeState> {
       final mrpRupees = double.tryParse(r[mrpIdx].toString().trim()) ?? 0;
       if (mrpRupees <= 0) continue;
       final existing = map[sku];
-      map[sku] = Product(
+      final prod = Product(
         id: existing?.id ?? _uuid.v4(),
         skuCode: sku,
         categorySlug: r[catIdx].toString().trim(),
@@ -1533,10 +1664,20 @@ class SabkeController extends Notifier<SabkeState> {
             ? r[stockIdx].toString().trim().toLowerCase() != 'false'
             : true,
       );
-      count++;
+      map[sku] = prod;
+      imported.add(prod);
     }
     state = state.copyWith(products: map.values.toList());
-    return count;
+
+    final repo = _repo;
+    if (repo != null && imported.isNotEmpty) {
+      await repo.adminBulkUpsertProducts(imported);
+      final refreshed = await repo.fetchProducts();
+      if (refreshed.isNotEmpty) {
+        state = state.copyWith(products: refreshed);
+      }
+    }
+    return imported.length;
   }
 
   String buildOrdersCsv({String? slotId}) {

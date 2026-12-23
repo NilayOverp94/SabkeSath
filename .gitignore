@@ -55,4 +55,5 @@ config/supabase.public.json
 *.aab
 *.jks
 *.keystore
+android/key.properties
 supabase/.temp/

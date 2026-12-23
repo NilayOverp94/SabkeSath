@@ -417,6 +417,49 @@ class SupabaseRepository {
         .eq('id', productId);
   }
 
+  /// Bulk-upserts SKUs via the existing SECURITY DEFINER RPC so Admin
+  /// "Add SKU" and "CSV Import" persist permanently in Postgres.
+  Future<void> adminBulkUpsertProducts(List<Product> products) async {
+    if (products.isEmpty) return;
+    final payload = [
+      for (final p in products)
+        {
+          'sku_code': p.skuCode.trim().toUpperCase(),
+          'category_slug': p.categorySlug.trim().toLowerCase(),
+          'name': p.name.trim(),
+          'variant_label': p.variantLabel.trim().isEmpty
+              ? 'Standard'
+              : p.variantLabel.trim(),
+          'brand': p.brand.trim(),
+          'mrp_rupees': (p.mrpPaise / 100.0),
+          if (p.imagePath != null && p.imagePath!.trim().isNotEmpty)
+            'image_path': p.imagePath!.trim(),
+          'in_stock': p.inStock,
+          'sort_order': p.sortOrder,
+        },
+    ];
+    await _client.rpc('admin_bulk_upsert_products', params: {
+      'p_rows': payload,
+    });
+  }
+
+  /// Saves a push token (FCM / OneSignal) once remote push is enabled.
+  Future<void> registerDeviceToken({
+    required String userId,
+    required String token,
+    required String platform,
+  }) async {
+    await _client.from('device_tokens').upsert(
+      {
+        'user_id': userId,
+        'token': token,
+        'platform': platform,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      onConflict: 'token',
+    );
+  }
+
   Future<void> adminUpdatePaisaOffset(bool enabled) async {
     await _client
         .from('app_settings')

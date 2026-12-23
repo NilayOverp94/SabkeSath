@@ -52,6 +52,7 @@ dependencies:
   web: ^1.1.2
   uuid: ^4.7.0
   http: ^1.7.0
+  flutter_local_notifications: ^23.2.0
 
 dev_dependencies:
   flutter_test:

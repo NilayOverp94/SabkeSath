@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Required for Supabase API/Realtime/Storage in release APK -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Required on Android 13+ for order status & admin verification alerts -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Needed only on Android 9/10 for saving UPI QR to Gallery via `gal` -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

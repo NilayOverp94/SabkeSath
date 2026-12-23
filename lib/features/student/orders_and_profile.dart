@@ -1047,16 +1047,35 @@ class ProfileScreen extends ConsumerWidget {
                 SabkeCard(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  child: _tile(
-                    context,
-                    Icons.dark_mode_outlined,
-                    'Night Mode (12 AM Drop)',
-                    trailing: Switch(
-                      value: state.themeMode == ThemeMode.dark,
-                      activeThumbColor: c.brand,
-                      onChanged: (_) =>
-                          ref.read(sabkeProvider.notifier).toggleThemeMode(),
-                    ),
+                  child: Column(
+                    children: [
+                      _tile(
+                        context,
+                        Icons.dark_mode_outlined,
+                        'Night Mode (12 AM Drop)',
+                        trailing: Switch(
+                          value: state.themeMode == ThemeMode.dark,
+                          activeThumbColor: c.brand,
+                          onChanged: (_) => ref
+                              .read(sabkeProvider.notifier)
+                              .toggleThemeMode(),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      _tile(
+                        context,
+                        Icons.notifications_outlined,
+                        'Order & Drop Alerts',
+                        subtitle: 'Status pings while app is active',
+                        trailing: Switch(
+                          value: state.notificationsEnabled,
+                          activeThumbColor: c.brand,
+                          onChanged: (_) => ref
+                              .read(sabkeProvider.notifier)
+                              .toggleNotifications(),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -1220,6 +1239,21 @@ class ProfileScreen extends ConsumerWidget {
                       activeThumbColor: c.brand,
                       onChanged: (_) =>
                           ref.read(sabkeProvider.notifier).toggleThemeMode(),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  _tile(
+                    context,
+                    Icons.notifications_outlined,
+                    'Order & Drop Alerts',
+                    subtitle: profile.isAdmin
+                        ? 'New order & verification pings'
+                        : 'UPI check, lift drop & refund alerts',
+                    trailing: Switch(
+                      value: state.notificationsEnabled,
+                      activeThumbColor: c.brand,
+                      onChanged: (_) =>
+                          ref.read(sabkeProvider.notifier).toggleNotifications(),
                     ),
                   ),
                   const Divider(height: 1),

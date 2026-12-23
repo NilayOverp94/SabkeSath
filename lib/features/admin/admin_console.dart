@@ -1833,10 +1833,11 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
       final file = result.firstOrNull;
       if (file == null) return;
       final bytes = await file.readAsBytes();
-      final count = ref.read(sabkeProvider.notifier).adminImportCsv(bytes);
+      final count =
+          await ref.read(sabkeProvider.notifier).adminImportCsv(bytes);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Imported / updated $count SKU(s).')),
+        SnackBar(content: Text('Saved $count SKU(s) to database.')),
       );
     } catch (e) {
       if (!mounted) return;
@@ -2247,6 +2248,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
 
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) => Padding(
@@ -2298,22 +2300,40 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
               const SizedBox(height: 14),
               SabkeButton(
                 label: 'Save SKU',
-                onPressed: () {
+                onPressed: () async {
                   final mrp = double.tryParse(mrpCtrl.text.trim()) ?? 0;
                   if (nameCtrl.text.trim().isEmpty || mrp <= 0) return;
                   final id = 'p-${DateTime.now().millisecondsSinceEpoch}';
-                  ref.read(sabkeProvider.notifier).adminUpsertProduct(Product(
-                        id: id,
-                        skuCode: 'SKU-${id.substring(id.length - 5)}',
-                        categorySlug: catSlug,
-                        name: nameCtrl.text.trim(),
-                        variantLabel: varCtrl.text.trim().isEmpty
-                            ? 'Standard'
-                            : varCtrl.text.trim(),
-                        brand: brandCtrl.text.trim(),
-                        mrpPaise: (mrp * 100).round(),
-                      ));
+                  final newProd = Product(
+                    id: id,
+                    skuCode: 'SKU-${id.substring(id.length - 5)}',
+                    categorySlug: catSlug,
+                    name: nameCtrl.text.trim(),
+                    variantLabel: varCtrl.text.trim().isEmpty
+                        ? 'Standard'
+                        : varCtrl.text.trim(),
+                    brand: brandCtrl.text.trim(),
+                    mrpPaise: (mrp * 100).round(),
+                  );
                   Navigator.pop(ctx);
+                  try {
+                    await ref
+                        .read(sabkeProvider.notifier)
+                        .adminUpsertProduct(newProd);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Saved "${newProd.name}" to catalog.'),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Could not save SKU: $e')),
+                      );
+                    }
+                  }
                 },
               ),
             ],
