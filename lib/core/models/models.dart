@@ -211,6 +211,14 @@ class DeliverySlot {
   bool get isUnlocked => verifiedTotalPaise >= minPoolPaise;
   bool get isAcceptingOrders =>
       status == SlotStatus.open && DateTime.now().isBefore(cutoffAt);
+  /// 9:00 PM – 11:30 PM IST slots are fulfilled via online order (min ₹200),
+  /// where fresh/frozen/local-shop-only items are marked unavailable.
+  bool get isOnlineSlot {
+    if (code == '9PM' || code == '1130PM' || minPoolPaise >= 20000) return true;
+    final ist = dropAt.toUtc().add(const Duration(hours: 5, minutes: 30));
+    final mins = ist.hour * 60 + ist.minute;
+    return mins >= 21 * 60 && mins <= 23 * 60 + 30;
+  }
   double get verifiedProgress =>
       minPoolPaise <= 0 ? 1.0 : (verifiedTotalPaise / minPoolPaise).clamp(0.0, 1.0);
   double get combinedProgress => minPoolPaise <= 0
@@ -285,6 +293,43 @@ class Product {
   final String? imagePath;
   final bool inStock;
   final int sortOrder;
+
+  /// Fresh dairy, eggs, bread, produce, and frozen items are fulfilled only on
+  /// local shop-run slots (6 PM / 7 PM) and hidden/disabled on 9–11:30 PM slots.
+  bool get isShopOnly {
+    final hay = '$name $brand $skuCode $categorySlug'.toLowerCase();
+    if (hay.contains('goodlife') ||
+        hay.contains('good life') ||
+        hay.contains('trupti') ||
+        hay.contains('taaza') ||
+        hay.contains('uht') ||
+        hay.contains('ghee')) {
+      return false;
+    }
+    const shopKeywords = [
+      'toned milk',
+      'cow milk',
+      'shubham milk',
+      'n pro milk',
+      'plain curd',
+      'pouch curd',
+      'buttermilk',
+      'lassi',
+      'paneer',
+      'white eggs',
+      'brown eggs',
+      'eggs tray',
+      'banana',
+      'mccain',
+      'aloo tikki',
+      'white bread',
+      'sweet bread',
+    ];
+    return shopKeywords.any(hay.contains);
+  }
+
+  bool isAvailableForSlot(DeliverySlot slot) =>
+      inStock && !(slot.isOnlineSlot && isShopOnly);
 
   Product copyWith({
     String? name,

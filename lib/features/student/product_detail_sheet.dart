@@ -169,17 +169,32 @@ class _ProductDetailSheetState extends ConsumerState<_ProductDetailSheet> {
                           Positioned(
                             top: 12,
                             left: 12,
-                            child: StatusPill(
-                              label: liveProduct.inStock
-                                  ? 'In Stock'
-                                  : 'Out of Stock',
-                              bg: liveProduct.inStock
-                                  ? c.brandSoft
-                                  : c.dangerSoft,
-                              fg: liveProduct.inStock ? c.brand : c.danger,
-                              dotColor:
-                                  liveProduct.inStock ? c.brand : c.danger,
-                            ),
+                            child: Builder(builder: (context) {
+                              final activeSlot = ref.watch(
+                                sabkeProvider.select((s) => s.activeSlot),
+                              );
+                              final shopOnlyLocked = liveProduct.inStock &&
+                                  activeSlot.isOnlineSlot &&
+                                  liveProduct.isShopOnly;
+                              return StatusPill(
+                                label: !liveProduct.inStock
+                                    ? 'Out of Stock'
+                                    : (shopOnlyLocked
+                                        ? '6–7 PM Shop Run Only'
+                                        : 'In Stock'),
+                                bg: !liveProduct.inStock
+                                    ? c.dangerSoft
+                                    : (shopOnlyLocked
+                                        ? c.amberSoft
+                                        : c.brandSoft),
+                                fg: !liveProduct.inStock
+                                    ? c.danger
+                                    : (shopOnlyLocked ? c.amber : c.brand),
+                                dotColor: !liveProduct.inStock
+                                    ? c.danger
+                                    : (shopOnlyLocked ? c.amber : c.brand),
+                              );
+                            }),
                           ),
                           Positioned(
                             bottom: 12,
@@ -514,7 +529,14 @@ class _ProductDetailSheetState extends ConsumerState<_ProductDetailSheet> {
                               variant: SabkeButtonVariant.secondary,
                               onPressed: null,
                             )
-                          : AnimatedSwitcher(
+                          : (ref.watch(sabkeProvider.select((s) => s.activeSlot)).isOnlineSlot &&
+                                  liveProduct.isShopOnly)
+                              ? const SabkeButton(
+                                  label: 'Only 6–7 PM Slot',
+                                  variant: SabkeButtonVariant.secondary,
+                                  onPressed: null,
+                                )
+                              : AnimatedSwitcher(
                               duration: const Duration(milliseconds: 220),
                               switchInCurve: AppMotion.easeOutExpo,
                               child: qty == 0

@@ -5,6 +5,7 @@ const List<ProductCategory> kCategories = [
   ProductCategory(slug: 'biscuits-chocolates', name: 'Biscuits & Chocolates', shortLabel: 'Biscuits'),
   ProductCategory(slug: 'cold-drinks-energy', name: 'Cold Drinks & Energy', shortLabel: 'Drinks'),
   ProductCategory(slug: 'instant-food-midnight', name: 'Instant Food & Midnight', shortLabel: 'Midnight'),
+  ProductCategory(slug: 'dairy-eggs-fresh', name: 'Dairy, Eggs & Fresh', shortLabel: 'Fresh'),
   ProductCategory(slug: 'stationery', name: 'Stationery', shortLabel: 'Stationery'),
   ProductCategory(slug: 'daily-essentials', name: 'Daily Essentials', shortLabel: 'Essentials'),
 ];

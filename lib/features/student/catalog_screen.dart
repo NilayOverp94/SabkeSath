@@ -522,11 +522,14 @@ class _ProductTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final qty = ref.watch(sabkeProvider.select((s) => s.qtyOf(product.id)));
+    final activeSlot = ref.watch(sabkeProvider.select((s) => s.activeSlot));
     final ctrl = ref.read(sabkeProvider.notifier);
+    final shopOnlyLocked = product.inStock && activeSlot.isOnlineSlot && product.isShopOnly;
+    final canOrder = product.inStock && !shopOnlyLocked;
 
     return AnimatedOpacity(
       duration: AppMotion.fast,
-      opacity: product.inStock ? 1.0 : 0.55,
+      opacity: canOrder ? 1.0 : 0.58,
       child: PressScale(
         scale: 0.985,
         enableHaptics: false,
@@ -577,7 +580,7 @@ class _ProductTile extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (!product.inStock)
+                  if (!canOrder)
                     Positioned.fill(
                       child: Container(
                         decoration: BoxDecoration(
@@ -589,12 +592,12 @@ class _ProductTile extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 9, vertical: 4),
                             decoration: BoxDecoration(
-                              color: c.danger,
+                              color: shopOnlyLocked ? c.amber : c.danger,
                               borderRadius: BorderRadius.circular(999),
                             ),
-                            child: const Text(
-                              'OUT OF STOCK',
-                              style: TextStyle(
+                            child: Text(
+                              shopOnlyLocked ? '6–7 PM ONLY' : 'OUT OF STOCK',
+                              style: const TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
@@ -639,7 +642,7 @@ class _ProductTile extends ConsumerWidget {
                     ),
                   ),
                   const Spacer(),
-                  if (product.inStock)
+                  if (canOrder)
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 220),
                       switchInCurve: AppMotion.easeOutExpo,
