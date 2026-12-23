@@ -2323,7 +2323,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _isSignUp = false;
   bool _useEmail = false;
   bool _obscurePw = true;
+  bool _agreeTerms = true;
   bool _loading = false;
+  bool _googleLoading = false;
   String? _error;
   List<String> _savedPhones = const [];
 
@@ -2338,6 +2340,46 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         _showSavedNumberPopup(_savedPhones);
       }
     });
+  }
+
+  int _passwordStrength(String pw) {
+    if (pw.isEmpty) return 0;
+    var score = 0;
+    if (pw.length >= 6) score++;
+    if (pw.length >= 8) score++;
+    if (RegExp(r'[A-Z]').hasMatch(pw) && RegExp(r'[a-z]').hasMatch(pw)) score++;
+    if (RegExp(r'[0-9]').hasMatch(pw) || RegExp(r'[^A-Za-z0-9]').hasMatch(pw)) {
+      score++;
+    }
+    return score.clamp(1, 4);
+  }
+
+  bool get _isPrimaryValid {
+    if (_useEmail) {
+      final e = _emailCtrl.text.trim();
+      return e.contains('@') && e.contains('.');
+    }
+    return _phoneCtrl.text.replaceAll(RegExp(r'\D'), '').length == 10;
+  }
+
+  Future<void> _signInGoogle() async {
+    setState(() {
+      _googleLoading = true;
+      _error = null;
+    });
+    try {
+      await ref.read(sabkeProvider.notifier).signInWithGoogle();
+      if (!mounted) return;
+      if (AppConfig.isDemoMode) {
+        final st = ref.read(sabkeProvider);
+        context.go(st.isOnboarded ? '/home' : '/onboarding');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Google sign-in could not start. Check Supabase Google provider setup.');
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
+    }
   }
 
   @override
@@ -2558,17 +2600,78 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final c = context.colors;
     final reduced = AppMotion.reduced(context);
     final isSuccessNotice = _error?.startsWith('Account created') == true;
+    final strength = _passwordStrength(_pwCtrl.text);
+    final strengthLabel = switch (strength) {
+      0 => '',
+      1 => 'Weak',
+      2 => 'Fair',
+      3 => 'Good',
+      _ => 'Strong',
+    };
+    final strengthColor = switch (strength) {
+      0 || 1 => c.danger,
+      2 => c.amber,
+      3 => c.brand.withValues(alpha: 0.78),
+      _ => c.brand,
+    };
+
+    InputDecoration pillDecoration({
+      required String hint,
+      required Widget prefix,
+      Widget? suffix,
+    }) =>
+        InputDecoration(
+          hintText: hint,
+          hintStyle: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: c.inkMuted,
+          ),
+          filled: true,
+          fillColor: c.surface,
+          counterText: '',
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          prefixIcon: prefix,
+          prefixIconConstraints: const BoxConstraints(minWidth: 48),
+          suffixIcon: suffix,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(999),
+            borderSide: BorderSide(color: c.border, width: 1),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(999),
+            borderSide: BorderSide(color: c.border, width: 1),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(999),
+            borderSide: BorderSide(color: c.brand, width: 1.5),
+          ),
+        );
 
     return ResponsiveFrame(
-      maxWidth: 460,
+      maxWidth: 440,
       child: Scaffold(
         backgroundColor: c.canvas,
         appBar: AppBar(
           backgroundColor: c.canvas,
           elevation: 0,
           scrolledUnderElevation: 0,
+          centerTitle: true,
+          title: AnimatedSwitcher(
+            duration:
+                reduced ? Duration.zero : const Duration(milliseconds: 200),
+            child: Text(
+              _isSignUp ? 'Sign up' : 'Log in',
+              key: ValueKey(_isSignUp),
+              style: context.text.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: c.ink,
+              ),
+            ),
+          ),
           leading: Padding(
-            padding: const EdgeInsets.only(left: 10),
+            padding: const EdgeInsets.only(left: 12),
             child: Center(
               child: PressScale(
                 onTap: () =>
@@ -2582,37 +2685,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     border: Border.all(color: c.border),
                   ),
                   child: Icon(Icons.arrow_back_rounded,
-                      size: 19, color: c.ink),
+                      size: 18, color: c.ink),
                 ),
               ),
             ),
           ),
           actions: [
             Padding(
-              padding: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.only(right: 12),
               child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: c.brandSoft,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.bolt_rounded, size: 13, color: c.brand),
-                      const SizedBox(width: 3),
-                      Text(
-                        'EXACT MRP',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
-                          color: c.brand,
-                        ),
-                      ),
-                    ],
+                child: PressScale(
+                  onTap: () => _showHelpSheet(context),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Icon(Icons.help_outline_rounded,
+                        size: 18, color: c.ink),
                   ),
                 ),
               ),
@@ -2620,547 +2713,686 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ],
         ),
         body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Brand Mark & Dynamic Headline
-                StaggerReveal(
-                  index: 0,
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: c.brand,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: c.brand.withValues(alpha: 0.22),
-                              blurRadius: 14,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.shopping_bag_rounded,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            AppConfig.appName,
-                            style: context.text.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.4,
-                              height: 1.05,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'HOSTEL DROP · MON–FRI',
-                            style: context.text.labelSmall?.copyWith(
-                              fontSize: 10,
-                              letterSpacing: 0.9,
-                              color: c.brand,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                StaggerReveal(
-                  index: 1,
-                  child: AnimatedSwitcher(
-                    duration: reduced
-                        ? Duration.zero
-                        : const Duration(milliseconds: 240),
-                    switchInCurve: AppMotion.easeOutExpo,
-                    layoutBuilder: (currentChild, previousChildren) => Stack(
-                      alignment: Alignment.centerLeft,
-                      children: [
-                        ...previousChildren,
-                        ?currentChild,
-                      ],
-                    ),
-                    transitionBuilder: (child, anim) => FadeTransition(
-                      opacity: anim,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, 0.14),
-                          end: Offset.zero,
-                        ).animate(anim),
-                        child: child,
-                      ),
-                    ),
-                    child: Column(
-                      key: ValueKey(_isSignUp),
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _isSignUp
-                              ? 'Create your account'
-                              : 'Welcome back',
-                          style: context.text.displaySmall?.copyWith(
-                            letterSpacing: -0.8,
-                            height: 1.1,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          _isSignUp
-                              ? 'One quick setup for hostel room drops at exact printed MRP.'
-                              : 'Sign in with your mobile number to track drops and reorder fast.',
-                          style: context.text.bodyMedium?.copyWith(
-                            color: c.inkSecondary,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Compact live schedule strip
-                StaggerReveal(
-                  index: 2,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: c.border),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 10, 22, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Centered SabkeSath emerald mark (shown cleanly on Login)
+                  if (!_isSignUp) ...[
+                    StaggerReveal(
+                      index: 0,
+                      child: Center(
+                        child: Container(
+                          width: 68,
+                          height: 68,
                           decoration: BoxDecoration(
                             color: c.brand,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            '6 PM · 7 PM · 9 PM · 11:30 PM',
-                            style: SabkeTheme.mono(
-                              context,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: c.ink,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          '₹0 Fee',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: c.brand,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // Segmented Mode Switcher
-                StaggerReveal(
-                  index: 3,
-                  child: SlidingSegment<bool>(
-                    options: const [false, true],
-                    value: _isSignUp,
-                    onChanged: (v) {
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        _isSignUp = v;
-                        _error = null;
-                      });
-                    },
-                    labelBuilder: (v) => v ? 'Create Account' : 'Sign In',
-                    trackColor: c.surfaceSunken,
-                    thumbColor: c.surface,
-                    activeTextColor: c.ink,
-                    inactiveTextColor: c.inkSecondary,
-                    borderColor: c.border,
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Main Auth Card
-                StaggerReveal(
-                  index: 4,
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: c.border),
-                      boxShadow: c.cardShadow,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Inline saved number quick-fill chips
-                        if (!_useEmail && _savedPhones.isNotEmpty) ...[
-                          Text(
-                            'QUICK FILL',
-                            style: context.text.labelSmall?.copyWith(
-                              fontSize: 9.5,
-                              letterSpacing: 0.7,
-                            ),
-                          ),
-                          const SizedBox(height: 7),
-                          Wrap(
-                            spacing: 7,
-                            runSpacing: 7,
-                            children: [
-                              for (final p in _savedPhones)
-                                PressScale(
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() {
-                                      _phoneCtrl.text = p;
-                                      _error = null;
-                                    });
-                                    _pwFocus.requestFocus();
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: _phoneCtrl.text == p
-                                          ? c.brandSoft
-                                          : c.canvas,
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: _phoneCtrl.text == p
-                                            ? c.brand
-                                            : c.borderStrong,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.history_rounded,
-                                          size: 13,
-                                          color: _phoneCtrl.text == p
-                                              ? c.brand
-                                              : c.inkMuted,
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          '+91 ${p.length == 10 ? '${p.substring(0, 5)} ${p.substring(5)}' : p}',
-                                          style: SabkeTheme.mono(
-                                            context,
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: _phoneCtrl.text == p
-                                                ? c.brand
-                                                : c.ink,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
+                            borderRadius: BorderRadius.circular(22),
+                            boxShadow: [
+                              BoxShadow(
+                                color: c.brand.withValues(alpha: 0.22),
+                                blurRadius: 20,
+                                offset: const Offset(0, 8),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 16),
-                        ],
-
-                        Row(
-                          children: [
-                            Text(
-                              _useEmail ? 'EMAIL ADDRESS' : 'MOBILE NUMBER',
-                              style: context.text.labelSmall?.copyWith(
-                                fontSize: 10,
-                                letterSpacing: 0.7,
-                              ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.shopping_bag_rounded,
+                              color: Colors.white,
+                              size: 32,
                             ),
-                            const Spacer(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                  ] else
+                    const SizedBox(height: 8),
+
+                  // Centered animated headline
+                  StaggerReveal(
+                    index: 1,
+                    child: AnimatedSwitcher(
+                      duration: reduced
+                          ? Duration.zero
+                          : const Duration(milliseconds: 240),
+                      switchInCurve: AppMotion.easeOutExpo,
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.14),
+                            end: Offset.zero,
+                          ).animate(anim),
+                          child: child,
+                        ),
+                      ),
+                      child: Column(
+                        key: ValueKey(_isSignUp),
+                        children: [
+                          Text(
+                            _isSignUp ? 'Create account' : 'Welcome back!',
+                            textAlign: TextAlign.center,
+                            style: context.text.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _isSignUp
+                                ? 'Get hostel essentials at exact MRP in 6 PM, 7 PM, 9 PM & 11:30 PM drops.'
+                                : 'Log in to track your hostel drops and reorder fast.',
+                            textAlign: TextAlign.center,
+                            style: context.text.bodySmall?.copyWith(
+                              fontSize: 13,
+                              color: c.inkSecondary,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 26),
+
+                  // Inline saved number quick-fill chips
+                  if (!_useEmail && _savedPhones.isNotEmpty) ...[
+                    Center(
+                      child: Wrap(
+                        spacing: 7,
+                        runSpacing: 7,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          for (final p in _savedPhones)
                             PressScale(
                               onTap: () {
                                 HapticFeedback.selectionClick();
                                 setState(() {
-                                  _useEmail = !_useEmail;
+                                  _phoneCtrl.text = p;
                                   _error = null;
                                 });
+                                _pwFocus.requestFocus();
                               },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
+                                    horizontal: 11, vertical: 6),
                                 decoration: BoxDecoration(
-                                  color: c.canvas,
+                                  color: _phoneCtrl.text == p
+                                      ? c.brandSoft
+                                      : c.surface,
                                   borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: c.border),
-                                ),
-                                child: Text(
-                                  _useEmail
-                                      ? 'Use phone'
-                                      : 'Admin email',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: c.brand,
+                                  border: Border.all(
+                                    color: _phoneCtrl.text == p
+                                        ? c.brand
+                                        : c.border,
                                   ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.history_rounded,
+                                      size: 13,
+                                      color: _phoneCtrl.text == p
+                                          ? c.brand
+                                          : c.inkMuted,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      '+91 ${p.length == 10 ? '${p.substring(0, 5)} ${p.substring(5)}' : p}',
+                                      style: SabkeTheme.mono(
+                                        context,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: _phoneCtrl.text == p
+                                            ? c.brand
+                                            : c.ink,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 7),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
 
-                        AnimatedSwitcher(
-                          duration: reduced
-                              ? Duration.zero
-                              : const Duration(milliseconds: 200),
-                          child: _useEmail
-                              ? TextField(
-                                  key: const ValueKey('email'),
-                                  controller: _emailCtrl,
-                                  keyboardType: TextInputType.emailAddress,
-                                  autofillHints: const [AutofillHints.email],
-                                  onChanged: (_) {
-                                    if (_error != null) {
-                                      setState(() => _error = null);
-                                    }
-                                  },
-                                  decoration: InputDecoration(
-                                    hintText: 'admin@gmail.com',
-                                    prefixIcon: Icon(
-                                      Icons.mail_outline_rounded,
-                                      size: 20,
-                                      color: c.inkMuted,
-                                    ),
-                                  ),
-                                )
-                              : TextField(
-                                  key: const ValueKey('phone'),
-                                  controller: _phoneCtrl,
-                                  keyboardType: TextInputType.phone,
-                                  maxLength: 10,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  autofillHints: const [
-                                    AutofillHints.telephoneNumber,
-                                  ],
-                                  style: SabkeTheme.mono(
-                                    context,
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: c.ink,
-                                  ),
-                                  onChanged: (_) {
-                                    if (_error != null) {
-                                      setState(() => _error = null);
-                                    }
-                                  },
-                                  decoration: InputDecoration(
-                                    counterText: '',
-                                    hintText: '10-digit mobile number',
-                                    hintStyle: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                      color: c.inkMuted,
-                                    ),
-                                    prefixIcon: Padding(
-                                      padding: const EdgeInsets.only(
-                                          left: 14, right: 10),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            '+91',
-                                            style: SabkeTheme.mono(
-                                              context,
-                                              fontSize: 14.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: c.ink,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Container(
-                                            width: 1,
-                                            height: 20,
-                                            color: c.borderStrong,
-                                          ),
-                                        ],
+                  // Pill-shaped Phone / Admin Email input
+                  StaggerReveal(
+                    index: 2,
+                    child: AnimatedSwitcher(
+                      duration: reduced
+                          ? Duration.zero
+                          : const Duration(milliseconds: 200),
+                      child: _useEmail
+                          ? TextField(
+                              key: const ValueKey('email'),
+                              controller: _emailCtrl,
+                              keyboardType: TextInputType.emailAddress,
+                              autofillHints: const [AutofillHints.email],
+                              onChanged: (_) => setState(() => _error = null),
+                              decoration: pillDecoration(
+                                hint: 'Admin email address',
+                                prefix: Icon(
+                                  Icons.mail_outline_rounded,
+                                  size: 20,
+                                  color: c.inkMuted,
+                                ),
+                                suffix: _isPrimaryValid
+                                    ? Icon(
+                                        Icons.check_circle_outline_rounded,
+                                        size: 20,
+                                        color: c.brand,
+                                      )
+                                    : null,
+                              ),
+                            )
+                          : TextField(
+                              key: const ValueKey('phone'),
+                              controller: _phoneCtrl,
+                              keyboardType: TextInputType.phone,
+                              maxLength: 10,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              autofillHints: const [
+                                AutofillHints.telephoneNumber,
+                              ],
+                              style: SabkeTheme.mono(
+                                context,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: c.ink,
+                              ),
+                              onChanged: (_) => setState(() => _error = null),
+                              decoration: pillDecoration(
+                                hint: '10-digit mobile number',
+                                prefix: Padding(
+                                  padding: const EdgeInsets.only(
+                                      left: 16, right: 10),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '+91',
+                                        style: SabkeTheme.mono(
+                                          context,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w800,
+                                          color: c.ink,
+                                        ),
                                       ),
-                                    ),
-                                    prefixIconConstraints:
-                                        const BoxConstraints(minWidth: 0),
+                                      const SizedBox(width: 9),
+                                      Container(
+                                        width: 1,
+                                        height: 18,
+                                        color: c.borderStrong,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                        ),
-                        const SizedBox(height: 16),
+                                suffix: _isPrimaryValid
+                                    ? Icon(
+                                        Icons.check_circle_outline_rounded,
+                                        size: 20,
+                                        color: c.brand,
+                                      )
+                                    : null,
+                              ),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
 
-                        Text(
-                          'PASSWORD',
-                          style: context.text.labelSmall?.copyWith(
-                            fontSize: 10,
-                            letterSpacing: 0.7,
-                          ),
+                  // Pill-shaped Password input with visibility toggle
+                  StaggerReveal(
+                    index: 3,
+                    child: TextField(
+                      controller: _pwCtrl,
+                      focusNode: _pwFocus,
+                      obscureText: _obscurePw,
+                      onSubmitted: (_) => _submit(),
+                      onChanged: (_) => setState(() => _error = null),
+                      decoration: pillDecoration(
+                        hint: _isSignUp
+                            ? 'Create password (min 6 chars)'
+                            : 'Password',
+                        prefix: Icon(
+                          Icons.lock_outline_rounded,
+                          size: 20,
+                          color: c.inkMuted,
                         ),
-                        const SizedBox(height: 7),
-                        TextField(
-                          controller: _pwCtrl,
-                          focusNode: _pwFocus,
-                          obscureText: _obscurePw,
-                          onSubmitted: (_) => _submit(),
-                          onChanged: (_) {
-                            if (_error != null) setState(() => _error = null);
+                        suffix: IconButton(
+                          tooltip:
+                              _obscurePw ? 'Show password' : 'Hide password',
+                          icon: Icon(
+                            _obscurePw
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            size: 20,
+                            color: c.inkMuted,
+                          ),
+                          onPressed: () =>
+                              setState(() => _obscurePw = !_obscurePw),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Password strength meter on Sign Up (matching reference!)
+                  if (_isSignUp) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        for (var i = 1; i <= 4; i++) ...[
+                          Expanded(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: i <= strength
+                                    ? strengthColor
+                                    : c.borderStrong.withValues(alpha: 0.45),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                          if (i < 4) const SizedBox(width: 6),
+                        ],
+                        if (strengthLabel.isNotEmpty) ...[
+                          const SizedBox(width: 10),
+                          Text(
+                            strengthLabel,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: strengthColor,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    GestureDetector(
+                      onTap: () =>
+                          setState(() => _agreeTerms = !_agreeTerms),
+                      child: Row(
+                        children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: _agreeTerms ? c.ink : c.surface,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: _agreeTerms ? c.ink : c.borderStrong,
+                              ),
+                            ),
+                            child: _agreeTerms
+                                ? Icon(Icons.check_rounded,
+                                    size: 14, color: c.surface)
+                                : null,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: RichText(
+                              text: TextSpan(
+                                style: TextStyle(
+                                  fontSize: 12.2,
+                                  color: c.inkSecondary,
+                                ),
+                                children: [
+                                  const TextSpan(text: 'I agree to the '),
+                                  TextSpan(
+                                    text: 'Hostel Drop Terms',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: c.ink,
+                                    ),
+                                  ),
+                                  const TextSpan(text: ' & '),
+                                  TextSpan(
+                                    text: 'Privacy Policy',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: c.ink,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        GestureDetector(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _useEmail = !_useEmail;
+                              _error = null;
+                            });
                           },
-                          decoration: InputDecoration(
-                            hintText: _isSignUp
-                                ? 'Create password (min 6 chars)'
-                                : 'Enter your password',
-                            prefixIcon: Icon(
-                              Icons.lock_outline_rounded,
-                              size: 20,
-                              color: c.inkMuted,
-                            ),
-                            suffixIcon: IconButton(
-                              tooltip: _obscurePw
-                                  ? 'Show password'
-                                  : 'Hide password',
-                              icon: Icon(
-                                _obscurePw
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                size: 20,
-                                color: c.inkMuted,
-                              ),
-                              onPressed: () =>
-                                  setState(() => _obscurePw = !_obscurePw),
+                          child: Text(
+                            _useEmail ? 'Use mobile number' : 'Admin email',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: c.brand,
                             ),
                           ),
                         ),
-
-                        // Smooth animated error / success banner
-                        AnimatedSize(
-                          duration: reduced
-                              ? Duration.zero
-                              : const Duration(milliseconds: 220),
-                          curve: AppMotion.easeOutExpo,
-                          child: _error == null
-                              ? const SizedBox.shrink()
-                              : Padding(
-                                  padding: const EdgeInsets.only(top: 14),
-                                  child: Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 10),
-                                    decoration: BoxDecoration(
-                                      color: isSuccessNotice
-                                          ? c.brandSoft
-                                          : c.dangerSoft,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: (isSuccessNotice
-                                                ? c.brand
-                                                : c.danger)
-                                            .withValues(alpha: 0.25),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Icon(
-                                          isSuccessNotice
-                                              ? Icons.check_circle_outline_rounded
-                                              : Icons.error_outline_rounded,
-                                          size: 17,
-                                          color: isSuccessNotice
-                                              ? c.brand
-                                              : c.danger,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            _error!,
-                                            style: TextStyle(
-                                              fontSize: 12.2,
-                                              fontWeight: FontWeight.w600,
-                                              height: 1.35,
-                                              color: isSuccessNotice
-                                                  ? c.brand
-                                                  : c.danger,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                        ),
-
-                        const SizedBox(height: 18),
-                        SabkeButton(
-                          label: AppConfig.isDemoMode
-                              ? 'Enter Demo Workspace'
-                              : (_isSignUp ? 'Create Account' : 'Continue'),
-                          icon: _isSignUp
-                              ? Icons.person_add_alt_1_rounded
-                              : Icons.arrow_forward_rounded,
-                          loading: _loading,
-                          onPressed: _submit,
+                        GestureDetector(
+                          onTap: () => _showHelpSheet(context),
+                          child: Text(
+                            'Forgot password?',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: c.inkSecondary,
+                            ),
+                          ),
                         ),
                       ],
                     ),
+                  ],
+
+                  // Smooth animated error / success banner
+                  AnimatedSize(
+                    duration: reduced
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: AppMotion.easeOutExpo,
+                    child: _error == null
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 14),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: isSuccessNotice
+                                    ? c.brandSoft
+                                    : c.dangerSoft,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: (isSuccessNotice ? c.brand : c.danger)
+                                      .withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    isSuccessNotice
+                                        ? Icons.check_circle_outline_rounded
+                                        : Icons.error_outline_rounded,
+                                    size: 17,
+                                    color: isSuccessNotice ? c.brand : c.danger,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _error!,
+                                      style: TextStyle(
+                                        fontSize: 12.2,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.35,
+                                        color: isSuccessNotice
+                                            ? c.brand
+                                            : c.danger,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                   ),
-                ),
 
-                const SizedBox(height: 18),
+                  const SizedBox(height: 18),
 
-                // Subtle trust & zero-spam reassurance footer
-                StaggerReveal(
-                  index: 5,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  // Full-pill primary CTA (charcoal ink like reference)
+                  StaggerReveal(
+                    index: 4,
+                    child: PressScale(
+                      onTap: (_loading || (_isSignUp && !_agreeTerms))
+                          ? null
+                          : _submit,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 180),
+                        opacity: (_isSignUp && !_agreeTerms) ? 0.5 : 1.0,
+                        child: Container(
+                          height: 54,
+                          decoration: BoxDecoration(
+                            color: c.ink,
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: [
+                              BoxShadow(
+                                color: c.ink.withValues(alpha: 0.16),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: _loading
+                                ? SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: c.surface,
+                                    ),
+                                  )
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        AppConfig.isDemoMode
+                                            ? 'Enter demo'
+                                            : (_isSignUp
+                                                ? 'Create account'
+                                                : 'Log in'),
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: c.surface,
+                                          letterSpacing: -0.1,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(
+                                        Icons.arrow_forward_rounded,
+                                        size: 18,
+                                        color: c.surface,
+                                      ),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Subtle divider
+                  Row(
                     children: [
-                      Icon(Icons.verified_user_outlined,
-                          size: 14, color: c.inkMuted),
-                      const SizedBox(width: 6),
-                      Flexible(
+                      Expanded(child: Divider(color: c.border)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
-                          'No OTP spam · ₹0 WhatsApp verify · Room drop only',
-                          textAlign: TextAlign.center,
+                          'or continue with',
                           style: TextStyle(
                             fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                             color: c.inkMuted,
                           ),
                         ),
                       ),
+                      Expanded(child: Divider(color: c.border)),
                     ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 14),
+
+                  // Full-width crisp white Google Auth pill button (GitHub removed!)
+                  StaggerReveal(
+                    index: 5,
+                    child: PressScale(
+                      onTap: _googleLoading ? null : _signInGoogle,
+                      child: Container(
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: c.border, width: 1.1),
+                          boxShadow: c.cardShadow,
+                        ),
+                        child: Center(
+                          child: _googleLoading
+                              ? SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: c.ink,
+                                  ),
+                                )
+                              : Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const _GoogleMark(size: 19),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      'Continue with Google',
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.ink,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // Bottom Sign up / Log in switcher
+                  Center(
+                    child: GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          _isSignUp = !_isSignUp;
+                          _error = null;
+                        });
+                      },
+                      child: RichText(
+                        text: TextSpan(
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: c.inkSecondary,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: _isSignUp
+                                  ? 'Already have an account? '
+                                  : "Don't have an account? ",
+                            ),
+                            TextSpan(
+                              text: _isSignUp ? 'Log in' : 'Sign up',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: c.brand,
+                                decoration: TextDecoration.underline,
+                                decorationColor: c.brand,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Crisp vector-painted Google "G" mark (zero asset dependency, razor sharp).
+class _GoogleMark extends StatelessWidget {
+  const _GoogleMark({this.size = 18});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _GoogleMarkPainter(),
+    );
+  }
+}
+
+class _GoogleMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final rect = Rect.fromLTWH(w * 0.08, h * 0.08, w * 0.84, h * 0.84);
+    final stroke = w * 0.19;
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    // Blue right arc
+    p.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -0.35, 1.55, false, p);
+    // Green bottom arc
+    p.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, 1.15, 1.35, false, p);
+    // Yellow left arc
+    p.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, 2.45, 1.35, false, p);
+    // Red top arc
+    p.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, 3.75, 1.55, false, p);
+    // Horizontal bar
+    canvas.drawLine(
+      Offset(w * 0.50, h * 0.50),
+      Offset(w * 0.92, h * 0.50),
+      Paint()
+        ..color = const Color(0xFF4285F4)
+        ..strokeWidth = stroke
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class OnboardingScreen extends ConsumerStatefulWidget {

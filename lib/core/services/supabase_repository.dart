@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/models.dart';
 
@@ -25,6 +25,16 @@ class SupabaseRepository {
     required String password,
   }) =>
       _client.auth.signUp(email: email.trim(), password: password);
+
+  Future<bool> signInWithGoogle() {
+    final redirectTo = kIsWeb
+        ? '${Uri.base.origin}${Uri.base.path}'
+        : 'io.supabase.sabkesath://login-callback/';
+    return _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: redirectTo,
+    );
+  }
 
   Future<void> signOut() => _client.auth.signOut();
 

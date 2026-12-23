@@ -1069,6 +1069,15 @@ class SabkeController extends Notifier<SabkeState> {
     await loadLiveData();
   }
 
+  Future<void> signInWithGoogle() async {
+    final repo = _repo;
+    if (repo == null) {
+      signInDemo(email: 'student@sabkesath.app');
+      return;
+    }
+    await repo.signInWithGoogle();
+  }
+
   Future<void> completeOnboarding({
     required String fullName,
     required String phone,
