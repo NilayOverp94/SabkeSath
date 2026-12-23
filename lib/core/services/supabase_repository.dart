@@ -451,9 +451,42 @@ class SupabaseRepository {
         .eq('id', slotId);
   }
 
-  /// Deletes an empty delivery slot (fails safely if any orders reference it).
+  /// Deletes an empty delivery slot AND disables its recurring template so
+  /// `pg_cron` / `ensure_upcoming_slots` never recreates it automatically.
+  /// Also removes future empty copies generated from that same template.
   Future<void> adminDeleteSlot(String slotId) async {
+    final row = await _client
+        .from('delivery_slots')
+        .select('template_id')
+        .eq('id', slotId)
+        .maybeSingle();
+
+    final templateId = row?['template_id'] as String?;
+
+    // Delete the selected slot first (fails safely if orders reference it).
     await _client.from('delivery_slots').delete().eq('id', slotId);
+
+    if (templateId != null && templateId.isNotEmpty) {
+      // Stop pg_cron from regenerating this slot on future days.
+      await _client
+          .from('slot_templates')
+          .update({'is_active': false})
+          .eq('id', templateId);
+
+      // Remove future auto-generated empty slots for the same template so they
+      // don't immediately slide into the upcoming 6-slot list.
+      try {
+        await _client
+            .from('delivery_slots')
+            .delete()
+            .eq('template_id', templateId)
+            .eq('verified_order_count', 0)
+            .eq('pending_order_count', 0)
+            .gte('drop_at', DateTime.now().toUtc().toIso8601String());
+      } catch (_) {
+        // Ignore if any future copy already has a cancelled/rejected order FK.
+      }
+    }
   }
 
   Future<void> adminUpdateSlotTiming({

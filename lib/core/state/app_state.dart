@@ -1675,8 +1675,11 @@ class SabkeController extends Notifier<SabkeState> {
 
   Future<void> adminDeleteSlot(String slotId) async {
     if (state.slots.length <= 1) {
-      throw StateError('Keep at least one active slot.');
+      throw StateError(
+        'Keep at least 1 active slot so students always have a drop. Edit or lock it instead.',
+      );
     }
+    final target = state.slots.where((s) => s.id == slotId).firstOrNull;
     final hasOrders = state.orders.any((o) => o.slotId == slotId);
     if (hasOrders) {
       throw StateError(
@@ -1686,11 +1689,27 @@ class SabkeController extends Notifier<SabkeState> {
     final repo = _repo;
     if (repo != null) {
       await repo.adminDeleteSlot(slotId);
+      final refreshed = await repo.fetchUpcomingSlots();
+      if (refreshed.isNotEmpty) {
+        final nextActive = refreshed.any((s) => s.id == state.activeSlotId)
+            ? state.activeSlotId
+            : refreshed.first.id;
+        state = state.copyWith(slots: refreshed, activeSlotId: nextActive);
+        return;
+      }
     }
-    final nextSlots = state.slots.where((s) => s.id != slotId).toList();
+    // Remove matching code copies locally too in demo/offline mode.
+    final nextSlots = state.slots
+        .where((s) => s.id != slotId && (target == null || s.code != target.code))
+        .toList();
+    final finalSlots = nextSlots.isEmpty
+        ? state.slots.where((s) => s.id != slotId).toList()
+        : nextSlots;
     final nextActive =
-        state.activeSlotId == slotId ? nextSlots.first.id : state.activeSlotId;
-    state = state.copyWith(slots: nextSlots, activeSlotId: nextActive);
+        finalSlots.any((s) => s.id == state.activeSlotId)
+            ? state.activeSlotId
+            : finalSlots.first.id;
+    state = state.copyWith(slots: finalSlots, activeSlotId: nextActive);
   }
 
   void adminUpdateSlotMinPool(String slotId, int minPoolPaise) {

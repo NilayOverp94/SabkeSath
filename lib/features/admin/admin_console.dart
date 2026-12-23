@@ -2947,7 +2947,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                         builder: (ctx) => AlertDialog(
                           title: Text('Delete ${slot.label}?'),
                           content: const Text(
-                            'Only empty slots with zero orders can be deleted.',
+                            'This deletes this empty slot, removes its future auto-generated copies, and disables its recurring template so it will not come back automatically.',
                           ),
                           actions: [
                             TextButton(
