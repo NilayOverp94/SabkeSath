@@ -33,6 +33,7 @@ class SabkeState {
     this.favoriteProductIds = const {},
     this.recentlyViewedIds = const [],
     this.notificationsEnabled = true,
+    this.funNudgesEnabled = true,
     this.profile,
     this.isOnboarded = false,
     this.isInitializing = false,
@@ -59,6 +60,7 @@ class SabkeState {
   final Set<String> favoriteProductIds;
   final List<String> recentlyViewedIds;
   final bool notificationsEnabled;
+  final bool funNudgesEnabled;
   final int seqCounter;
 
   DeliverySlot get activeSlot =>
@@ -112,6 +114,7 @@ class SabkeState {
     Set<String>? favoriteProductIds,
     List<String>? recentlyViewedIds,
     bool? notificationsEnabled,
+    bool? funNudgesEnabled,
     int? seqCounter,
   }) {
     return SabkeState(
@@ -135,6 +138,7 @@ class SabkeState {
       favoriteProductIds: favoriteProductIds ?? this.favoriteProductIds,
       recentlyViewedIds: recentlyViewedIds ?? this.recentlyViewedIds,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      funNudgesEnabled: funNudgesEnabled ?? this.funNudgesEnabled,
       seqCounter: seqCounter ?? this.seqCounter,
     );
   }
@@ -157,6 +161,7 @@ class SabkeController extends Notifier<SabkeState> {
   static const _cartPrefKey = 'sabkesath_cart_v1';
   static const _customCartPrefKey = 'sabkesath_custom_cart_v1';
   static const _notifPrefKey = 'sabkesath_notifications_v1';
+  static const _funNudgesPrefKey = 'sabkesath_fun_nudges_v1';
   static const _savedPhonesPrefKey = 'sabkesath_saved_phones_v1';
   static const _referralPrefKey = 'sabkesath_applied_referral_v1';
 
@@ -293,10 +298,26 @@ class SabkeController extends Notifier<SabkeState> {
     if (next) {
       await NotificationService.instance.requestPermission();
     }
+    await NotificationService.instance.syncFunCravingNudges();
     try {
       final prefs =
           ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
       await prefs.setBool(_notifPrefKey, next);
+    } catch (_) {}
+  }
+
+  Future<void> toggleFunNudges() async {
+    final next = !state.funNudgesEnabled;
+    NotificationService.instance.funNudgesEnabled = next;
+    state = state.copyWith(funNudgesEnabled: next);
+    if (next && state.notificationsEnabled) {
+      await NotificationService.instance.requestPermission();
+    }
+    await NotificationService.instance.syncFunCravingNudges();
+    try {
+      final prefs =
+          ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
+      await prefs.setBool(_funNudgesPrefKey, next);
     } catch (_) {}
   }
   SupabaseRepository? _repo;
@@ -372,7 +393,10 @@ class SabkeController extends Notifier<SabkeState> {
     final savedCart = _readCachedCart(prefs);
     final savedCustom = _readCachedCustomItems(prefs);
     final savedNotifs = prefs?.getBool(_notifPrefKey) ?? true;
+    final savedFunNudges = prefs?.getBool(_funNudgesPrefKey) ?? true;
     NotificationService.instance.enabled = savedNotifs;
+    NotificationService.instance.funNudgesEnabled = savedFunNudges;
+    unawaited(NotificationService.instance.syncFunCravingNudges());
     AnalyticsService.instance.attachPrefs(prefs);
     unawaited(AnalyticsService.instance.track('app_open'));
     final initialTheme =
@@ -432,6 +456,7 @@ class SabkeController extends Notifier<SabkeState> {
         favoriteProductIds: savedFavs,
         recentlyViewedIds: savedRecent,
         notificationsEnabled: savedNotifs,
+        funNudgesEnabled: savedFunNudges,
         seqCounter: 1,
       );
     }
@@ -470,6 +495,7 @@ class SabkeController extends Notifier<SabkeState> {
       favoriteProductIds: savedFavs,
       recentlyViewedIds: savedRecent,
       notificationsEnabled: savedNotifs,
+      funNudgesEnabled: savedFunNudges,
       seqCounter: seededOrders.length + 1,
     );
   }

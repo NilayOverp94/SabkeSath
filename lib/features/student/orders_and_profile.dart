@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/app_config.dart';
 import '../../core/models/models.dart';
 import '../../core/motion/app_motion.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/services/update_checker.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
@@ -1224,6 +1225,21 @@ class ProfileScreen extends ConsumerWidget {
                               .toggleNotifications(),
                         ),
                       ),
+                      const Divider(height: 1),
+                      _tile(
+                        context,
+                        Icons.sentiment_satisfied_alt_outlined,
+                        'Fun Craving Nudges',
+                        subtitle: 'Witty reminders before 3 PM, 8 PM & 12 AM',
+                        trailing: Switch(
+                          value: state.funNudgesEnabled &&
+                              state.notificationsEnabled,
+                          activeThumbColor: c.brand,
+                          onChanged: (_) => ref
+                              .read(sabkeProvider.notifier)
+                              .toggleFunNudges(),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1530,6 +1546,30 @@ class ProfileScreen extends ConsumerWidget {
                       activeThumbColor: c.brand,
                       onChanged: (_) =>
                           ref.read(sabkeProvider.notifier).toggleNotifications(),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  _tile(
+                    context,
+                    Icons.sentiment_satisfied_alt_outlined,
+                    'Fun Craving Nudges',
+                    subtitle: 'Witty reminders before 3 PM, 8 PM & 12 AM · Tap to preview',
+                    onTap: () {
+                      NotificationService.instance.sendSampleFunNudge();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Sent a sample craving nudge (works on Android/iOS).',
+                          ),
+                        ),
+                      );
+                    },
+                    trailing: Switch(
+                      value: state.funNudgesEnabled &&
+                          state.notificationsEnabled,
+                      activeThumbColor: c.brand,
+                      onChanged: (_) =>
+                          ref.read(sabkeProvider.notifier).toggleFunNudges(),
                     ),
                   ),
                   const Divider(height: 1),
