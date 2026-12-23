@@ -376,32 +376,44 @@ class SupabaseRepository {
     final slotDate =
         '${ist.year.toString().padLeft(4, '0')}-${ist.month.toString().padLeft(2, '0')}-${ist.day.toString().padLeft(2, '0')}';
 
+    final cleanCode = code.trim().toUpperCase();
+    final cleanLabel = label.trim();
+    final leadMins = dropUtc.difference(cutoffUtc).inMinutes.clamp(1, 60);
+
     final tmpl = await _client
         .from('slot_templates')
-        .insert({
-          'code': code.trim().toUpperCase(),
-          'label': label.trim(),
-          'drop_time_ist':
-              '${ist.hour.toString().padLeft(2, '0')}:${ist.minute.toString().padLeft(2, '0')}:00',
-          'cutoff_lead_minutes': dropUtc.difference(cutoffUtc).inMinutes.clamp(1, 120),
-          'default_min_pool_paise': minPoolPaise,
-          'is_active': true,
-        })
+        .upsert(
+          {
+            'code': cleanCode,
+            'label': cleanLabel,
+            'drop_time_ist':
+                '${ist.hour.toString().padLeft(2, '0')}:${ist.minute.toString().padLeft(2, '0')}:00',
+            'day_offset': 0,
+            'cutoff_lead_mins': leadMins,
+            'default_min_pool_paise': minPoolPaise,
+            'sort_order': 10,
+            'is_active': true,
+          },
+          onConflict: 'code',
+        )
         .select('id')
         .single();
 
-    await _client.from('delivery_slots').insert({
-      'template_id': tmpl['id'],
-      'slot_date': slotDate,
-      'code': code.trim().toUpperCase(),
-      'label': label.trim(),
-      'opens_at': opensUtc.toIso8601String(),
-      'cutoff_at': cutoffUtc.toIso8601String(),
-      'drop_at': dropUtc.toIso8601String(),
-      'min_pool_paise': minPoolPaise,
-      'status': 'open',
-      'manual_override': true,
-    });
+    await _client.from('delivery_slots').upsert(
+      {
+        'template_id': tmpl['id'],
+        'slot_date': slotDate,
+        'code': cleanCode,
+        'label': cleanLabel,
+        'opens_at': opensUtc.toIso8601String(),
+        'cutoff_at': cutoffUtc.toIso8601String(),
+        'drop_at': dropUtc.toIso8601String(),
+        'min_pool_paise': minPoolPaise,
+        'status': 'open',
+        'manual_override': true,
+      },
+      onConflict: 'template_id,slot_date',
+    );
   }
 
   Future<void> adminMarkRefunded(String orderId) async {

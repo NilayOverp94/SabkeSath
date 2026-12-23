@@ -2874,7 +2874,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                 runSpacing: 8,
                 children: [
                   SabkeButton(
-                    label: '+ Extra Slot',
+                    label: 'Extra Slot',
                     icon: Icons.add_rounded,
                     variant: SabkeButtonVariant.secondary,
                     height: 40,
@@ -3205,24 +3205,32 @@ void _showAddExtraSlotDialog(BuildContext context, WidgetRef ref) {
             final drop = now.add(const Duration(hours: 2));
             final cutoff = drop.subtract(const Duration(minutes: 10));
             final minRupees = int.tryParse(minCtrl.text.trim()) ?? 199;
+            final label = labelCtrl.text.trim().isEmpty
+                ? 'Extra Drop'
+                : labelCtrl.text.trim();
+            final code = codeCtrl.text.trim().isEmpty
+                ? 'EXTRA'
+                : codeCtrl.text.trim();
             Navigator.pop(ctx);
-            await ref.read(sabkeProvider.notifier).adminAddExtraSlot(
-                  code: codeCtrl.text.trim().isEmpty
-                      ? 'EXTRA'
-                      : codeCtrl.text.trim(),
-                  label: labelCtrl.text.trim().isEmpty
-                      ? 'Extra Drop'
-                      : labelCtrl.text.trim(),
-                  dropAt: drop,
-                  cutoffAt: cutoff,
-                  minPoolPaise: minRupees * 100,
+            try {
+              await ref.read(sabkeProvider.notifier).adminAddExtraSlot(
+                    code: code,
+                    label: label,
+                    dropAt: drop,
+                    cutoffAt: cutoff,
+                    minPoolPaise: minRupees * 100,
+                  );
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Added extra slot: $label')),
                 );
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Added extra slot: ${labelCtrl.text.trim()}'),
-                ),
-              );
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Could not add slot: $e')),
+                );
+              }
             }
           },
           child: const Text('Create Slot'),

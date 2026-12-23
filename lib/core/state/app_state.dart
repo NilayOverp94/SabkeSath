@@ -1530,17 +1530,6 @@ class SabkeController extends Notifier<SabkeState> {
     required DateTime cutoffAt,
     required int minPoolPaise,
   }) async {
-    final newSlot = DeliverySlot(
-      id: 'slot-extra-${DateTime.now().millisecondsSinceEpoch}',
-      code: code.trim().toUpperCase(),
-      label: label.trim(),
-      dropAt: dropAt.toUtc(),
-      cutoffAt: cutoffAt.toUtc(),
-      minPoolPaise: minPoolPaise,
-      status: SlotStatus.open,
-      manualOverride: true,
-    );
-    state = state.copyWith(slots: [...state.slots, newSlot]);
     final repo = _repo;
     if (repo != null) {
       await repo.adminAddExtraSlot(
@@ -1552,9 +1541,25 @@ class SabkeController extends Notifier<SabkeState> {
       );
       final refreshed = await repo.fetchUpcomingSlots();
       if (refreshed.isNotEmpty) {
-        state = state.copyWith(slots: refreshed);
+        final nextActive = refreshed.any((s) => s.id == state.activeSlotId)
+            ? state.activeSlotId
+            : refreshed.first.id;
+        state = state.copyWith(slots: refreshed, activeSlotId: nextActive);
       }
+      return;
     }
+
+    final newSlot = DeliverySlot(
+      id: _uuid.v4(),
+      code: code.trim().toUpperCase(),
+      label: label.trim(),
+      dropAt: dropAt.toUtc(),
+      cutoffAt: cutoffAt.toUtc(),
+      minPoolPaise: minPoolPaise,
+      status: SlotStatus.open,
+      manualOverride: true,
+    );
+    state = state.copyWith(slots: [...state.slots, newSlot]);
   }
 
   Future<void> adminMarkRefunded(String orderId) async {
