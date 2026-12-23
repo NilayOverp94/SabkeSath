@@ -1,0 +1,2195 @@
+import 'dart:async';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../core/data/seed_catalog.dart';
+import '../../core/models/models.dart';
+import '../../core/motion/app_motion.dart';
+import '../../core/state/app_state.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/formatters.dart';
+import '../../core/utils/platform_export.dart';
+import '../../core/widgets/sabke_widgets.dart';
+
+class AdminConsoleScreen extends ConsumerStatefulWidget {
+  const AdminConsoleScreen({super.key});
+
+  @override
+  ConsumerState<AdminConsoleScreen> createState() => _AdminConsoleScreenState();
+}
+
+class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final state = ref.watch(sabkeProvider);
+    final pendingCount = state.pendingVerifyCount;
+
+    final tabs = [
+      (Icons.dashboard_rounded, Icons.dashboard_outlined, 'Overview', pendingCount),
+      (Icons.checklist_rounded, Icons.checklist_outlined, 'Buy List', 0),
+      (Icons.elevator_rounded, Icons.elevator_outlined, 'Drop List', 0),
+      (Icons.tune_rounded, Icons.tune_outlined, 'Manage', 0),
+    ];
+
+    return ResponsiveFrame(
+      maxWidth: _tab == 3 ? 920 : 540,
+      child: Scaffold(
+        backgroundColor: c.canvas,
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          backgroundColor: c.surface,
+          surfaceTintColor: Colors.transparent,
+          toolbarHeight: 62,
+          titleSpacing: 16,
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Container(height: 1, color: c.border),
+          ),
+          title: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: c.ink,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Center(
+                  child: Icon(Icons.shield_outlined,
+                      size: 18, color: Colors.white),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Admin Console',
+                    style: context.text.titleMedium?.copyWith(height: 1.1),
+                  ),
+                  Text(
+                    state.settings.appName,
+                    style: context.text.bodySmall?.copyWith(fontSize: 11),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              // Instant Admin <-> Shop mode toggle
+              _ModeTogglePill(
+                isAdminMode: true,
+                onSelectShop: () {
+                  HapticFeedback.selectionClick();
+                  ref.read(sabkeProvider.notifier).setAdminViewMode(false);
+                  context.go('/home');
+                },
+              ),
+              const SizedBox(width: 6),
+              PressScale(
+                onTap: () => ref.read(sabkeProvider.notifier).toggleThemeMode(),
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: c.surfaceSunken,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    c.isDark
+                        ? Icons.wb_sunny_outlined
+                        : Icons.dark_mode_outlined,
+                    size: 17,
+                    color: c.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        body: AnimatedSwitcher(
+          duration: AppMotion.reduced(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          switchInCurve: AppMotion.easeOutExpo,
+          child: switch (_tab) {
+            0 => _OverviewTab(
+                key: const ValueKey('overview'),
+                onJumpToTab: (i) => setState(() => _tab = i),
+              ),
+            1 => const _BuyListTab(key: ValueKey('buylist')),
+            2 => const _LiftDropTab(key: ValueKey('lift')),
+            _ => const _ManageTab(key: ValueKey('manage')),
+          },
+        ),
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            color: c.surface,
+            border: Border(top: BorderSide(color: c.border)),
+            boxShadow: c.isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 16,
+                      offset: const Offset(0, -4),
+                    ),
+                  ],
+          ),
+          child: SafeArea(
+            top: false,
+            child: SizedBox(
+              height: 66,
+              child: Row(
+                children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _tab = i);
+                        },
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: AppMotion.easeOutExpo,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: i == _tab
+                                    ? c.brandSoft
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Icon(
+                                    i == _tab ? tabs[i].$1 : tabs[i].$2,
+                                    size: 21,
+                                    color: i == _tab ? c.brand : c.inkMuted,
+                                  ),
+                                  if (tabs[i].$4 > 0)
+                                    Positioned(
+                                      right: -9,
+                                      top: -5,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 5, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: c.amberFill,
+                                          borderRadius:
+                                              BorderRadius.circular(99),
+                                        ),
+                                        child: Text(
+                                          '${tabs[i].$4}',
+                                          style: const TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              tabs[i].$3,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: i == _tab
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: i == _tab ? c.ink : c.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeTogglePill extends StatelessWidget {
+  const _ModeTogglePill({
+    required this.isAdminMode,
+    required this.onSelectShop,
+  });
+
+  final bool isAdminMode;
+  final VoidCallback onSelectShop;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      height: 34,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: c.surfaceSunken,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: c.border, width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.ink,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              'Admin',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: c.surface,
+              ),
+            ),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onSelectShop,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              alignment: Alignment.center,
+              child: Text(
+                'Shop',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: c.inkSecondary,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// TAB 0: OVERVIEW COCKPIT (LIVE KPIs + VERIFY QUEUE + ALL ORDERS FEED)
+// ============================================================================
+
+class _OverviewTab extends ConsumerStatefulWidget {
+  const _OverviewTab({super.key, required this.onJumpToTab});
+  final ValueChanged<int> onJumpToTab;
+
+  @override
+  ConsumerState<_OverviewTab> createState() => _OverviewTabState();
+}
+
+class _OverviewTabState extends ConsumerState<_OverviewTab> {
+  String _orderFilter = 'all'; // all | active | delivered | rejected | refunds
+  Timer? _ticker;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  void _rejectDialog(BuildContext context, OrderRecord order) {
+    final reasons = [
+      'UTR not found in bank app',
+      'Amount mismatch',
+      'Duplicate / invalid UTR',
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Reject ${order.orderCode}', style: ctx.text.titleMedium),
+            const SizedBox(height: 12),
+            for (final r in reasons) ...[
+              SabkeButton(
+                label: r,
+                variant: SabkeButtonVariant.secondary,
+                height: 46,
+                onPressed: () {
+                  ref
+                      .read(sabkeProvider.notifier)
+                      .adminVerifyOrder(order.id, approve: false, reason: r);
+                  Navigator.pop(ctx);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showScreenshot(BuildContext context, OrderRecord order) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${order.orderCode} · ${formatRupees(order.totalPayablePaise)}',
+                style: ctx.text.titleSmall,
+              ),
+              const SizedBox(height: 12),
+              if (order.screenshotBytes != null)
+                InteractiveViewer(
+                  child: Image.memory(order.screenshotBytes!,
+                      height: 320, fit: BoxFit.contain),
+                )
+              else
+                Container(
+                  height: 180,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: ctx.colors.surfaceSunken,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.image_outlined,
+                          size: 32, color: ctx.colors.inkMuted),
+                      const SizedBox(height: 8),
+                      Text('Payment screenshot on file',
+                          style: ctx.text.bodySmall),
+                      Text(formatUtr(order.utrNumber),
+                          style: SabkeTheme.code(ctx, fontSize: 13)),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 10),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openOrderInspector(BuildContext context, OrderRecord order) {
+    final c = context.colors;
+    final ctrl = ref.read(sabkeProvider.notifier);
+    final (bg, fg, dot) = orderStatusColors(context, order.status);
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+            20, 14, 20, MediaQuery.of(ctx).padding.bottom + 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.borderStrong,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(order.studentName, style: ctx.text.headlineSmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${order.roomTag} · Floor ${order.floor} · ${order.slotLabel}',
+                          style: ctx.text.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  StatusPill(
+                    label: order.status.label,
+                    bg: bg,
+                    fg: fg,
+                    dotColor: dot,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.canvas,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.border),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Text('ORDER CODE', style: ctx.text.labelSmall),
+                        const Spacer(),
+                        Text(order.orderCode,
+                            style: SabkeTheme.code(ctx, fontSize: 12.5)),
+                      ],
+                    ),
+                    const Divider(height: 16),
+                    Row(
+                      children: [
+                        Text('UTR', style: ctx.text.labelSmall),
+                        const Spacer(),
+                        Text(formatUtr(order.utrNumber),
+                            style: SabkeTheme.code(ctx, fontSize: 12.5)),
+                        const SizedBox(width: 8),
+                        CopyPill(valueToCopy: order.utrNumber, label: 'Copy'),
+                      ],
+                    ),
+                    const Divider(height: 16),
+                    Row(
+                      children: [
+                        Text('PHONE', style: ctx.text.labelSmall),
+                        const Spacer(),
+                        Text(order.studentPhone,
+                            style: SabkeTheme.code(ctx, fontSize: 12.5)),
+                        const SizedBox(width: 8),
+                        PressScale(
+                          onTap: () => launchUrl(
+                              Uri.parse('tel:${order.studentPhone}')),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: c.brandSoft,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'Call',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: c.brand,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text('ITEMS (${order.items.length})',
+                  style: ctx.text.labelSmall),
+              const SizedBox(height: 8),
+              for (final it in order.items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: Row(
+                    children: [
+                      Text('${it.quantity}×',
+                          style: SabkeTheme.mono(ctx,
+                              fontSize: 13, color: c.inkSecondary)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${it.name} (${it.variantLabel})',
+                          style: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      Text(
+                        it.status == ItemFulfillmentStatus.oosSwapped
+                            ? 'Swapped'
+                            : (it.status ==
+                                    ItemFulfillmentStatus.oosRefundPending
+                                ? 'OOS Refund'
+                                : formatRupees(it.lineTotalPaise)),
+                        style: SabkeTheme.mono(
+                          ctx,
+                          fontSize: 12.5,
+                          color: it.status ==
+                                  ItemFulfillmentStatus.oosRefundPending
+                              ? c.danger
+                              : c.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const Divider(height: 18),
+              Row(
+                children: [
+                  Text('Total Paid', style: ctx.text.titleMedium),
+                  const Spacer(),
+                  Text(
+                    formatRupees(order.totalPayablePaise,
+                        forceDecimals: order.paisaOffsetPaise > 0),
+                    style: SabkeTheme.mono(ctx,
+                        fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              if (order.refundDuePaise > 0) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Refund owed: ${formatRupees(order.refundDuePaise)}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: c.danger,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              if (order.status == OrderStatus.pendingVerification)
+                Row(
+                  children: [
+                    Expanded(
+                      child: SabkeButton(
+                        label: 'Reject',
+                        variant: SabkeButtonVariant.danger,
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _rejectDialog(context, order);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: SabkeButton(
+                        label: 'Approve Payment',
+                        icon: Icons.check_rounded,
+                        onPressed: () {
+                          ctrl.adminVerifyOrder(order.id, approve: true);
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                    ),
+                  ],
+                )
+              else if (order.status != OrderStatus.delivered &&
+                  order.status != OrderStatus.rejected &&
+                  order.status != OrderStatus.refunded)
+                SabkeButton(
+                  label: 'Mark Delivered',
+                  icon: Icons.check_rounded,
+                  onPressed: () {
+                    ctrl.adminMarkOrderDelivered(order.id);
+                    Navigator.pop(ctx);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportCsv() async {
+    final csv = ref.read(sabkeProvider.notifier).buildOrdersCsv();
+    final stamp = DateTime.now().toIso8601String().substring(0, 10);
+    try {
+      final msg = await exportCsvFile(csv, 'sabkesath_orders_$stamp.csv');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Export failed: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final state = ref.watch(sabkeProvider);
+    final ctrl = ref.read(sabkeProvider.notifier);
+    final slot = state.activeSlot;
+    final remaining = slot.cutoffAt.difference(_now);
+    final isClosed = remaining.isNegative || slot.status != SlotStatus.open;
+
+    final pending = state.orders
+        .where((o) =>
+            o.slotId == slot.id && o.status == OrderStatus.pendingVerification)
+        .toList();
+
+    final slotVerifiedOrders = state.orders
+        .where((o) =>
+            o.slotId == slot.id &&
+            (o.status == OrderStatus.verifiedQueued ||
+                o.status == OrderStatus.slotLocked ||
+                o.status == OrderStatus.orderedOnPlatform ||
+                o.status == OrderStatus.outForDelivery ||
+                o.status == OrderStatus.delivered))
+        .toList();
+
+    final deliveredInSlot = slotVerifiedOrders
+        .where((o) => o.status == OrderStatus.delivered)
+        .length;
+    final totalRefundDuePaise = state.orders.fold<int>(
+      0,
+      (sum, o) => sum + o.refundDuePaise,
+    );
+
+    // Filtered order history across ALL slots (never looks empty!)
+    final feedOrders = state.orders.where((o) {
+      return switch (_orderFilter) {
+        'active' => o.isActive,
+        'delivered' => o.status == OrderStatus.delivered,
+        'rejected' => o.status == OrderStatus.rejected,
+        'refunds' => o.refundDuePaise > 0 ||
+            o.status == OrderStatus.cancelledRefundPending ||
+            o.status == OrderStatus.oosRefunded,
+        _ => true,
+      };
+    }).toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
+        // Slot Switcher Chips
+        SizedBox(
+          height: 36,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (final s in state.slots)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: PressScale(
+                    onTap: () => ctrl.selectSlot(s.id),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 13),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: s.id == slot.id ? c.ink : c.surface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: s.id == slot.id ? c.ink : c.border,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            s.code,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: s.id == slot.id ? c.surface : c.ink,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            s.status.name.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: s.id == slot.id
+                                  ? c.surface.withValues(alpha: 0.72)
+                                  : (s.status == SlotStatus.open
+                                      ? c.brand
+                                      : c.inkMuted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // Bold Dark Hero Cockpit Card
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: c.heroSurface,
+            borderRadius: BorderRadius.circular(SabkeRadii.hero),
+            boxShadow: c.floatingShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  StatusPill(
+                    label: slot.status.name.toUpperCase(),
+                    bg: slot.status == SlotStatus.open
+                        ? const Color(0xFF22C55E).withValues(alpha: 0.2)
+                        : Colors.white.withValues(alpha: 0.14),
+                    fg: slot.status == SlotStatus.open
+                        ? const Color(0xFF4ADE80)
+                        : Colors.white,
+                    dotColor: slot.status == SlotStatus.open
+                        ? const Color(0xFF22C55E)
+                        : const Color(0xFF9CA3AF),
+                    pulse: slot.status == SlotStatus.open,
+                  ),
+                  const Spacer(),
+                  FlipText(
+                    text: isClosed ? 'Cutoff passed' : formatCountdown(remaining),
+                    style: SabkeTheme.mono(
+                      context,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: isClosed ? c.heroMuted : Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                slot.label,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: c.heroInk,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SlotProgressBar(slot: slot, onDark: true),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // 2x2 Live KPI Grid (always rich & informative!)
+        Row(
+          children: [
+            Expanded(
+              child: _KpiCard(
+                label: 'VERIFIED POOL',
+                value: formatRupees(slot.verifiedTotalPaise),
+                sub: '${slot.verifiedOrderCount} order(s)',
+                accent: c.brand,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _KpiCard(
+                label: 'PENDING UPI',
+                value: '${pending.length}',
+                sub: pending.isEmpty
+                    ? 'Queue clear'
+                    : formatRupees(slot.pendingTotalPaise),
+                accent: pending.isEmpty ? c.inkSecondary : c.amber,
+                highlightBorder: pending.isNotEmpty,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _KpiCard(
+                label: 'ROOMS DROPPED',
+                value: '$deliveredInSlot / ${slotVerifiedOrders.length}',
+                sub: '${slotVerifiedOrders.length - deliveredInSlot} remaining',
+                accent: c.ink,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _KpiCard(
+                label: 'REFUNDS OWED',
+                value: formatRupees(totalRefundDuePaise),
+                sub: totalRefundDuePaise == 0 ? 'All settled' : 'Action needed',
+                accent: totalRefundDuePaise > 0 ? c.danger : c.inkSecondary,
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 12),
+
+        // Quick 1-tap founder action strip
+        SizedBox(
+          height: 38,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _quickChip(
+                context,
+                Icons.checklist_rounded,
+                'Buy List',
+                () => widget.onJumpToTab(1),
+              ),
+              _quickChip(
+                context,
+                Icons.elevator_outlined,
+                'Lift Drop',
+                () => widget.onJumpToTab(2),
+              ),
+              _quickChip(
+                context,
+                slot.status == SlotStatus.open
+                    ? Icons.lock_outline_rounded
+                    : Icons.lock_open_rounded,
+                slot.status == SlotStatus.open ? 'Lock Slot' : 'Reopen',
+                () => ctrl.adminSetSlotStatus(
+                  slot.id,
+                  slot.status == SlotStatus.open
+                      ? SlotStatus.locked
+                      : SlotStatus.open,
+                ),
+              ),
+              _quickChip(
+                context,
+                Icons.file_download_outlined,
+                'Export CSV',
+                _exportCsv,
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 18),
+
+        // Pending UPI Queue section
+        Row(
+          children: [
+            Text('Payment verification', style: context.text.titleMedium),
+            const Spacer(),
+            if (pending.isNotEmpty)
+              StatusPill(
+                label: '${pending.length} waiting',
+                bg: c.amberSoft,
+                fg: c.amber,
+                dotColor: c.amberFill,
+                pulse: true,
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (pending.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: c.brandSoft,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.brand.withValues(alpha: 0.25)),
+            ),
+            child: Row(
+              children: [
+                AnimatedCheckPath(checked: true, color: c.brand, size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'All UPI payments verified for ${slot.code}. New orders will appear here live.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.brand,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          for (var i = 0; i < pending.length; i++) ...[
+            StaggerReveal(
+              key: ValueKey(pending[i].id),
+              index: i,
+              child: SabkeCard(
+                padding: const EdgeInsets.all(15),
+                borderColor: c.amber.withValues(alpha: 0.4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(pending[i].studentName,
+                                  style: context.text.titleMedium),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${pending[i].roomTag} · ${pending[i].orderCode}',
+                                style: context.text.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          formatRupees(pending[i].totalPayablePaise,
+                              forceDecimals: pending[i].paisaOffsetPaise > 0),
+                          style: SabkeTheme.mono(
+                            context,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: c.surfaceSunken,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Text('UTR', style: context.text.labelSmall),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              formatUtr(pending[i].utrNumber),
+                              style: SabkeTheme.code(context, fontSize: 13),
+                            ),
+                          ),
+                          CopyPill(valueToCopy: pending[i].utrNumber),
+                        ],
+                      ),
+                    ),
+                    if (pending[i].screenshotBytes != null ||
+                        pending[i].hasDemoScreenshot) ...[
+                      const SizedBox(height: 10),
+                      PressScale(
+                        onTap: () => _showScreenshot(context, pending[i]),
+                        child: Row(
+                          children: [
+                            Icon(Icons.photo_outlined,
+                                size: 16, color: c.inkSecondary),
+                            const SizedBox(width: 6),
+                            Text(
+                              'View payment screenshot',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: c.inkSecondary,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SabkeButton(
+                            label: 'Reject',
+                            variant: SabkeButtonVariant.danger,
+                            height: 48,
+                            onPressed: () => _rejectDialog(context, pending[i]),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: SabkeButton(
+                            label: 'Approve Payment',
+                            icon: Icons.check_rounded,
+                            height: 48,
+                            onPressed: () {
+                              HapticFeedback.mediumImpact();
+                              ctrl.adminVerifyOrder(pending[i].id,
+                                  approve: true);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+
+        const SizedBox(height: 22),
+
+        // Full Orders Activity Feed (always populated with real & historical orders!)
+        Row(
+          children: [
+            Text('All orders', style: context.text.titleMedium),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: c.surfaceSunken,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                '${feedOrders.length}',
+                style: SabkeTheme.mono(context,
+                    fontSize: 11, color: c.inkSecondary),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 9),
+        SizedBox(
+          height: 32,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (final (key, label) in const [
+                ('all', 'All'),
+                ('active', 'Active'),
+                ('delivered', 'Delivered'),
+                ('rejected', 'Rejected'),
+                ('refunds', 'Refunds'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: PressScale(
+                    onTap: () => setState(() => _orderFilter = key),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _orderFilter == key ? c.ink : c.surface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: _orderFilter == key ? c.ink : c.border,
+                        ),
+                      ),
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: _orderFilter == key
+                              ? c.surface
+                              : c.inkSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        if (feedOrders.isEmpty)
+          SabkeCard(
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+            child: Center(
+              child: Text(
+                'No orders match this filter yet.',
+                style: context.text.bodySmall,
+              ),
+            ),
+          )
+        else
+          for (final order in feedOrders) ...[
+            PressScale(
+              scale: 0.988,
+              onTap: () => _openOrderInspector(context, order),
+              child: SabkeCard(
+                padding: const EdgeInsets.all(13),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: c.surfaceSunken,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Center(
+                        child: Text(
+                          'F${order.floor}',
+                          style: SabkeTheme.mono(context,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: c.ink),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${order.studentName} · ${order.roomTag}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.text.titleSmall,
+                                ),
+                              ),
+                              Text(
+                                formatRupees(order.totalPayablePaise),
+                                style: SabkeTheme.mono(context,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            order.items.isEmpty
+                                ? order.orderCode
+                                : order.items
+                                    .map((i) => '${i.quantity}× ${i.name}')
+                                    .join(', '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.bodySmall
+                                ?.copyWith(fontSize: 11.5),
+                          ),
+                          const SizedBox(height: 5),
+                          Row(
+                            children: [
+                              Builder(builder: (context) {
+                                final (bg, fg, dot) =
+                                    orderStatusColors(context, order.status);
+                                return StatusPill(
+                                  label: order.status.label,
+                                  bg: bg,
+                                  fg: fg,
+                                  dotColor: dot,
+                                );
+                              }),
+                              const SizedBox(width: 8),
+                              Text(
+                                order.slotLabel,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.inkMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+      ],
+    );
+  }
+
+  Widget _quickChip(
+    BuildContext context,
+    IconData icon,
+    String label,
+    VoidCallback onTap,
+  ) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: PressScale(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: c.border),
+            boxShadow: c.cardShadow,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: c.ink),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: c.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _KpiCard extends StatelessWidget {
+  const _KpiCard({
+    required this.label,
+    required this.value,
+    required this.sub,
+    required this.accent,
+    this.highlightBorder = false,
+  });
+
+  final String label;
+  final String value;
+  final String sub;
+  final Color accent;
+  final bool highlightBorder;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SabkeCard(
+      padding: const EdgeInsets.all(13),
+      borderColor: highlightBorder ? accent.withValues(alpha: 0.45) : c.border,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: context.text.labelSmall?.copyWith(fontSize: 9.5)),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            style: SabkeTheme.mono(
+              context,
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+              color: accent,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(sub, style: context.text.bodySmall?.copyWith(fontSize: 11.5)),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// TAB 1: GROUPED MASTER BUY LIST
+// ============================================================================
+
+class _BuyListTab extends ConsumerWidget {
+  const _BuyListTab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final state = ref.watch(sabkeProvider);
+    final ctrl = ref.read(sabkeProvider.notifier);
+    final list = ctrl.buyListForSlot(state.activeSlotId);
+
+    final customRequests = <(OrderRecord, OrderLineRecord)>[];
+    for (final o in state.orders) {
+      if (o.slotId != state.activeSlotId) continue;
+      if (o.status != OrderStatus.verifiedQueued &&
+          o.status != OrderStatus.slotLocked &&
+          o.status != OrderStatus.orderedOnPlatform &&
+          o.status != OrderStatus.outForDelivery) {
+        continue;
+      }
+      for (final it in o.items) {
+        if (it.isCustom) customRequests.add((o, it));
+      }
+    }
+
+    final checkedCount = list.where((e) => e.isChecked).length;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      children: [
+        SabkeCard(
+          padding: const EdgeInsets.all(15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Master Buy List',
+                            style: context.text.titleMedium),
+                        Text(
+                          '$checkedCount of ${list.length} SKUs picked on Zepto/Blinkit',
+                          style: context.text.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  CopyPill(
+                    label: 'Copy All',
+                    valueToCopy: list
+                        .map((i) =>
+                            '${i.totalQty}x ${i.name} ${i.variantLabel} (${formatRupees(i.unitPricePaise)})')
+                        .join('\n'),
+                  ),
+                ],
+              ),
+              if (list.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: list.isEmpty ? 0 : checkedCount / list.length,
+                    minHeight: 7,
+                    backgroundColor: c.surfaceSunken,
+                    color: c.brand,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (list.isEmpty)
+          SabkeCard(
+            padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 16),
+            child: Center(
+              child: Text(
+                'No verified orders in ${state.activeSlot.code} yet.',
+                style: context.text.bodySmall,
+              ),
+            ),
+          )
+        else
+          for (var i = 0; i < list.length; i++) ...[
+            PressScale(
+              scale: 0.985,
+              onTap: () => ctrl.adminToggleBuyCheck(
+                  state.activeSlotId, list[i].productId),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: list[i].isChecked ? c.surfaceSunken : c.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: list[i].isChecked
+                        ? c.brand.withValues(alpha: 0.35)
+                        : c.border,
+                  ),
+                  boxShadow: list[i].isChecked ? null : c.cardShadow,
+                ),
+                child: Row(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: list[i].isChecked ? c.brand : Colors.transparent,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(
+                          color: list[i].isChecked ? c.brand : c.borderStrong,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Center(
+                        child: AnimatedCheckPath(
+                          checked: list[i].isChecked,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: c.ink,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${list[i].totalQty}×',
+                        style: SabkeTheme.mono(
+                          context,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: c.surface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${list[i].name} (${list[i].variantLabel})',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: list[i].isChecked ? c.inkMuted : c.ink,
+                              decoration: list[i].isChecked
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
+                          ),
+                          Text(
+                            '${list[i].categoryName} · ${list[i].orderCount} order(s)',
+                            style: context.text.bodySmall
+                                ?.copyWith(fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      formatRupees(list[i].unitPricePaise),
+                      style: SabkeTheme.mono(context,
+                          fontSize: 12.5, color: c.inkSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        if (customRequests.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text('CUSTOM ITEM REQUESTS', style: context.text.labelSmall),
+          const SizedBox(height: 8),
+          for (final (order, item) in customRequests) ...[
+            SabkeCard(
+              padding: const EdgeInsets.all(14),
+              borderColor: c.amber.withValues(alpha: 0.4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${item.quantity}× ${item.name}',
+                            style: context.text.titleSmall),
+                        Text(
+                          '${order.studentName} (${order.roomTag}) · max ${formatRupees(item.unitPricePaise)}',
+                          style: context.text.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (item.productUrl != null)
+                    PressScale(
+                      onTap: () => launchUrl(Uri.parse(item.productUrl!)),
+                      child: Icon(Icons.open_in_new_rounded,
+                          size: 18, color: c.ink),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+        const SizedBox(height: 16),
+        SabkeButton(
+          label: 'Mark Slot Ordered on Zepto / Blinkit',
+          icon: Icons.local_shipping_outlined,
+          onPressed: list.isEmpty && customRequests.isEmpty
+              ? null
+              : () {
+                  ctrl.adminSetSlotStatus(
+                      state.activeSlotId, SlotStatus.ordered);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                        content:
+                            Text('Students updated: Ordered on platform!')),
+                  );
+                },
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================================================
+// TAB 2: FLOOR-SORTED LIFT DELIVERY DROP LIST
+// ============================================================================
+
+class _LiftDropTab extends ConsumerWidget {
+  const _LiftDropTab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final state = ref.watch(sabkeProvider);
+    final ctrl = ref.read(sabkeProvider.notifier);
+
+    final dropOrders = state.orders
+        .where((o) =>
+            o.slotId == state.activeSlotId &&
+            (o.status == OrderStatus.verifiedQueued ||
+                o.status == OrderStatus.slotLocked ||
+                o.status == OrderStatus.orderedOnPlatform ||
+                o.status == OrderStatus.outForDelivery ||
+                o.status == OrderStatus.delivered))
+        .toList()
+      ..sort((a, b) {
+        final blk = a.block.compareTo(b.block);
+        if (blk != 0) return blk;
+        final fl = a.floor.compareTo(b.floor);
+        if (fl != 0) return fl;
+        return a.room.compareTo(b.room);
+      });
+
+    final deliveredCount =
+        dropOrders.where((o) => o.status == OrderStatus.delivered).length;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      children: [
+        SabkeCard(
+          padding: const EdgeInsets.all(15),
+          child: Row(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Lift Delivery Checklist',
+                      style: context.text.titleMedium),
+                  Text('Sorted ascending by Hostel & Floor',
+                      style: context.text.bodySmall),
+                ],
+              ),
+              const Spacer(),
+              StatusPill(
+                label: '$deliveredCount / ${dropOrders.length} dropped',
+                bg: c.brandSoft,
+                fg: c.brand,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (dropOrders.isEmpty)
+          SabkeCard(
+            padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 16),
+            child: Center(
+              child: Text('No verified rooms ready for delivery yet.',
+                  style: context.text.bodySmall),
+            ),
+          )
+        else ...[
+          for (var i = 0; i < dropOrders.length; i++) ...[
+            if (i == 0 ||
+                dropOrders[i].floor != dropOrders[i - 1].floor ||
+                dropOrders[i].block != dropOrders[i - 1].block) ...[
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 12, bottom: 6),
+                child: Text(
+                  '${dropOrders[i].block.toUpperCase()} · FLOOR ${dropOrders[i].floor}',
+                  style: context.text.labelSmall,
+                ),
+              ),
+            ],
+            _LiftRoomCard(
+              order: dropOrders[i],
+              onDelivered: () {
+                HapticFeedback.mediumImpact();
+                ctrl.adminMarkOrderDelivered(dropOrders[i].id);
+              },
+              onOos: (itemId, refund) => ctrl.adminMarkItemOos(
+                orderId: dropOrders[i].id,
+                itemId: itemId,
+                refund: refund,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+class _LiftRoomCard extends StatelessWidget {
+  const _LiftRoomCard({
+    required this.order,
+    required this.onDelivered,
+    required this.onOos,
+  });
+
+  final OrderRecord order;
+  final VoidCallback onDelivered;
+  final void Function(String itemId, bool refund) onOos;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final done = order.status == OrderStatus.delivered;
+
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 220),
+      opacity: done ? 0.65 : 1,
+      child: SabkeCard(
+        padding: const EdgeInsets.all(14),
+        borderColor: done ? c.brand.withValues(alpha: 0.35) : c.border,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: done ? c.brandSoft : c.ink,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    order.roomTag,
+                    style: SabkeTheme.mono(
+                      context,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: done ? c.brand : c.surface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(order.studentName, style: context.text.titleSmall),
+                ),
+                StatusPill(
+                  label: order.oosPreference.shortLabel,
+                  bg: order.oosPreference == OosPreference.refundUpi
+                      ? c.amberSoft
+                      : c.surfaceSunken,
+                  fg: order.oosPreference == OosPreference.refundUpi
+                      ? c.amber
+                      : c.inkSecondary,
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  icon: Icon(Icons.call_outlined,
+                      size: 19, color: c.inkSecondary),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () =>
+                      launchUrl(Uri.parse('tel:${order.studentPhone}')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            for (final it in order.items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Text('${it.quantity}×',
+                        style: SabkeTheme.mono(context, fontSize: 12.5)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${it.name} (${it.variantLabel})',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          decoration:
+                              it.status == ItemFulfillmentStatus.oosRefundPending
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                        ),
+                      ),
+                    ),
+                    if (!done && it.status == ItemFulfillmentStatus.pending)
+                      GestureDetector(
+                        onTap: () => onOos(
+                          it.id,
+                          order.oosPreference == OosPreference.refundUpi,
+                        ),
+                        child: Text(
+                          'Mark OOS',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: c.danger,
+                          ),
+                        ),
+                      )
+                    else if (it.status ==
+                        ItemFulfillmentStatus.oosRefundPending)
+                      Text('Refund ${formatRupees(it.lineTotalPaise)}',
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: c.danger,
+                              fontWeight: FontWeight.w700))
+                    else if (it.status == ItemFulfillmentStatus.oosSwapped)
+                      Text('Swapped',
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: c.amber,
+                              fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 8),
+            SabkeButton(
+              label: done ? 'Delivered' : 'Mark Delivered',
+              icon: Icons.check_rounded,
+              variant: done
+                  ? SabkeButtonVariant.secondary
+                  : SabkeButtonVariant.primary,
+              height: 44,
+              onPressed: done ? null : onDelivered,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// TAB 3: SLOT CONTROLS, EXPORTS & CATALOG INVENTORY
+// ============================================================================
+
+class _ManageTab extends ConsumerStatefulWidget {
+  const _ManageTab({super.key});
+
+  @override
+  ConsumerState<_ManageTab> createState() => _ManageTabState();
+}
+
+class _ManageTabState extends ConsumerState<_ManageTab> {
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _exportCsv(String? slotId) async {
+    final csv = ref.read(sabkeProvider.notifier).buildOrdersCsv(slotId: slotId);
+    final stamp = DateTime.now().toIso8601String().substring(0, 10);
+    final name = 'sabkesath_orders_$stamp.csv';
+    try {
+      final msg = await exportCsvFile(csv, name);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Export failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _importCsv() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['csv'],
+      );
+      final file = result.firstOrNull;
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      final count = ref.read(sabkeProvider.notifier).adminImportCsv(bytes);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Imported / updated $count SKU(s).')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('CSV error: $e')),
+      );
+    }
+  }
+
+  void _editMinPool(DeliverySlot slot) {
+    final ctrl = TextEditingController(
+      text: (slot.minPoolPaise / 100).round().toString(),
+    );
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Update Minimum Target'),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Minimum pool amount (₹)'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () {
+              final v = int.tryParse(ctrl.text.trim()) ?? 199;
+              ref
+                  .read(sabkeProvider.notifier)
+                  .adminUpdateSlotMinPool(slot.id, v * 100);
+              Navigator.pop(ctx);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _addProductSheet() {
+    final nameCtrl = TextEditingController();
+    final varCtrl = TextEditingController();
+    final brandCtrl = TextEditingController();
+    final mrpCtrl = TextEditingController();
+    var catSlug = kCategories.first.slug;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            18,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Add New SKU', style: ctx.text.headlineSmall),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Product name')),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                      child: TextField(
+                          controller: varCtrl,
+                          decoration: const InputDecoration(
+                              labelText: 'Pack / flavor (e.g. 48g)'))),
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: TextField(
+                          controller: mrpCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration:
+                              const InputDecoration(labelText: 'MRP (₹)'))),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                  controller: brandCtrl,
+                  decoration: const InputDecoration(labelText: 'Brand')),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: catSlug,
+                items: [
+                  for (final cat in kCategories)
+                    DropdownMenuItem(value: cat.slug, child: Text(cat.name)),
+                ],
+                onChanged: (v) => setModal(() => catSlug = v ?? catSlug),
+              ),
+              const SizedBox(height: 14),
+              SabkeButton(
+                label: 'Save SKU',
+                onPressed: () {
+                  final mrp = double.tryParse(mrpCtrl.text.trim()) ?? 0;
+                  if (nameCtrl.text.trim().isEmpty || mrp <= 0) return;
+                  final id = 'p-${DateTime.now().millisecondsSinceEpoch}';
+                  ref.read(sabkeProvider.notifier).adminUpsertProduct(Product(
+                        id: id,
+                        skuCode: 'SKU-${id.substring(id.length - 5)}',
+                        categorySlug: catSlug,
+                        name: nameCtrl.text.trim(),
+                        variantLabel: varCtrl.text.trim().isEmpty
+                            ? 'Standard'
+                            : varCtrl.text.trim(),
+                        brand: brandCtrl.text.trim(),
+                        mrpPaise: (mrp * 100).round(),
+                      ));
+                  Navigator.pop(ctx);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final state = ref.watch(sabkeProvider);
+    final ctrl = ref.read(sabkeProvider.notifier);
+    final slot = state.activeSlot;
+    final nextSlot = state.slots.firstWhere(
+      (s) => s.id != slot.id,
+      orElse: () => slot,
+    );
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final catalog = state.products
+        .where((p) =>
+            q.isEmpty ||
+            p.name.toLowerCase().contains(q) ||
+            p.brand.toLowerCase().contains(q))
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+      children: [
+        Text('SLOT & CHECKOUT CONTROLS', style: context.text.labelSmall),
+        const SizedBox(height: 8),
+        SabkeCard(
+          padding: const EdgeInsets.all(15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(slot.label, style: context.text.titleMedium),
+                        Text(
+                          'Min target ${formatRupees(slot.minPoolPaise)} · ${slot.status.name.toUpperCase()}',
+                          style: context.text.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _editMinPool(slot),
+                    child: const Text('Edit Target'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SabkeButton(
+                    label: slot.status == SlotStatus.open
+                        ? 'Lock Slot'
+                        : 'Reopen Slot',
+                    variant: SabkeButtonVariant.secondary,
+                    height: 40,
+                    expand: false,
+                    onPressed: () => ctrl.adminSetSlotStatus(
+                      slot.id,
+                      slot.status == SlotStatus.open
+                          ? SlotStatus.locked
+                          : SlotStatus.open,
+                    ),
+                  ),
+                  SabkeButton(
+                    label: 'Rollover → ${nextSlot.code}',
+                    variant: SabkeButtonVariant.ink,
+                    height: 40,
+                    expand: false,
+                    onPressed: () {
+                      try {
+                        final msg =
+                            ctrl.adminRolloverSlot(slot.id, nextSlot.id);
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text(msg)));
+                      } catch (e) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                              content: Text(
+                                  e.toString().replaceFirst('Bad state: ', ''))),
+                        );
+                      }
+                    },
+                  ),
+                  SabkeButton(
+                    label: 'Cancel & Refund',
+                    variant: SabkeButtonVariant.danger,
+                    height: 40,
+                    expand: false,
+                    onPressed: () {
+                      final n = ctrl.adminCancelSlotForRefund(slot.id);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                            content: Text('Flagged $n order(s) for refund.')),
+                      );
+                    },
+                  ),
+                ],
+              ),
+              const Divider(height: 22),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('1–9p Unique Offset Discount',
+                            style: context.text.titleSmall),
+                        Text('Prevents identical-amount collisions',
+                            style: context.text.bodySmall),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: state.settings.enablePaisaOffset,
+                    activeThumbColor: c.brand,
+                    onChanged: (v) => ctrl.adminUpdateSettings(
+                      state.settings.copyWith(enablePaisaOffset: v),
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 18),
+              Row(
+                children: [
+                  Text('MERCHANT UPI', style: context.text.labelSmall),
+                  const Spacer(),
+                  StatusPill(
+                    label: 'Protected in Supabase Secrets',
+                    bg: c.brandSoft,
+                    fg: c.brand,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text('EXPORTS & BULK CATALOG', style: context.text.labelSmall),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: SabkeButton(
+                label: 'Export Orders CSV',
+                icon: Icons.file_download_outlined,
+                height: 44,
+                onPressed: () => _exportCsv(null),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SabkeButton(
+                label: 'Import Catalog CSV',
+                icon: Icons.upload_file_outlined,
+                variant: SabkeButtonVariant.secondary,
+                height: 44,
+                onPressed: _importCsv,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Text('INVENTORY (${catalog.length} SKUS)',
+                style: context.text.labelSmall),
+            const Spacer(),
+            TextButton.icon(
+              icon: const Icon(Icons.add_rounded, size: 17),
+              label: const Text('Add SKU'),
+              onPressed: _addProductSheet,
+            ),
+          ],
+        ),
+        TextField(
+          controller: _searchCtrl,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            hintText: 'Filter products to toggle stock...',
+            prefixIcon: Icon(Icons.search_rounded, size: 19),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SabkeCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(
+            children: [
+              for (var i = 0; i < catalog.length; i++) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      ProductArtwork(product: catalog[i], size: 40, radius: 10),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${catalog[i].name} (${catalog[i].variantLabel})',
+                              style: context.text.titleSmall,
+                            ),
+                            Text(
+                              '${formatRupees(catalog[i].mrpPaise)} · ${catalog[i].skuCode}',
+                              style: SabkeTheme.code(context,
+                                  fontSize: 11, color: c.inkSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: catalog[i].inStock,
+                        activeThumbColor: c.brand,
+                        onChanged: (_) =>
+                            ctrl.adminToggleProductStock(catalog[i].id),
+                      ),
+                    ],
+                  ),
+                ),
+                if (i < catalog.length - 1) const Divider(height: 1),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
