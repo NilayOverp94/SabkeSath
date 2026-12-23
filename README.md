@@ -29,9 +29,21 @@ flutter run -d chrome \
   --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
 ```
 
-## Release Builds
+## Release Builds & Versioning Policy
+SabkeSath publishes a new GitHub Release APK (`SabkeSath.v1.x.apk`) **after every 5–6 changes** on `main` (starting from `v1.4`). Every release is built as a slim, obfuscated `arm64-v8a` APK (~19 MB) with no merchant UPI or secret keys embedded.
+
 ```bash
-flutter build apk --release --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
-flutter build web --release --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
-flutter build ios --release --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+# Check how many changes landed since the last v* tag
+python3 scripts/release.py --check
+
+# Automatically cut a new v1.x release + upload APK if >= 5 changes landed
+python3 scripts/release.py --if-due
+
+# Preview without changing anything
+python3 scripts/release.py --dry-run
+
+# Platform builds
+flutter build apk --release --target-platform=android-arm64 --obfuscate --split-debug-info=build/debug-info --dart-define-from-file=config/supabase.public.json
+flutter build web --release --dart-define-from-file=config/supabase.public.json
+flutter build ios --release --dart-define-from-file=config/supabase.public.json
 ```
