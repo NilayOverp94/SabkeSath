@@ -957,6 +957,9 @@ class SabkeController extends Notifier<SabkeState> {
       defaultUpiId: defaultUpiId,
     );
     await loadLiveData();
+    if (state.profile != null) {
+      await _saveCachedProfile(state.profile);
+    }
   }
 
   Future<void> signOut() async {
@@ -1345,6 +1348,25 @@ class SabkeController extends Notifier<SabkeState> {
       slots: _recomputeSlots(state.slots, nextOrders),
     );
     _repo?.adminMarkDelivered(orderId);
+  }
+
+  Future<void> adminMarkRefunded(String orderId) async {
+    final nextOrders = state.orders.map((o) {
+      if (o.id != orderId) return o;
+      final nextItems = o.items
+          .map((it) => it.status == ItemFulfillmentStatus.oosRefundPending
+              ? it.copyWith(status: ItemFulfillmentStatus.oosRefunded)
+              : it)
+          .toList();
+      final nextStatus = o.status == OrderStatus.cancelledRefundPending
+          ? OrderStatus.refunded
+          : (o.items.any((i) => i.status == ItemFulfillmentStatus.oosRefundPending)
+              ? OrderStatus.oosRefunded
+              : o.status);
+      return o.copyWith(status: nextStatus, items: nextItems);
+    }).toList();
+    state = state.copyWith(orders: nextOrders);
+    await _repo?.adminMarkRefunded(orderId);
   }
 
   void adminMarkItemOos({

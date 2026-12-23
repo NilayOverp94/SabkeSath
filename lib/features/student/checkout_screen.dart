@@ -687,8 +687,29 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         height: 44,
                         onPressed: () async {
                           final uri = Uri.parse(intent.upiUri);
-                          if (await canLaunchUrl(uri)) {
-                            await launchUrl(uri, mode: LaunchMode.externalApplication);
+                          try {
+                            final opened = await launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
+                            if (!opened && mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Could not open UPI app directly. Use Save QR or Copy UPI ID.',
+                                  ),
+                                ),
+                              );
+                            }
+                          } catch (_) {
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'No UPI app handled this link. Save QR or Copy UPI ID instead.',
+                                ),
+                              ),
+                            );
                           }
                         },
                       ),

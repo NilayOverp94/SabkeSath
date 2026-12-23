@@ -60,3 +60,12 @@ String formatIstTime(DateTime utc) {
   final ist = utc.toUtc().add(const Duration(hours: 5, minutes: 30));
   return DateFormat('h:mm a').format(ist);
 }
+
+/// Realistic estimate of quick-commerce fees saved vs solo Zepto/Blinkit order
+/// (small-cart fee + delivery fee + handling fee).
+int estimateFeesSavedPaise(int orderSubtotalPaise) {
+  if (orderSubtotalPaise <= 0) return 0;
+  if (orderSubtotalPaise < 9900) return 5500; // ₹30 small-cart + ₹20 delivery + ₹5 handling
+  if (orderSubtotalPaise < 19900) return 4000; // ₹15 small-cart + ₹20 delivery + ₹5 handling
+  return 2500; // ₹20 delivery + ₹5 handling
+}

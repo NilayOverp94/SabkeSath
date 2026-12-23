@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import '../config/app_config.dart';
 import '../models/models.dart';
@@ -431,21 +432,14 @@ class ProductArtwork extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(radius - 4),
-          child: Image.network(
-            url,
+          child: CachedNetworkImage(
+            imageUrl: url,
             fit: BoxFit.contain,
-            gaplessPlayback: true,
+            fadeInDuration: const Duration(milliseconds: 180),
+            fadeInCurve: AppMotion.easeOutExpo,
             filterQuality: FilterQuality.medium,
-            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-              if (wasSynchronouslyLoaded) return child;
-              return AnimatedOpacity(
-                opacity: frame == null ? 0.0 : 1.0,
-                duration: const Duration(milliseconds: 240),
-                curve: AppMotion.easeOutExpo,
-                child: child,
-              );
-            },
-            errorBuilder: (_, _, _) => _monogramFallback(context),
+            placeholder: (_, _) => Container(color: const Color(0xFFF7F8FA)),
+            errorWidget: (_, _, _) => _monogramFallback(context),
           ),
         ),
       );

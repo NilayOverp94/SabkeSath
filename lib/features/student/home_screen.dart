@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/app_config.dart';
 import '../../core/data/seed_catalog.dart';
 import '../../core/models/models.dart';
 import '../../core/motion/app_motion.dart';
+import '../../core/services/update_checker.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
@@ -24,12 +26,19 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   Timer? _ticker;
   DateTime _now = DateTime.now();
+  AppUpdateInfo? _update;
+  bool _dismissedUpdate = false;
 
   @override
   void initState() {
     super.initState();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
+    });
+    UpdateChecker.checkForUpdate().then((info) {
+      if (mounted && info != null) {
+        setState(() => _update = info);
+      }
     });
   }
 
@@ -276,6 +285,54 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
 
           const SizedBox(height: 14),
+
+          if (_update != null && !_dismissedUpdate) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+              decoration: BoxDecoration(
+                color: c.brandSoft,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.brand.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.system_update_rounded, size: 20, color: c.brand),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Update available · ${_update!.tagName}',
+                          style: context.text.titleSmall?.copyWith(color: c.brand),
+                        ),
+                        Text(
+                          'Tap to download latest APK',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: c.brand.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => launchUrl(
+                      Uri.parse(_update!.downloadUrl),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    child: const Text('Update'),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.close_rounded, size: 17, color: c.brand),
+                    onPressed: () => setState(() => _dismissedUpdate = true),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           // Instant quick-commerce search trigger pill
           StaggerReveal(

@@ -13,6 +13,9 @@ class AppConfig {
     defaultValue: 'SabkeSath',
   );
 
+  /// Semantic version matched against GitHub Releases for in-app update banner.
+  static const String appVersion = '1.6.0';
+
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
     defaultValue: '',

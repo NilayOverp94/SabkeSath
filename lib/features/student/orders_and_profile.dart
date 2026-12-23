@@ -1,9 +1,12 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/app_config.dart';
 import '../../core/models/models.dart';
 import '../../core/motion/app_motion.dart';
+import '../../core/services/update_checker.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
@@ -405,6 +408,14 @@ void _showOrderDetailsSheet(
                     },
                   ),
                 ],
+                const SizedBox(height: 8),
+                SabkeButton(
+                  label: 'Need help with this order?',
+                  icon: Icons.help_outline_rounded,
+                  variant: SabkeButtonVariant.secondary,
+                  height: 42,
+                  onPressed: () => _showHelpSheet(ctx, orderCode: order.orderCode),
+                ),
                 SizedBox(height: MediaQuery.of(ctx).padding.bottom),
               ],
             ),
@@ -657,7 +668,7 @@ class _PastOrderCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                'Saved ₹40',
+                                'Saved ${formatRupees(estimateFeesSavedPaise(order.totalPayablePaise))}',
                                 style: TextStyle(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w800,
@@ -1153,10 +1164,32 @@ class ProfileScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  StatusPill(
-                    label: profile.isAdmin ? 'Admin' : 'Student',
-                    bg: profile.isAdmin ? c.ink : c.surfaceSunken,
-                    fg: profile.isAdmin ? c.surface : c.inkSecondary,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StatusPill(
+                        label: profile.isAdmin ? 'Admin' : 'Student',
+                        bg: profile.isAdmin ? c.ink : c.surfaceSunken,
+                        fg: profile.isAdmin ? c.surface : c.inkSecondary,
+                      ),
+                      const SizedBox(height: 4),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () =>
+                            _showEditProfileSheet(context, ref, profile),
+                        icon: const Icon(Icons.edit_outlined, size: 14),
+                        label: const Text(
+                          'Edit',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -1164,13 +1197,17 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
 
-          // Blinkit/Zepto-style estimated savings badge
+          // Dynamic estimated savings badge based on actual order sizes
           Builder(builder: (context) {
-            final myOrderCount = state.orders
+            final myOrders = state.orders
                 .where((o) =>
                     o.userId == profile.id && o.status != OrderStatus.rejected)
-                .length;
-            if (myOrderCount == 0) return const SizedBox.shrink();
+                .toList();
+            if (myOrders.isEmpty) return const SizedBox.shrink();
+            final totalSaved = myOrders.fold<int>(
+              0,
+              (sum, o) => sum + estimateFeesSavedPaise(o.totalPayablePaise),
+            );
             return Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: Container(
@@ -1189,12 +1226,12 @@ class ProfileScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'You’ve saved ~${formatRupees(myOrderCount * 4000)}',
+                            'You’ve saved ~${formatRupees(totalSaved)}',
                             style: context.text.titleSmall
                                 ?.copyWith(color: c.brand),
                           ),
                           Text(
-                            'Est. delivery & handling fees avoided across $myOrderCount drop${myOrderCount == 1 ? '' : 's'}',
+                            'Est. small-cart, delivery & handling avoided across ${myOrders.length} drop${myOrders.length == 1 ? '' : 's'}',
                             style: TextStyle(
                               fontSize: 11.5,
                               color: c.brand.withValues(alpha: 0.85),
@@ -1262,6 +1299,37 @@ class ProfileScreen extends ConsumerWidget {
                     Icons.lock_outline_rounded,
                     'UPI Payments',
                     subtitle: 'Shown securely only at checkout',
+                  ),
+                  const Divider(height: 1),
+                  _tile(
+                    context,
+                    Icons.help_outline_rounded,
+                    'Help & Support',
+                    subtitle: 'Wrong UTR, missed drop, or refund query',
+                    onTap: () => _showHelpSheet(context),
+                  ),
+                  const Divider(height: 1),
+                  _tile(
+                    context,
+                    Icons.system_update_rounded,
+                    'SabkeSath v${AppConfig.appVersion}',
+                    subtitle: 'Tap to check for newer APK',
+                    onTap: () async {
+                      final info = await UpdateChecker.checkForUpdate();
+                      if (!context.mounted) return;
+                      if (info == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('You’re on the latest version!'),
+                          ),
+                        );
+                      } else {
+                        launchUrl(
+                          Uri.parse(info.downloadUrl),
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                    },
                   ),
                   if (AppConfig.isDemoMode) ...[
                     const Divider(height: 1),
@@ -1348,6 +1416,251 @@ class ProfileScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+void _showHelpSheet(BuildContext context, {String? orderCode}) {
+  final c = context.colors;
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        MediaQuery.of(ctx).padding.bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: c.borderStrong,
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('Help & Hostel Support', style: ctx.text.headlineSmall),
+          const SizedBox(height: 6),
+          Text(
+            'Entered the wrong UTR, need to cancel before the slot locks, or missed a room drop? Share your order code with the hostel drop admin.',
+            style: ctx.text.bodySmall?.copyWith(height: 1.45),
+          ),
+          if (orderCode != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+              decoration: BoxDecoration(
+                color: c.canvas,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: c.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      orderCode,
+                      style: SabkeTheme.mono(
+                        ctx,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: orderCode));
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        SnackBar(content: Text('Copied $orderCode')),
+                      );
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    label: const Text('Copy'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          SabkeButton(
+            label: 'Got it',
+            onPressed: () => Navigator.pop(ctx),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+void _showEditProfileSheet(
+  BuildContext context,
+  WidgetRef ref,
+  UserProfile profile,
+) {
+  final c = context.colors;
+  final nameCtrl = TextEditingController(text: profile.fullName);
+  final phoneCtrl = TextEditingController(text: profile.phone);
+  final hostelCtrl = TextEditingController(text: profile.hostelBlock);
+  final floorCtrl = TextEditingController(text: profile.floorNumber.toString());
+  final roomCtrl = TextEditingController(text: profile.roomNumber);
+  final upiCtrl = TextEditingController(text: profile.defaultUpiId ?? '');
+  bool saving = false;
+  String? error;
+
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setModal) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          14,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom +
+              MediaQuery.of(ctx).padding.bottom +
+              24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.borderStrong,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text('Edit Profile & Room', style: ctx.text.headlineSmall),
+              const SizedBox(height: 12),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Full Name'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: '10-digit Phone'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: hostelCtrl,
+                decoration: const InputDecoration(labelText: 'Hostel Name'),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: floorCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Floor'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: roomCtrl,
+                      decoration: const InputDecoration(labelText: 'Room No.'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: upiCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Refund UPI ID (optional)',
+                  hintText: 'name@upi',
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  error!,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.danger,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              SabkeButton(
+                label: saving ? 'Saving...' : 'Save Changes',
+                onPressed: saving
+                    ? null
+                    : () async {
+                        final name = nameCtrl.text.trim();
+                        final phone =
+                            phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
+                        final hostel = hostelCtrl.text.trim();
+                        final floor = int.tryParse(floorCtrl.text.trim());
+                        final room = roomCtrl.text.trim();
+                        final upi = upiCtrl.text.trim();
+                        if (name.length < 2 ||
+                            phone.length < 10 ||
+                            hostel.isEmpty ||
+                            floor == null ||
+                            room.isEmpty) {
+                          setModal(() => error =
+                              'Fill all required fields (10-digit phone & valid floor).');
+                          return;
+                        }
+                        if (upi.isNotEmpty && !upi.contains('@')) {
+                          setModal(
+                              () => error = 'Enter a valid UPI ID (e.g. name@upi).');
+                          return;
+                        }
+                        setModal(() {
+                          saving = true;
+                          error = null;
+                        });
+                        try {
+                          await ref.read(sabkeProvider.notifier).completeOnboarding(
+                                fullName: name,
+                                phone: phone,
+                                hostelBlock: hostel,
+                                floorNumber: floor,
+                                roomNumber: room,
+                                defaultUpiId: upi.isEmpty ? null : upi,
+                              );
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Profile updated!'),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (ctx.mounted) {
+                            setModal(() {
+                              saving = false;
+                              error = 'Could not update profile: $e';
+                            });
+                          }
+                        }
+                      },
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class LoginScreen extends ConsumerStatefulWidget {

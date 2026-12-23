@@ -2365,9 +2365,108 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
             p.brand.toLowerCase().contains(q))
         .toList();
 
+    final pendingRefunds = state.orders
+        .where((o) =>
+            o.status == OrderStatus.cancelledRefundPending ||
+            o.items.any((i) => i.status == ItemFulfillmentStatus.oosRefundPending))
+        .toList();
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
       children: [
+        if (pendingRefunds.isNotEmpty) ...[
+          Row(
+            children: [
+              Text('REFUNDS DUE (${pendingRefunds.length})',
+                  style: context.text.labelSmall?.copyWith(color: c.danger)),
+              const Spacer(),
+              Text(
+                'Tap to copy UPI & settle',
+                style: TextStyle(fontSize: 11, color: c.inkMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final o in pendingRefunds) ...[
+            SabkeCard(
+              padding: const EdgeInsets.all(14),
+              borderColor: c.danger.withValues(alpha: 0.35),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${o.studentName} · ${o.roomTag}',
+                          style: context.text.titleSmall,
+                        ),
+                      ),
+                      Text(
+                        formatRupees(
+                          o.status == OrderStatus.cancelledRefundPending
+                              ? o.totalPayablePaise
+                              : o.items
+                                  .where((i) =>
+                                      i.status ==
+                                      ItemFulfillmentStatus.oosRefundPending)
+                                  .fold<int>(0, (s, i) => s + i.lineTotalPaise),
+                        ),
+                        style: SabkeTheme.mono(
+                          context,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: c.danger,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${o.orderCode} · ${o.slotLabel}',
+                    style: context.text.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      SabkeButton(
+                        label: 'Call ${o.studentPhone}',
+                        icon: Icons.call_outlined,
+                        variant: SabkeButtonVariant.secondary,
+                        height: 36,
+                        expand: false,
+                        onPressed: () =>
+                            launchUrl(Uri.parse('tel:${o.studentPhone}')),
+                      ),
+                      SabkeButton(
+                        label: 'Mark Refunded',
+                        icon: Icons.check_rounded,
+                        variant: SabkeButtonVariant.primary,
+                        height: 36,
+                        expand: false,
+                        onPressed: () async {
+                          await ctrl.adminMarkRefunded(o.id);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                    'Marked ${o.orderCode} as refunded.'),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 12),
+        ],
         Text('SLOT & CHECKOUT CONTROLS', style: context.text.labelSmall),
         const SizedBox(height: 8),
         SabkeCard(

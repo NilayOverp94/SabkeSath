@@ -320,6 +320,13 @@ class SupabaseRepository {
     });
   }
 
+  Future<void> adminMarkRefunded(String orderId) async {
+    await _client
+        .from('orders')
+        .update({'status': 'refunded'})
+        .eq('id', orderId);
+  }
+
   Future<void> adminMarkItemOos({
     required bool isCustom,
     required String itemId,
