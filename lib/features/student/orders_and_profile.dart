@@ -3581,7 +3581,43 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _roomCtrl = TextEditingController();
   final _upiCtrl = TextEditingController();
   bool _loading = false;
+  bool _phoneFromAuth = false;
+  String? _knownPhone;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final st = ref.read(sabkeProvider);
+    final authUser = ref.read(sabkeProvider.notifier).repo?.currentUser;
+    String? detected;
+
+    final profPhone =
+        (st.profile?.phone ?? '').replaceAll(RegExp(r'\D'), '');
+    if (profPhone.length == 10) {
+      detected = profPhone;
+    } else {
+      final metaPhone = (authUser?.userMetadata?['phone']?.toString() ?? '')
+          .replaceAll(RegExp(r'\D'), '');
+      if (metaPhone.length >= 10) {
+        detected = metaPhone.substring(metaPhone.length - 10);
+      } else {
+        final email = authUser?.email ?? st.profile?.email ?? '';
+        if (email.endsWith('@phone.sabkesath.app')) {
+          final prefix = email.split('@').first.replaceAll(RegExp(r'\D'), '');
+          if (prefix.length >= 10) {
+            detected = prefix.substring(prefix.length - 10);
+          }
+        }
+      }
+    }
+
+    if (detected != null && detected.length == 10) {
+      _knownPhone = detected;
+      _phoneFromAuth = true;
+      _phoneCtrl.text = detected;
+    }
+  }
 
   @override
   void dispose() {
@@ -3658,7 +3694,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           );
       if (!mounted) return;
       final st = ref.read(sabkeProvider);
-      if (!AppConfig.isDemoMode && st.profile != null && !st.profile!.isPhoneVerified) {
+      if (!AppConfig.isDemoMode &&
+          !_phoneFromAuth &&
+          st.profile != null &&
+          !st.profile!.isPhoneVerified) {
         context.go('/verify-phone');
         return;
       }
@@ -3708,19 +3747,58 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         const InputDecoration(hintText: 'Enter your full name'),
                   ),
                   const SizedBox(height: 12),
-                  Text('10-DIGIT PHONE *', style: context.text.labelSmall),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: _phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    maxLength: 10,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: const InputDecoration(
-                      counterText: '',
-                      hintText: 'Enter 10-digit mobile number',
+                  if (_knownPhone == null) ...[
+                    Text('10-DIGIT PHONE *', style: context.text.labelSmall),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      maxLength: 10,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(
+                        counterText: '',
+                        hintText: 'Enter 10-digit mobile number',
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
+                    const SizedBox(height: 12),
+                  ] else ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: c.brandSoft,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                            color: c.brand.withValues(alpha: 0.25)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.verified_rounded,
+                              size: 16, color: c.brand),
+                          const SizedBox(width: 8),
+                          Text(
+                            '+91 ${_knownPhone!.substring(0, 5)} ${_knownPhone!.substring(5)}',
+                            style: SabkeTheme.mono(
+                              context,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: c.brand,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            'Verified via OTP',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: c.brand,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   Text('HOSTEL NAME *', style: context.text.labelSmall),
                   const SizedBox(height: 6),
                   TextField(
