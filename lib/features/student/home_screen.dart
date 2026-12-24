@@ -461,19 +461,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   .read(sabkeProvider.notifier)
                                   .selectSlot(s.id);
                             },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              curve: AppMotion.easeOutExpo,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 13, vertical: 7),
-                              decoration: BoxDecoration(
-                                color: selected ? c.brandSoft : c.canvas,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: selected ? c.brand : c.border,
-                                  width: selected ? 1.3 : 1,
+                            child: AnimatedScale(
+                              duration: AppMotion.reduced(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              curve: Curves.easeOutBack,
+                              scale: selected ? 1.04 : 1.0,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 220),
+                                curve: AppMotion.easeOutExpo,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 13, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: selected ? c.brandSoft : c.canvas,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: selected ? c.brand : c.border,
+                                    width: selected ? 1.3 : 1,
+                                  ),
                                 ),
-                              ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -498,6 +504,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     ),
                                   ),
                                 ],
+                              ),
                               ),
                             ),
                           );
@@ -757,21 +764,27 @@ class _HomeFavoriteCard extends ConsumerWidget {
     final qty = ref.watch(sabkeProvider.select((s) => s.qtyOf(product.id)));
     final ctrl = ref.read(sabkeProvider.notifier);
 
-    return PressScale(
-      scale: 0.98,
-      enableHaptics: false,
-      onTap: () => showProductDetailSheet(context, product),
-      child: Container(
-        width: 132,
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: qty > 0 ? c.brand.withValues(alpha: 0.5) : c.border,
+    return PopOnChange(
+      trigger: qty,
+      peakScale: 1.045,
+      child: PressScale(
+        scale: 0.95,
+        enableHaptics: false,
+        onTap: () => showProductDetailSheet(context, product),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: AppMotion.easeOutExpo,
+          width: 132,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: qty > 0 ? c.brand.withValues(alpha: 0.6) : c.border,
+              width: qty > 0 ? 1.5 : 1,
+            ),
+            boxShadow: c.cardShadow,
           ),
-          boxShadow: c.cardShadow,
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -894,6 +907,7 @@ class _HomeFavoriteCard extends ConsumerWidget {
               ],
             ),
           ],
+        ),
         ),
       ),
     );

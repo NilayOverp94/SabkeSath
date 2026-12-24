@@ -178,28 +178,32 @@ class StudentShell extends ConsumerWidget {
                                 ],
                               ),
                               const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 7),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'View Cart',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: c.brand,
+                              PopOnChange(
+                                trigger: state.cartCount,
+                                peakScale: 1.09,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'View Cart',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: c.brand,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Icon(Icons.arrow_forward_rounded,
-                                        size: 15, color: c.brand),
-                                  ],
+                                      const SizedBox(width: 3),
+                                      Icon(Icons.arrow_forward_rounded,
+                                          size: 15, color: c.brand),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],

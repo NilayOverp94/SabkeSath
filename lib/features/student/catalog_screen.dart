@@ -487,43 +487,50 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     final selected = _selectedCategory == slug;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: PressScale(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => _selectedCategory = slug);
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: AppMotion.easeOutExpo,
-          padding: EdgeInsets.fromLTRB(thumb != null ? 5 : 13, 4, 13, 4),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? c.ink : c.surface,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected ? c.ink : c.border,
-              width: 1,
-            ),
-            boxShadow: selected ? null : c.cardShadow,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (thumb != null) ...[
-                ClipOval(
-                  child: ProductArtwork(product: thumb, size: 24, radius: 99),
-                ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? c.surface : c.ink,
-                ),
+      child: AnimatedScale(
+        duration: AppMotion.reduced(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        curve: Curves.easeOutBack,
+        scale: selected ? 1.05 : 1.0,
+        child: PressScale(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _selectedCategory = slug);
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: AppMotion.easeOutExpo,
+            padding: EdgeInsets.fromLTRB(thumb != null ? 5 : 13, 4, 13, 4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? c.ink : c.surface,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: selected ? c.ink : c.border,
+                width: 1,
               ),
-            ],
+              boxShadow: selected ? null : c.cardShadow,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (thumb != null) ...[
+                  ClipOval(
+                    child: ProductArtwork(product: thumb, size: 24, radius: 99),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? c.surface : c.ink,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -547,21 +554,26 @@ class _ProductTile extends ConsumerWidget {
     return AnimatedOpacity(
       duration: AppMotion.fast,
       opacity: canOrder ? 1.0 : 0.58,
-      child: PressScale(
-        scale: 0.985,
-        enableHaptics: false,
-        onTap: () => showProductDetailSheet(context, product),
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: qty > 0 ? c.brand.withValues(alpha: 0.45) : c.border,
-              width: qty > 0 ? 1.3 : 1,
+      child: PopOnChange(
+        trigger: qty,
+        peakScale: 1.035,
+        child: PressScale(
+          scale: 0.96,
+          enableHaptics: false,
+          onTap: () => showProductDetailSheet(context, product),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: AppMotion.easeOutExpo,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: qty > 0 ? c.brand.withValues(alpha: 0.55) : c.border,
+                width: qty > 0 ? 1.5 : 1,
+              ),
+              boxShadow: c.cardShadow,
             ),
-            boxShadow: c.cardShadow,
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -749,6 +761,7 @@ class _ProductTile extends ConsumerWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

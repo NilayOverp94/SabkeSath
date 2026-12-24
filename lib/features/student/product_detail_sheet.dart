@@ -95,28 +95,42 @@ class _ProductDetailSheetState extends ConsumerState<_ProductDetailSheet> {
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
                 child: Row(
                   children: [
-                    PressScale(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        ctrl.toggleFavorite(liveProduct.id);
-                      },
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: state.favoriteProductIds.contains(liveProduct.id)
-                              ? c.dangerSoft
-                              : c.surfaceSunken,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          state.favoriteProductIds.contains(liveProduct.id)
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          size: 18,
-                          color: state.favoriteProductIds.contains(liveProduct.id)
-                              ? c.danger
-                              : c.ink,
+                    PopOnChange(
+                      trigger: state.favoriteProductIds.contains(liveProduct.id),
+                      peakScale: 1.32,
+                      child: PressScale(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          ctrl.toggleFavorite(liveProduct.id);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: AppMotion.easeOutExpo,
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: state.favoriteProductIds.contains(liveProduct.id)
+                                ? c.dangerSoft
+                                : c.surfaceSunken,
+                            shape: BoxShape.circle,
+                          ),
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            transitionBuilder: (child, anim) =>
+                                ScaleTransition(scale: anim, child: child),
+                            child: Icon(
+                              state.favoriteProductIds.contains(liveProduct.id)
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              key: ValueKey(
+                                state.favoriteProductIds.contains(liveProduct.id),
+                              ),
+                              size: 19,
+                              color: state.favoriteProductIds.contains(liveProduct.id)
+                                  ? c.danger
+                                  : c.ink,
+                            ),
+                          ),
                         ),
                       ),
                     ),
