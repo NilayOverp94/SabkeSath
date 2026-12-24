@@ -1057,16 +1057,26 @@ class SabkeController extends Notifier<SabkeState> {
     required String email,
     required String password,
     required bool isSignUp,
+    String? rawPhone,
   }) async {
     final repo = _repo;
     if (repo == null) {
       signInDemo(email: email);
       return;
     }
+    var loginEmail = email;
+    // When logging in with a mobile number, check if it's linked to a real email
+    // (e.g. Admin Gmail or Google Auth account) before using the synthetic email.
+    if (!isSignUp && rawPhone != null && rawPhone.trim().isNotEmpty) {
+      final resolved = await repo.resolveLoginEmailForPhone(rawPhone);
+      if (resolved != null && resolved.isNotEmpty) {
+        loginEmail = resolved;
+      }
+    }
     if (isSignUp) {
-      await repo.signUp(email: email, password: password);
+      await repo.signUp(email: loginEmail, password: password);
     } else {
-      await repo.signIn(email: email, password: password);
+      await repo.signIn(email: loginEmail, password: password);
     }
     await loadLiveData();
   }

@@ -2693,6 +2693,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             email: email,
             password: pw,
             isSignUp: _isSignUp,
+            rawPhone: _useEmail ? null : rawPhone,
           );
       if (!_useEmail && rawPhone.length == 10) {
         await ref.read(sabkeProvider.notifier).savePhoneForQuickLogin(rawPhone);
@@ -2710,6 +2711,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
       if (!st.isOnboarded) {
         context.go('/onboarding');
+        return;
+      }
+      if (!AppConfig.isDemoMode && st.profile != null && !st.profile!.isPhoneVerified) {
+        context.go('/verify-phone');
         return;
       }
       final nextRoute =
@@ -3620,12 +3625,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             defaultUpiId: upi.isEmpty ? null : upi,
           );
       if (!mounted) return;
+      final st = ref.read(sabkeProvider);
+      if (!AppConfig.isDemoMode && st.profile != null && !st.profile!.isPhoneVerified) {
+        context.go('/verify-phone');
+        return;
+      }
       final nextRoute =
           ref.read(sabkeProvider.notifier).consumePendingReturnRoute();
       if (nextRoute != null) {
         context.go(nextRoute);
       } else {
-        final st = ref.read(sabkeProvider);
         context.go((st.profile?.isAdmin == true && st.isAdminViewMode)
             ? '/admin'
             : '/home');
@@ -3754,6 +3763,371 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     loading: _loading,
                     onPressed: _save,
                   ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen SMS OTP verification prompt shown right after creating an account
+/// or logging back into an unverified account.
+class PhoneVerifyScreen extends ConsumerStatefulWidget {
+  const PhoneVerifyScreen({super.key});
+
+  @override
+  ConsumerState<PhoneVerifyScreen> createState() => _PhoneVerifyScreenState();
+}
+
+class _PhoneVerifyScreenState extends ConsumerState<PhoneVerifyScreen> {
+  final _phoneCtrl = TextEditingController();
+  final _otpCtrl = TextEditingController();
+  bool _codeSent = false;
+  bool _sending = false;
+  bool _verifying = false;
+  int _cooldown = 0;
+  Timer? _timer;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final phone = ref.read(sabkeProvider).profile?.phone ?? '';
+    _phoneCtrl.text = phone;
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _phoneCtrl.dispose();
+    _otpCtrl.dispose();
+    super.dispose();
+  }
+
+  String _cleanPhone() {
+    final d = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
+    return d.length >= 10 ? d.substring(d.length - 10) : d;
+  }
+
+  void _startCooldown() {
+    _timer?.cancel();
+    setState(() => _cooldown = 60);
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_cooldown <= 1) {
+        t.cancel();
+        setState(() => _cooldown = 0);
+      } else {
+        setState(() => _cooldown--);
+      }
+    });
+  }
+
+  void _continueToApp() {
+    final ctrl = ref.read(sabkeProvider.notifier);
+    final next = ctrl.consumePendingReturnRoute();
+    if (next != null) {
+      context.go(next);
+      return;
+    }
+    final st = ref.read(sabkeProvider);
+    context.go((st.profile?.isAdmin == true && st.isAdminViewMode)
+        ? '/admin'
+        : '/home');
+  }
+
+  Future<void> _sendOtp() async {
+    final phone = _cleanPhone();
+    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
+      setState(() => _error = 'Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await ref.read(sabkeProvider.notifier).sendSmsOtp(phone);
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      setState(() => _codeSent = true);
+      _startCooldown();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString().replaceFirst('Bad state: ', ''));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _verifyOtp() async {
+    final phone = _cleanPhone();
+    final code = _otpCtrl.text.replaceAll(RegExp(r'\D'), '');
+    if (code.length != 6) {
+      setState(() => _error = 'Enter the 6-digit OTP sent by SMS.');
+      return;
+    }
+    setState(() {
+      _verifying = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(sabkeProvider.notifier)
+          .verifySmsOtp(phone: phone, code: code);
+      if (!mounted) return;
+      HapticFeedback.heavyImpact();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Phone number verified!')),
+      );
+      _continueToApp();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString().replaceFirst('Bad state: ', ''));
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ResponsiveFrame(
+      maxWidth: 440,
+      child: Scaffold(
+        backgroundColor: c.canvas,
+        appBar: AppBar(
+          backgroundColor: c.canvas,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: true,
+          title: Text(
+            'Verify phone',
+            style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          actions: [
+            TextButton(
+              onPressed: _continueToApp,
+              child: Text(
+                'Skip',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: c.inkSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: c.brandSoft,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Icon(Icons.sms_outlined, size: 30, color: c.brand),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    _codeSent ? 'Enter 6-digit OTP' : 'Verify your mobile',
+                    textAlign: TextAlign.center,
+                    style: context.text.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _codeSent
+                        ? 'We sent an SMS code to +91 ${_cleanPhone()}. Valid for 5 minutes.'
+                        : 'Confirm your phone number via SMS OTP so room drops and updates reach you.',
+                    textAlign: TextAlign.center,
+                    style: context.text.bodySmall?.copyWith(
+                      fontSize: 13,
+                      color: c.inkSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  TextField(
+                    controller: _phoneCtrl,
+                    enabled: !_codeSent,
+                    keyboardType: TextInputType.phone,
+                    maxLength: 10,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    style: SabkeTheme.mono(
+                      context,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: c.ink,
+                    ),
+                    decoration: InputDecoration(
+                      counterText: '',
+                      hintText: '10-digit mobile number',
+                      filled: true,
+                      fillColor: c.surface,
+                      prefixIcon: Padding(
+                        padding: const EdgeInsets.only(left: 16, right: 10),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '+91',
+                              style: SabkeTheme.mono(
+                                context,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: c.ink,
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            Container(
+                              width: 1,
+                              height: 18,
+                              color: c.borderStrong,
+                            ),
+                          ],
+                        ),
+                      ),
+                      prefixIconConstraints: const BoxConstraints(minWidth: 0),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide(color: c.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide(color: c.border),
+                      ),
+                    ),
+                  ),
+                  if (_codeSent) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _otpCtrl,
+                      autofocus: true,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      autofillHints: const [AutofillHints.oneTimeCode],
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      textAlign: TextAlign.center,
+                      style: SabkeTheme.mono(
+                        context,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: c.ink,
+                      ),
+                      onSubmitted: (_) => _verifyOtp(),
+                      decoration: InputDecoration(
+                        counterText: '',
+                        hintText: '• • • • • •',
+                        filled: true,
+                        fillColor: c.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(color: c.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(color: c.border),
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: c.dangerSoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        _error!,
+                        style: TextStyle(
+                          fontSize: 12.2,
+                          fontWeight: FontWeight.w600,
+                          color: c.danger,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  PressScale(
+                    onTap: _codeSent
+                        ? (_verifying ? null : _verifyOtp)
+                        : (_sending ? null : _sendOtp),
+                    child: Container(
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: c.ink,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Center(
+                        child: (_sending || _verifying)
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: c.surface,
+                                ),
+                              )
+                            : Text(
+                                _codeSent
+                                    ? 'Verify & continue →'
+                                    : 'Send 6-digit OTP →',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.surface,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                  if (_codeSent) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _codeSent = false;
+                            _otpCtrl.clear();
+                            _error = null;
+                          }),
+                          child: const Text('Change number'),
+                        ),
+                        TextButton(
+                          onPressed: (_cooldown > 0 || _sending)
+                              ? null
+                              : _sendOtp,
+                          child: Text(
+                            _cooldown > 0
+                                ? 'Resend in ${_cooldown}s'
+                                : 'Resend OTP',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -27,13 +27,38 @@ class SupabaseRepository {
       _client.auth.signUp(email: email.trim(), password: password);
 
   Future<bool> signInWithGoogle() {
-    final redirectTo = kIsWeb
-        ? '${Uri.base.origin}${Uri.base.path}'
-        : 'io.supabase.sabkesath://login-callback/';
+    // Web uses clean origin+path without hash fragment; mobile uses custom scheme
+    // registered in AndroidManifest.xml and Info.plist.
+    final webBase = '${Uri.base.origin}${Uri.base.path}';
+    final redirectTo =
+        kIsWeb ? webBase : 'io.supabase.sabkesath://login-callback/';
     return _client.auth.signInWithOAuth(
       OAuthProvider.google,
       redirectTo: redirectTo,
+      authScreenLaunchMode: kIsWeb
+          ? LaunchMode.platformDefault
+          : LaunchMode.externalApplication,
     );
+  }
+
+  /// Resolves a 10-digit mobile number stored in `public.profiles.phone`
+  /// to the linked `auth.users.email` (so Admin & Google accounts can log in
+  /// with either their mobile number or email).
+  Future<String?> resolveLoginEmailForPhone(String rawPhone) async {
+    final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
+    final ten =
+        digits.length >= 10 ? digits.substring(digits.length - 10) : digits;
+    if (ten.length != 10) return null;
+    try {
+      final res = await _client.rpc(
+        'resolve_login_email',
+        params: {'p_phone': ten},
+      );
+      if (res is String && res.contains('@')) return res.trim();
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> signOut() => _client.auth.signOut();

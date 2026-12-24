@@ -50,7 +50,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Only `/admin` is strictly locked; `/login` & `/onboarding` remain optional
       // until the user chooses to sign in or place an order.
       if (appState.profile == null) {
-        if (loc == '/splash' || loc.startsWith('/admin') || loc == '/onboarding') {
+        if (loc == '/splash' ||
+            loc.startsWith('/admin') ||
+            loc == '/onboarding' ||
+            loc == '/verify-phone') {
           return '/home';
         }
         return null;
@@ -59,6 +62,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Signed-in user who hasn't completed hostel details yet
       if (!appState.isOnboarded) {
         return loc == '/onboarding' ? null : '/onboarding';
+      }
+
+      // Allow signed-in users to complete optional/prompted SMS OTP verification
+      if (loc == '/verify-phone') {
+        return null;
       }
 
       // Signed-in & onboarded users leaving splash/login/onboarding go to their pending route or cockpit
@@ -103,6 +111,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => AppMotion.page(
           state: state,
           child: const OnboardingScreen(),
+          beginOffset: const Offset(0, 0.03),
+        ),
+      ),
+      GoRoute(
+        path: '/verify-phone',
+        pageBuilder: (context, state) => AppMotion.page(
+          state: state,
+          child: const PhoneVerifyScreen(),
           beginOffset: const Offset(0, 0.03),
         ),
       ),
