@@ -609,3 +609,163 @@ class _SkeletonBoxState extends State<SkeletonBox>
     );
   }
 }
+
+/// Triggers a crisp Framer-style spring pop whenever [trigger] changes.
+/// Automatically skips scaling when reduced motion is enabled.
+class PopOnChange extends StatefulWidget {
+  const PopOnChange({
+    super.key,
+    required this.trigger,
+    required this.child,
+    this.peakScale = 1.06,
+  });
+
+  final Object? trigger;
+  final Widget child;
+  final double peakScale;
+
+  @override
+  State<PopOnChange> createState() => _PopOnChangeState();
+}
+
+class _PopOnChangeState extends State<PopOnChange>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 340),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant PopOnChange oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.trigger != widget.trigger && !AppMotion.reduced(context)) {
+      _ctrl.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppMotion.reduced(context)) return widget.child;
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, child) {
+        final t = _ctrl.value;
+        // Fast pop out (0 -> 0.35), smooth settle back (0.35 -> 1.0)
+        final factor = t < 0.35
+            ? Curves.easeOutCubic.transform(t / 0.35)
+            : 1.0 - Curves.easeOutBack.transform((t - 0.35) / 0.65).clamp(0.0, 1.0);
+        final scale = 1.0 + (widget.peakScale - 1.0) * factor;
+        return Transform.scale(scale: scale, child: child);
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// Vertically rolling search placeholder prompt (keeps the Home search pill alive).
+class CyclingSearchHint extends StatefulWidget {
+  const CyclingSearchHint({
+    super.key,
+    required this.hints,
+    required this.style,
+    this.interval = const Duration(milliseconds: 2600),
+  });
+
+  final List<String> hints;
+  final TextStyle style;
+  final Duration interval;
+
+  @override
+  State<CyclingSearchHint> createState() => _CyclingSearchHintState();
+}
+
+class _CyclingSearchHintState extends State<CyclingSearchHint>
+    with SingleTickerProviderStateMixin {
+  int _idx = 0;
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: widget.interval,
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          if (!AppMotion.reduced(context) && widget.hints.length > 1) {
+            setState(() => _idx = (_idx + 1) % widget.hints.length);
+          }
+          _ctrl.forward(from: 0);
+        }
+      });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduced(context) || widget.hints.length <= 1) {
+      _ctrl.stop();
+    } else if (!_ctrl.isAnimating) {
+      _ctrl.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = AppMotion.reduced(context);
+    final text = widget.hints[_idx % widget.hints.length];
+    return ClipRect(
+      child: AnimatedSwitcher(
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 360),
+        switchInCurve: AppMotion.easeOutExpo,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, anim) {
+          if (reduced) return child;
+          final isEntering = child.key == ValueKey(_idx);
+          return FadeTransition(
+            opacity: anim,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: isEntering ? const Offset(0, 0.7) : const Offset(0, -0.7),
+                end: Offset.zero,
+              ).animate(anim),
+              child: child,
+            ),
+          );
+        },
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            ...previousChildren,
+            ?currentChild,
+          ],
+        ),
+        child: Text(
+          text,
+          key: ValueKey(_idx),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: widget.style,
+        ),
+      ),
+    );
+  }
+}

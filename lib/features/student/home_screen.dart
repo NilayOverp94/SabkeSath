@@ -339,10 +339,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     Icon(Icons.search_rounded, size: 20, color: c.inkMuted),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        'Search "spicy", "all nighter", "maggi"...',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: CyclingSearchHint(
+                        hints: const [
+                          'Search "spicy chips"...',
+                          'Search "midnight maggi"...',
+                          'Search "cold coffee"...',
+                          'Search "under ₹30"...',
+                          'Search "all nighter"...',
+                        ],
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w500,
