@@ -2452,6 +2452,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phoneCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
+  final _otpFocus = FocusNode();
   final _emailCtrl = TextEditingController();
   final _pwCtrl = TextEditingController();
 
@@ -2483,6 +2484,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _timer?.cancel();
     _phoneCtrl.dispose();
     _otpCtrl.dispose();
+    _otpFocus.dispose();
     _emailCtrl.dispose();
     _pwCtrl.dispose();
     super.dispose();
@@ -2651,6 +2653,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       HapticFeedback.mediumImpact();
       setState(() => _codeSent = true);
       _startCooldown();
+      // Transfer focus only after the OTP destination becomes interactive
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _codeSent) _otpFocus.requestFocus();
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString().replaceFirst('Bad state: ', ''));
@@ -2865,12 +2871,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ],
                         ),
                         child: Center(
-                          child: Icon(
-                            _codeSent
-                                ? Icons.sms_outlined
-                                : Icons.shopping_bag_rounded,
-                            color: Colors.white,
-                            size: 31,
+                          child: AnimatedSwitcher(
+                            duration: reduced
+                                ? Duration.zero
+                                : const Duration(milliseconds: 200),
+                            child: busy
+                                ? const _ThreeDotScanner(
+                                    key: ValueKey('scan'),
+                                  )
+                                : Icon(
+                                    _codeSent
+                                        ? Icons.sms_outlined
+                                        : Icons.shopping_bag_rounded,
+                                    key: ValueKey(_codeSent),
+                                    color: Colors.white,
+                                    size: 31,
+                                  ),
                           ),
                         ),
                       ),
@@ -3056,72 +3072,119 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             : null,
                       ),
                     ),
-                    if (_codeSent) ...[
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _otpCtrl,
-                        autofocus: true,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-                        autofillHints: const [AutofillHints.oneTimeCode],
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        textAlign: TextAlign.center,
-                        style: SabkeTheme.mono(
-                          context,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: c.ink,
-                        ),
-                        onChanged: (_) => setState(() => _error = null),
-                        onSubmitted: (_) => _verifyOtp(),
-                        decoration: pillDecoration(
-                          hint: '• • • • • •',
-                          prefix: const SizedBox(width: 12),
-                        ),
-                      ),
-                    ],
-                  ],
-
-                  AnimatedSize(
-                    duration: reduced
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                    child: _error == null
-                        ? const SizedBox.shrink()
-                        : Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: c.dangerSoft,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                    color: c.danger.withValues(alpha: 0.25)),
+                    if (reduced)
+                      if (_codeSent)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Semantics(
+                            liveRegion: true,
+                            label: 'Enter 6-digit OTP sent to +91 ${_cleanPhone()}',
+                            child: TextField(
+                              controller: _otpCtrl,
+                              focusNode: _otpFocus,
+                              keyboardType: TextInputType.number,
+                              maxLength: 6,
+                              autofillHints: const [
+                                AutofillHints.oneTimeCode,
+                              ],
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              textAlign: TextAlign.center,
+                              style: SabkeTheme.mono(
+                                context,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: c.ink,
                               ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.error_outline_rounded,
-                                      size: 17, color: c.danger),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      _error!,
-                                      style: TextStyle(
-                                        fontSize: 12.2,
-                                        fontWeight: FontWeight.w600,
-                                        color: c.danger,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                              onChanged: (_) => setState(() => _error = null),
+                              onSubmitted: (_) => _verifyOtp(),
+                              decoration: pillDecoration(
+                                hint: '• • • • • •',
+                                prefix: const SizedBox(width: 12),
                               ),
                             ),
                           ),
-                  ),
+                        )
+                      else
+                        const SizedBox.shrink()
+                    else
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 260),
+                        curve: AppMotion.easeOutExpo,
+                        child: !_codeSent
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  label: 'Enter 6-digit OTP sent to +91 ${_cleanPhone()}',
+                                  child: TextField(
+                                    controller: _otpCtrl,
+                                    focusNode: _otpFocus,
+                                    keyboardType: TextInputType.number,
+                                    maxLength: 6,
+                                    autofillHints: const [
+                                      AutofillHints.oneTimeCode,
+                                    ],
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
+                                    textAlign: TextAlign.center,
+                                    style: SabkeTheme.mono(
+                                      context,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      color: c.ink,
+                                    ),
+                                    onChanged: (_) =>
+                                        setState(() => _error = null),
+                                    onSubmitted: (_) => _verifyOtp(),
+                                    decoration: pillDecoration(
+                                      hint: '• • • • • •',
+                                      prefix: const SizedBox(width: 12),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
+                  ],
+
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: c.dangerSoft,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                                color: c.danger.withValues(alpha: 0.25)),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.error_outline_rounded,
+                                  size: 17, color: c.danger),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _error!,
+                                  style: TextStyle(
+                                    fontSize: 12.2,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.danger,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
 
                   const SizedBox(height: 18),
 
@@ -3145,45 +3208,85 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ],
                       ),
                       child: Center(
-                        child: busy
-                            ? SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: c.surface,
-                                ),
-                              )
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    _useAdminEmail
-                                        ? 'Log in'
-                                        : (_codeSent
-                                            ? 'Verify & continue'
-                                            : 'Send OTP'),
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: c.surface,
-                                    ),
+                        child: AnimatedSwitcher(
+                          duration: reduced
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
+                          switchInCurve: AppMotion.easeOutExpo,
+                          transitionBuilder: (child, anim) => reduced
+                              ? child
+                              : FadeTransition(
+                                  opacity: anim,
+                                  child: SlideTransition(
+                                    position: Tween<Offset>(
+                                      begin: const Offset(0, 0.25),
+                                      end: Offset.zero,
+                                    ).animate(anim),
+                                    child: child,
                                   ),
-                                  const SizedBox(width: 8),
-                                  Icon(Icons.arrow_forward_rounded,
-                                      size: 18, color: c.surface),
-                                ],
-                              ),
+                                ),
+                          child: busy
+                              ? Row(
+                                  key: const ValueKey('busy'),
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      width: 17,
+                                      height: 17,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: c.surface,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      _sending ? 'Sending OTP…' : 'Verifying…',
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.surface,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Row(
+                                  key: ValueKey('$_useAdminEmail-$_codeSent'),
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _useAdminEmail
+                                          ? 'Log in'
+                                          : (_codeSent
+                                              ? 'Verify & continue'
+                                              : 'Send OTP'),
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.surface,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(Icons.arrow_forward_rounded,
+                                        size: 18, color: c.surface),
+                                  ],
+                                ),
+                        ),
                       ),
                     ),
                   ),
 
                   if (!_useAdminEmail && _codeSent) ...[
                     const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 2,
                       children: [
                         TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
                           onPressed: () => setState(() {
                             _codeSent = false;
                             _otpCtrl.clear();
@@ -3192,12 +3295,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           child: const Text('Change number'),
                         ),
                         TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
                           onPressed:
                               (_cooldown > 0 || _sending) ? null : _sendOtp,
-                          child: Text(
-                            _cooldown > 0
-                                ? 'Resend in ${_cooldown}s'
-                                : 'Resend OTP',
+                          child: AnimatedSwitcher(
+                            duration: reduced
+                                ? Duration.zero
+                                : const Duration(milliseconds: 180),
+                            transitionBuilder: (child, anim) => reduced
+                                ? child
+                                : FadeTransition(
+                                    opacity: anim,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: const Offset(0, -0.3),
+                                        end: Offset.zero,
+                                      ).animate(anim),
+                                      child: child,
+                                    ),
+                                  ),
+                            child: Text(
+                              _cooldown > 0
+                                  ? 'Resend 00:${_cooldown.toString().padLeft(2, '0')}'
+                                  : 'Resend OTP',
+                              key: ValueKey(_cooldown),
+                              style: SabkeTheme.mono(
+                                context,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: _cooldown > 0 ? c.inkMuted : c.brand,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -3293,6 +3423,89 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Three-square looping scanning pulse inspired by CRED 1014960105.
+/// Renders static squares when reduced motion is enabled.
+class _ThreeDotScanner extends StatefulWidget {
+  const _ThreeDotScanner({super.key});
+
+  @override
+  State<_ThreeDotScanner> createState() => _ThreeDotScannerState();
+}
+
+class _ThreeDotScannerState extends State<_ThreeDotScanner>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = AppMotion.reduced(context);
+    if (reduced) {
+      return const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ScanSquare(opacity: 0.9),
+          SizedBox(width: 5),
+          _ScanSquare(opacity: 0.65),
+          SizedBox(width: 5),
+          _ScanSquare(opacity: 0.9),
+        ],
+      );
+    }
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, _) {
+        double wave(double offset) {
+          final t = (_ctrl.value + offset) % 1.0;
+          return 0.35 + 0.65 * (1.0 - (t * 2.0 - 1.0).abs());
+        }
+
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ScanSquare(opacity: wave(0.0)),
+            const SizedBox(width: 5),
+            _ScanSquare(opacity: wave(0.33)),
+            const SizedBox(width: 5),
+            _ScanSquare(opacity: wave(0.66)),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ScanSquare extends StatelessWidget {
+  const _ScanSquare({required this.opacity});
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 7,
+      height: 7,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: opacity),
+        borderRadius: BorderRadius.circular(2),
       ),
     );
   }

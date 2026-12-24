@@ -1,7 +1,10 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabkesath/core/data/seed_catalog.dart';
+import 'package:sabkesath/core/theme/app_theme.dart';
 import 'package:sabkesath/core/utils/semantic_search.dart';
+import 'package:sabkesath/features/student/orders_and_profile.dart';
 import 'package:sabkesath/main.dart';
 
 void main() {
@@ -10,6 +13,44 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('DROP TO ROOM'), findsOneWidget);
     expect(find.text('UPCOMING DROPS'), findsOneWidget);
+  });
+
+  testWidgets('Passwordless OTP login handles touch, keyboard & reduced motion', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: SabkeTheme.light(),
+          home: const MediaQuery(
+            data: MediaQueryData(disableAnimations: true),
+            child: LoginScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Resting state: phone field + Send OTP pill + Google pill (no password!)
+    expect(find.text('Welcome to SabkeSath'), findsOneWidget);
+    expect(find.text('Send OTP'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+
+    // Invalid short number shows inline validation
+    await tester.enterText(find.byType(TextField).first, '12345');
+    await tester.tap(find.text('Send OTP'));
+    await tester.pump();
+    expect(find.text('Enter a valid 10-digit Indian mobile number.'), findsOneWidget);
+
+    // Valid number + keyboard submit reveals anchored OTP field & rolling countdown
+    await tester.enterText(find.byType(TextField).first, '9876543210');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.text('Enter 6-digit OTP'), findsOneWidget);
+    expect(find.text('Verify & continue'), findsOneWidget);
+    expect(find.text('Resend 00:60'), findsOneWidget);
+
+    // Cleanly cancel timer before test exits
+    await tester.tap(find.text('Change number'));
+    await tester.pump();
   });
 
   test('Catalog has 62 SKUs after removing the 6 excluded items', () {
