@@ -2003,9 +2003,13 @@ class SabkeController extends Notifier<SabkeState> {
     required String code,
   }) async {
     final repo = _repo;
-    if (repo != null) {
-      await repo.verifySmsOtp(phone: phone, code: code);
+    if (repo == null) {
+      signInDemo(email: '$phone@phone.sabkesath.app');
+      return;
     }
+    await repo.verifySmsOtp(phone: phone, code: code);
+    // If signing in via passwordless OTP, load full live profile & data immediately
+    await loadLiveData();
     if (state.profile != null) {
       final updated = state.profile!.copyWith(
         phone: phone,

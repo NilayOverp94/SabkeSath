@@ -2451,15 +2451,18 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phoneCtrl = TextEditingController();
+  final _otpCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _pwCtrl = TextEditingController();
-  final _pwFocus = FocusNode();
-  bool _isSignUp = false;
-  bool _useEmail = false;
-  bool _obscurePw = true;
-  bool _agreeTerms = true;
-  bool _loading = false;
+
+  bool _useAdminEmail = false;
+  bool _codeSent = false;
+  bool _sending = false;
+  bool _verifying = false;
   bool _googleLoading = false;
+  bool _obscurePw = true;
+  int _cooldown = 0;
+  Timer? _timer;
   String? _error;
   List<String> _savedPhones = const [];
 
@@ -2467,7 +2470,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void initState() {
     super.initState();
     _savedPhones = ref.read(sabkeProvider.notifier).getSavedPhones();
-    // Auto-show compact saved phone selector popup as soon as Login opens
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_savedPhones.isNotEmpty) {
@@ -2476,58 +2478,61 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
   }
 
-  int _passwordStrength(String pw) {
-    if (pw.isEmpty) return 0;
-    var score = 0;
-    if (pw.length >= 6) score++;
-    if (pw.length >= 8) score++;
-    if (RegExp(r'[A-Z]').hasMatch(pw) && RegExp(r'[a-z]').hasMatch(pw)) score++;
-    if (RegExp(r'[0-9]').hasMatch(pw) || RegExp(r'[^A-Za-z0-9]').hasMatch(pw)) {
-      score++;
-    }
-    return score.clamp(1, 4);
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _phoneCtrl.dispose();
+    _otpCtrl.dispose();
+    _emailCtrl.dispose();
+    _pwCtrl.dispose();
+    super.dispose();
+  }
+
+  String _cleanPhone() {
+    final d = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
+    return d.length >= 10 ? d.substring(d.length - 10) : d;
   }
 
   bool get _isPrimaryValid {
-    if (_useEmail) {
+    if (_useAdminEmail) {
       final e = _emailCtrl.text.trim();
       return e.contains('@') && e.contains('.');
     }
-    return _phoneCtrl.text.replaceAll(RegExp(r'\D'), '').length == 10;
+    return RegExp(r'^[6-9]\d{9}$').hasMatch(_cleanPhone());
   }
 
-  Future<void> _signInGoogle() async {
-    setState(() {
-      _googleLoading = true;
-      _error = null;
-    });
-    try {
-      await ref.read(sabkeProvider.notifier).signInWithGoogle();
-      if (!mounted) return;
-      if (AppConfig.isDemoMode) {
-        final st = ref.read(sabkeProvider);
-        context.go(st.isOnboarded ? '/home' : '/onboarding');
+  void _startCooldown() {
+    _timer?.cancel();
+    setState(() => _cooldown = 60);
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
       }
-    } catch (e) {
-      if (!mounted) return;
-      final clean = e
-          .toString()
-          .replaceFirst('Bad state: ', '')
-          .replaceFirst('AuthException(message: ', '')
-          .replaceAll(')', '');
-      setState(() => _error = 'Google sign-in failed: $clean');
-    } finally {
-      if (mounted) setState(() => _googleLoading = false);
-    }
+      if (_cooldown <= 1) {
+        t.cancel();
+        setState(() => _cooldown = 0);
+      } else {
+        setState(() => _cooldown--);
+      }
+    });
   }
 
-  @override
-  void dispose() {
-    _phoneCtrl.dispose();
-    _emailCtrl.dispose();
-    _pwCtrl.dispose();
-    _pwFocus.dispose();
-    super.dispose();
+  void _navigateAfterAuth() {
+    final st = ref.read(sabkeProvider);
+    if (!st.isOnboarded) {
+      context.go('/onboarding');
+      return;
+    }
+    final nextRoute =
+        ref.read(sabkeProvider.notifier).consumePendingReturnRoute();
+    if (nextRoute != null) {
+      context.go(nextRoute);
+    } else {
+      context.go((st.profile?.isAdmin == true && st.isAdminViewMode)
+          ? '/admin'
+          : '/home');
+    }
   }
 
   void _showSavedNumberPopup(List<String> savedPhones) {
@@ -2558,7 +2563,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Tap your number to fill it and enter your password.',
+                'Tap your number to receive a 6-digit SMS OTP.',
                 style: ctx.text.bodySmall,
               ),
               const SizedBox(height: 14),
@@ -2567,17 +2572,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   onTap: () {
                     Navigator.pop(ctx);
                     setState(() {
-                      _useEmail = false;
-                      _isSignUp = false;
+                      _useAdminEmail = false;
+                      _codeSent = false;
                       _phoneCtrl.text = phone;
                       _error = null;
                     });
-                    Future.delayed(
-                      const Duration(milliseconds: 120),
-                      () {
-                        if (mounted) _pwFocus.requestFocus();
-                      },
-                    );
                   },
                   child: Container(
                     width: double.infinity,
@@ -2636,106 +2635,109 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  String _friendlyAuthError(Object e) {
-    final raw = e.toString();
-    final lower = raw.toLowerCase();
-    if (lower.contains('unable to validate email') ||
-        lower.contains('invalid email')) {
-      return _useEmail
-          ? 'Enter a valid email address (e.g. you@gmail.com).'
-          : 'Enter a valid 10-digit mobile number (e.g. 9876543210).';
+  Future<void> _sendOtp() async {
+    final phone = _cleanPhone();
+    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
+      setState(() => _error = 'Enter a valid 10-digit Indian mobile number.');
+      return;
     }
-    if (lower.contains('invalid login credentials')) {
-      return _useEmail
-          ? 'Wrong email or password. Try again.'
-          : 'Wrong phone number or password. Try again or switch to Create Account.';
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await ref.read(sabkeProvider.notifier).sendSmsOtp(phone);
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      setState(() => _codeSent = true);
+      _startCooldown();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString().replaceFirst('Bad state: ', ''));
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
-    if (lower.contains('user already registered')) {
-      return _useEmail
-          ? 'An account with this email already exists. Switch to Sign In.'
-          : 'This phone number is already registered. Switch to Sign In.';
-    }
-    if (lower.contains('email not confirmed')) {
-      return 'Account created — ask admin to disable "Confirm email" in Supabase Auth (or confirm inbox for email accounts).';
-    }
-    if (lower.contains('password')) {
-      return 'Password must be at least 6 characters.';
-    }
-    return 'Could not sign in right now. Check your details and try again.';
   }
 
-  Future<void> _submit() async {
-    final pw = _pwCtrl.text;
-    final rawPhone = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
-    final email = _useEmail
-        ? _emailCtrl.text.trim()
-        : SabkeController.phoneToAuthEmail(rawPhone);
-
-    if (!AppConfig.isDemoMode) {
-      if (_useEmail) {
-        if (!email.contains('@') || !email.contains('.')) {
-          setState(() => _error = 'Enter a valid email address.');
-          return;
-        }
-      } else {
-        if (rawPhone.length != 10) {
-          setState(() => _error = 'Enter your 10-digit mobile number.');
-          return;
-        }
-      }
-      if (pw.length < 6) {
-        setState(() => _error = 'Password must be at least 6 characters.');
-        return;
-      }
+  Future<void> _verifyOtp() async {
+    final phone = _cleanPhone();
+    final code = _otpCtrl.text.replaceAll(RegExp(r'\D'), '');
+    if (code.length != 6) {
+      setState(() => _error = 'Enter the 6-digit OTP sent to your phone.');
+      return;
     }
-
     setState(() {
-      _loading = true;
+      _verifying = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(sabkeProvider.notifier)
+          .verifySmsOtp(phone: phone, code: code);
+      await ref.read(sabkeProvider.notifier).savePhoneForQuickLogin(phone);
+      if (!mounted) return;
+      HapticFeedback.heavyImpact();
+      _navigateAfterAuth();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString().replaceFirst('Bad state: ', ''));
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
+
+  Future<void> _submitAdminEmail() async {
+    final email = _emailCtrl.text.trim();
+    final pw = _pwCtrl.text;
+    if (!email.contains('@') || !email.contains('.')) {
+      setState(() => _error = 'Enter a valid admin email address.');
+      return;
+    }
+    if (pw.length < 6) {
+      setState(() => _error = 'Password must be at least 6 characters.');
+      return;
+    }
+    setState(() {
+      _verifying = true;
       _error = null;
     });
     try {
       await ref.read(sabkeProvider.notifier).signInLive(
             email: email,
             password: pw,
-            isSignUp: _isSignUp,
-            rawPhone: _useEmail ? null : rawPhone,
+            isSignUp: false,
           );
-      if (!_useEmail && rawPhone.length == 10) {
-        await ref.read(sabkeProvider.notifier).savePhoneForQuickLogin(rawPhone);
-      }
       if (!mounted) return;
-      final st = ref.read(sabkeProvider);
-      if (!AppConfig.isDemoMode && _isSignUp && st.profile == null) {
-        setState(() {
-          _isSignUp = false;
-          _error = _useEmail
-              ? 'Account created! Check your email to verify, then sign in.'
-              : 'Account created! Sign in with your phone number & password.';
-        });
-        return;
-      }
-      if (!st.isOnboarded) {
-        context.go('/onboarding');
-        return;
-      }
-      if (!AppConfig.isDemoMode && st.profile != null && !st.profile!.isPhoneVerified) {
-        context.go('/verify-phone');
-        return;
-      }
-      final nextRoute =
-          ref.read(sabkeProvider.notifier).consumePendingReturnRoute();
-      if (nextRoute != null) {
-        context.go(nextRoute);
-      } else {
-        context.go((st.profile?.isAdmin == true && st.isAdminViewMode)
-            ? '/admin'
-            : '/home');
+      _navigateAfterAuth();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Wrong email or password. Try again.');
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
+
+  Future<void> _signInGoogle() async {
+    setState(() {
+      _googleLoading = true;
+      _error = null;
+    });
+    try {
+      await ref.read(sabkeProvider.notifier).signInWithGoogle();
+      if (!mounted) return;
+      if (AppConfig.isDemoMode) {
+        _navigateAfterAuth();
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = _friendlyAuthError(e));
+      final clean = e
+          .toString()
+          .replaceFirst('Bad state: ', '')
+          .replaceFirst('AuthException(message: ', '')
+          .replaceAll(')', '');
+      setState(() => _error = 'Google sign-in failed: $clean');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _googleLoading = false);
     }
   }
 
@@ -2743,21 +2745,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final reduced = AppMotion.reduced(context);
-    final isSuccessNotice = _error?.startsWith('Account created') == true;
-    final strength = _passwordStrength(_pwCtrl.text);
-    final strengthLabel = switch (strength) {
-      0 => '',
-      1 => 'Weak',
-      2 => 'Fair',
-      3 => 'Good',
-      _ => 'Strong',
-    };
-    final strengthColor = switch (strength) {
-      0 || 1 => c.danger,
-      2 => c.amber,
-      3 => c.brand.withValues(alpha: 0.78),
-      _ => c.brand,
-    };
 
     InputDecoration pillDecoration({
       required String hint,
@@ -2793,6 +2780,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         );
 
+    final busy = _sending || _verifying;
+
     return ResponsiveFrame(
       maxWidth: 440,
       child: Scaffold(
@@ -2802,16 +2791,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: true,
-          title: AnimatedSwitcher(
-            duration:
-                reduced ? Duration.zero : const Duration(milliseconds: 200),
-            child: Text(
-              _isSignUp ? 'Sign up' : 'Log in',
-              key: ValueKey(_isSignUp),
-              style: context.text.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: c.ink,
-              ),
+          title: Text(
+            _useAdminEmail ? 'Admin login' : 'Log in / Sign up',
+            style: context.text.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: c.ink,
             ),
           ),
           leading: Padding(
@@ -2863,62 +2847,52 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Centered SabkeSath emerald mark (shown cleanly on Login)
-                  if (!_isSignUp) ...[
-                    StaggerReveal(
-                      index: 0,
-                      child: Center(
-                        child: Container(
-                          width: 68,
-                          height: 68,
-                          decoration: BoxDecoration(
-                            color: c.brand,
-                            borderRadius: BorderRadius.circular(22),
-                            boxShadow: [
-                              BoxShadow(
-                                color: c.brand.withValues(alpha: 0.22),
-                                blurRadius: 20,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.shopping_bag_rounded,
-                              color: Colors.white,
-                              size: 32,
+                  StaggerReveal(
+                    index: 0,
+                    child: Center(
+                      child: Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: c.brand,
+                          borderRadius: BorderRadius.circular(22),
+                          boxShadow: [
+                            BoxShadow(
+                              color: c.brand.withValues(alpha: 0.22),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
                             ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Icon(
+                            _codeSent
+                                ? Icons.sms_outlined
+                                : Icons.shopping_bag_rounded,
+                            color: Colors.white,
+                            size: 31,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 22),
-                  ] else
-                    const SizedBox(height: 8),
+                  ),
+                  const SizedBox(height: 22),
 
-                  // Centered animated headline
                   StaggerReveal(
                     index: 1,
                     child: AnimatedSwitcher(
                       duration: reduced
                           ? Duration.zero
-                          : const Duration(milliseconds: 240),
-                      switchInCurve: AppMotion.easeOutExpo,
-                      transitionBuilder: (child, anim) => FadeTransition(
-                        opacity: anim,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, 0.14),
-                            end: Offset.zero,
-                          ).animate(anim),
-                          child: child,
-                        ),
-                      ),
+                          : const Duration(milliseconds: 220),
                       child: Column(
-                        key: ValueKey(_isSignUp),
+                        key: ValueKey('$_useAdminEmail-$_codeSent'),
                         children: [
                           Text(
-                            _isSignUp ? 'Create account' : 'Welcome back!',
+                            _useAdminEmail
+                                ? 'Admin sign in'
+                                : (_codeSent
+                                    ? 'Enter 6-digit OTP'
+                                    : 'Welcome to SabkeSath'),
                             textAlign: TextAlign.center,
                             style: context.text.headlineMedium?.copyWith(
                               fontWeight: FontWeight.w800,
@@ -2927,9 +2901,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            _isSignUp
-                                ? 'Get hostel essentials at exact MRP in 6 PM, 7 PM, 9 PM & 11:30 PM drops.'
-                                : 'Log in to track your hostel drops and reorder fast.',
+                            _useAdminEmail
+                                ? 'Use your admin email & password.'
+                                : (_codeSent
+                                    ? 'Code sent via SMS to +91 ${_cleanPhone()}. Valid for 5 min.'
+                                    : 'Just enter your mobile number — no password needed.'),
                             textAlign: TextAlign.center,
                             style: context.text.bodySmall?.copyWith(
                               fontSize: 13,
@@ -2941,11 +2917,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 24),
 
-                  const SizedBox(height: 26),
-
-                  // Inline saved number quick-fill chips
-                  if (!_useEmail && _savedPhones.isNotEmpty) ...[
+                  if (!_useAdminEmail && !_codeSent && _savedPhones.isNotEmpty) ...[
                     Center(
                       child: Wrap(
                         spacing: 7,
@@ -2960,7 +2934,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   _phoneCtrl.text = p;
                                   _error = null;
                                 });
-                                _pwFocus.requestFocus();
                               },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
@@ -2976,29 +2949,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         : c.border,
                                   ),
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.history_rounded,
-                                      size: 13,
-                                      color: _phoneCtrl.text == p
-                                          ? c.brand
-                                          : c.inkMuted,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      '+91 ${p.length == 10 ? '${p.substring(0, 5)} ${p.substring(5)}' : p}',
-                                      style: SabkeTheme.mono(
-                                        context,
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: _phoneCtrl.text == p
-                                            ? c.brand
-                                            : c.ink,
-                                      ),
-                                    ),
-                                  ],
+                                child: Text(
+                                  '+91 ${p.length == 10 ? '${p.substring(0, 5)} ${p.substring(5)}' : p}',
+                                  style: SabkeTheme.mono(
+                                    context,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _phoneCtrl.text == p
+                                        ? c.brand
+                                        : c.ink,
+                                  ),
                                 ),
                               ),
                             ),
@@ -3008,114 +2968,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 14),
                   ],
 
-                  // Pill-shaped Phone / Admin Email input
-                  StaggerReveal(
-                    index: 2,
-                    child: AnimatedSwitcher(
-                      duration: reduced
-                          ? Duration.zero
-                          : const Duration(milliseconds: 200),
-                      child: _useEmail
-                          ? TextField(
-                              key: const ValueKey('email'),
-                              controller: _emailCtrl,
-                              keyboardType: TextInputType.emailAddress,
-                              autofillHints: const [AutofillHints.email],
-                              onChanged: (_) => setState(() => _error = null),
-                              decoration: pillDecoration(
-                                hint: 'Admin email address',
-                                prefix: Icon(
-                                  Icons.mail_outline_rounded,
-                                  size: 20,
-                                  color: c.inkMuted,
-                                ),
-                                suffix: _isPrimaryValid
-                                    ? Icon(
-                                        Icons.check_circle_outline_rounded,
-                                        size: 20,
-                                        color: c.brand,
-                                      )
-                                    : null,
-                              ),
-                            )
-                          : TextField(
-                              key: const ValueKey('phone'),
-                              controller: _phoneCtrl,
-                              keyboardType: TextInputType.phone,
-                              maxLength: 10,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                              ],
-                              autofillHints: const [
-                                AutofillHints.telephoneNumber,
-                              ],
-                              style: SabkeTheme.mono(
-                                context,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: c.ink,
-                              ),
-                              onChanged: (_) => setState(() => _error = null),
-                              decoration: pillDecoration(
-                                hint: '10-digit mobile number',
-                                prefix: Padding(
-                                  padding: const EdgeInsets.only(
-                                      left: 16, right: 10),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '+91',
-                                        style: SabkeTheme.mono(
-                                          context,
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w800,
-                                          color: c.ink,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 9),
-                                      Container(
-                                        width: 1,
-                                        height: 18,
-                                        color: c.borderStrong,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                suffix: _isPrimaryValid
-                                    ? Icon(
-                                        Icons.check_circle_outline_rounded,
-                                        size: 20,
-                                        color: c.brand,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Pill-shaped Password input with visibility toggle
-                  StaggerReveal(
-                    index: 3,
-                    child: TextField(
-                      controller: _pwCtrl,
-                      focusNode: _pwFocus,
-                      obscureText: _obscurePw,
-                      onSubmitted: (_) => _submit(),
+                  if (_useAdminEmail) ...[
+                    TextField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
                       onChanged: (_) => setState(() => _error = null),
                       decoration: pillDecoration(
-                        hint: _isSignUp
-                            ? 'Create password (min 6 chars)'
-                            : 'Password',
-                        prefix: Icon(
-                          Icons.lock_outline_rounded,
-                          size: 20,
-                          color: c.inkMuted,
-                        ),
+                        hint: 'Admin email address',
+                        prefix: Icon(Icons.mail_outline_rounded,
+                            size: 20, color: c.inkMuted),
+                        suffix: _isPrimaryValid
+                            ? Icon(Icons.check_circle_outline_rounded,
+                                size: 20, color: c.brand)
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _pwCtrl,
+                      obscureText: _obscurePw,
+                      onSubmitted: (_) => _submitAdminEmail(),
+                      onChanged: (_) => setState(() => _error = null),
+                      decoration: pillDecoration(
+                        hint: 'Password',
+                        prefix: Icon(Icons.lock_outline_rounded,
+                            size: 20, color: c.inkMuted),
                         suffix: IconButton(
-                          tooltip:
-                              _obscurePw ? 'Show password' : 'Hide password',
                           icon: Icon(
                             _obscurePw
                                 ? Icons.visibility_outlined
@@ -3128,166 +3007,105 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                     ),
-                  ),
-
-                  // Password strength meter on Sign Up (matching reference!)
-                  if (_isSignUp) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        for (var i = 1; i <= 4; i++) ...[
-                          Expanded(
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              height: 4,
-                              decoration: BoxDecoration(
-                                color: i <= strength
-                                    ? strengthColor
-                                    : c.borderStrong.withValues(alpha: 0.45),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                            ),
-                          ),
-                          if (i < 4) const SizedBox(width: 6),
-                        ],
-                        if (strengthLabel.isNotEmpty) ...[
-                          const SizedBox(width: 10),
-                          Text(
-                            strengthLabel,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: strengthColor,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    GestureDetector(
-                      onTap: () =>
-                          setState(() => _agreeTerms = !_agreeTerms),
-                      child: Row(
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: _agreeTerms ? c.ink : c.surface,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: _agreeTerms ? c.ink : c.borderStrong,
-                              ),
-                            ),
-                            child: _agreeTerms
-                                ? Icon(Icons.check_rounded,
-                                    size: 14, color: c.surface)
-                                : null,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: RichText(
-                              text: TextSpan(
-                                style: TextStyle(
-                                  fontSize: 12.2,
-                                  color: c.inkSecondary,
+                  ] else ...[
+                    TextField(
+                      controller: _phoneCtrl,
+                      enabled: !_codeSent,
+                      keyboardType: TextInputType.phone,
+                      maxLength: 10,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      autofillHints: const [AutofillHints.telephoneNumber],
+                      style: SabkeTheme.mono(
+                        context,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.ink,
+                      ),
+                      onChanged: (_) => setState(() => _error = null),
+                      onSubmitted: (_) {
+                        if (!_codeSent) _sendOtp();
+                      },
+                      decoration: pillDecoration(
+                        hint: '10-digit mobile number',
+                        prefix: Padding(
+                          padding: const EdgeInsets.only(left: 16, right: 10),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '+91',
+                                style: SabkeTheme.mono(
+                                  context,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: c.ink,
                                 ),
-                                children: [
-                                  const TextSpan(text: 'I agree to the '),
-                                  TextSpan(
-                                    text: 'Hostel Drop Terms',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: c.ink,
-                                    ),
-                                  ),
-                                  const TextSpan(text: ' & '),
-                                  TextSpan(
-                                    text: 'Privacy Policy',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: c.ink,
-                                    ),
-                                  ),
-                                ],
                               ),
-                            ),
+                              const SizedBox(width: 9),
+                              Container(
+                                width: 1,
+                                height: 18,
+                                color: c.borderStrong,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
+                        suffix: _isPrimaryValid
+                            ? Icon(Icons.check_circle_outline_rounded,
+                                size: 20, color: c.brand)
+                            : null,
                       ),
                     ),
-                  ] else ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        GestureDetector(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() {
-                              _useEmail = !_useEmail;
-                              _error = null;
-                            });
-                          },
-                          child: Text(
-                            _useEmail ? 'Use mobile number' : 'Admin email',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: c.brand,
-                            ),
-                          ),
+                    if (_codeSent) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _otpCtrl,
+                        autofocus: true,
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
+                        autofillHints: const [AutofillHints.oneTimeCode],
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        textAlign: TextAlign.center,
+                        style: SabkeTheme.mono(
+                          context,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: c.ink,
                         ),
-                        GestureDetector(
-                          onTap: () => _showHelpSheet(context),
-                          child: Text(
-                            'Forgot password?',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: c.inkSecondary,
-                            ),
-                          ),
+                        onChanged: (_) => setState(() => _error = null),
+                        onSubmitted: (_) => _verifyOtp(),
+                        decoration: pillDecoration(
+                          hint: '• • • • • •',
+                          prefix: const SizedBox(width: 12),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ],
 
-                  // Smooth animated error / success banner
                   AnimatedSize(
                     duration: reduced
                         ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    curve: AppMotion.easeOutExpo,
+                        : const Duration(milliseconds: 200),
                     child: _error == null
                         ? const SizedBox.shrink()
                         : Padding(
-                            padding: const EdgeInsets.only(top: 14),
+                            padding: const EdgeInsets.only(top: 12),
                             child: Container(
-                              width: double.infinity,
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 14, vertical: 10),
                               decoration: BoxDecoration(
-                                color: isSuccessNotice
-                                    ? c.brandSoft
-                                    : c.dangerSoft,
+                                color: c.dangerSoft,
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: (isSuccessNotice ? c.brand : c.danger)
-                                      .withValues(alpha: 0.25),
-                                ),
+                                    color: c.danger.withValues(alpha: 0.25)),
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(
-                                    isSuccessNotice
-                                        ? Icons.check_circle_outline_rounded
-                                        : Icons.error_outline_rounded,
-                                    size: 17,
-                                    color: isSuccessNotice ? c.brand : c.danger,
-                                  ),
+                                  Icon(Icons.error_outline_rounded,
+                                      size: 17, color: c.danger),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
@@ -3295,10 +3113,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       style: TextStyle(
                                         fontSize: 12.2,
                                         fontWeight: FontWeight.w600,
-                                        height: 1.35,
-                                        color: isSuccessNotice
-                                            ? c.brand
-                                            : c.danger,
+                                        color: c.danger,
                                       ),
                                     ),
                                   ),
@@ -3310,72 +3125,87 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   const SizedBox(height: 18),
 
-                  // Full-pill primary CTA (charcoal ink like reference)
-                  StaggerReveal(
-                    index: 4,
-                    child: PressScale(
-                      onTap: (_loading || (_isSignUp && !_agreeTerms))
-                          ? null
-                          : _submit,
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 180),
-                        opacity: (_isSignUp && !_agreeTerms) ? 0.5 : 1.0,
-                        child: Container(
-                          height: 54,
-                          decoration: BoxDecoration(
-                            color: c.ink,
-                            borderRadius: BorderRadius.circular(999),
-                            boxShadow: [
-                              BoxShadow(
-                                color: c.ink.withValues(alpha: 0.16),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
+                  PressScale(
+                    onTap: busy
+                        ? null
+                        : (_useAdminEmail
+                            ? _submitAdminEmail
+                            : (_codeSent ? _verifyOtp : _sendOtp)),
+                    child: Container(
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: c.ink,
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: [
+                          BoxShadow(
+                            color: c.ink.withValues(alpha: 0.16),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
                           ),
-                          child: Center(
-                            child: _loading
-                                ? SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.2,
+                        ],
+                      ),
+                      child: Center(
+                        child: busy
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: c.surface,
+                                ),
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _useAdminEmail
+                                        ? 'Log in'
+                                        : (_codeSent
+                                            ? 'Verify & continue'
+                                            : 'Send OTP'),
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
                                       color: c.surface,
                                     ),
-                                  )
-                                : Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        AppConfig.isDemoMode
-                                            ? 'Enter demo'
-                                            : (_isSignUp
-                                                ? 'Create account'
-                                                : 'Log in'),
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          color: c.surface,
-                                          letterSpacing: -0.1,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Icon(
-                                        Icons.arrow_forward_rounded,
-                                        size: 18,
-                                        color: c.surface,
-                                      ),
-                                    ],
                                   ),
-                          ),
-                        ),
+                                  const SizedBox(width: 8),
+                                  Icon(Icons.arrow_forward_rounded,
+                                      size: 18, color: c.surface),
+                                ],
+                              ),
                       ),
                     ),
                   ),
 
+                  if (!_useAdminEmail && _codeSent) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _codeSent = false;
+                            _otpCtrl.clear();
+                            _error = null;
+                          }),
+                          child: const Text('Change number'),
+                        ),
+                        TextButton(
+                          onPressed:
+                              (_cooldown > 0 || _sending) ? null : _sendOtp,
+                          child: Text(
+                            _cooldown > 0
+                                ? 'Resend in ${_cooldown}s'
+                                : 'Resend OTP',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+
                   const SizedBox(height: 20),
 
-                  // Subtle divider
                   Row(
                     children: [
                       Expanded(child: Divider(color: c.border)),
@@ -3395,83 +3225,65 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  // Full-width crisp white Google Auth pill button (GitHub removed!)
-                  StaggerReveal(
-                    index: 5,
-                    child: PressScale(
-                      onTap: _googleLoading ? null : _signInGoogle,
-                      child: Container(
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: c.surface,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: c.border, width: 1.1),
-                          boxShadow: c.cardShadow,
-                        ),
-                        child: Center(
-                          child: _googleLoading
-                              ? SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: c.ink,
-                                  ),
-                                )
-                              : Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const _GoogleMark(size: 19),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      'Continue with Google',
-                                      style: TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: c.ink,
-                                      ),
-                                    ),
-                                  ],
+                  PressScale(
+                    onTap: _googleLoading ? null : _signInGoogle,
+                    child: Container(
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: c.border, width: 1.1),
+                        boxShadow: c.cardShadow,
+                      ),
+                      child: Center(
+                        child: _googleLoading
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: c.ink,
                                 ),
-                        ),
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const _GoogleMark(size: 19),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Continue with Google',
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: c.ink,
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
                     ),
                   ),
 
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 20),
 
-                  // Bottom Sign up / Log in switcher
                   Center(
                     child: GestureDetector(
                       onTap: () {
                         HapticFeedback.selectionClick();
                         setState(() {
-                          _isSignUp = !_isSignUp;
+                          _useAdminEmail = !_useAdminEmail;
+                          _codeSent = false;
                           _error = null;
                         });
                       },
-                      child: RichText(
-                        text: TextSpan(
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: c.inkSecondary,
-                          ),
-                          children: [
-                            TextSpan(
-                              text: _isSignUp
-                                  ? 'Already have an account? '
-                                  : "Don't have an account? ",
-                            ),
-                            TextSpan(
-                              text: _isSignUp ? 'Log in' : 'Sign up',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: c.brand,
-                                decoration: TextDecoration.underline,
-                                decorationColor: c.brand,
-                              ),
-                            ),
-                          ],
+                      child: Text(
+                        _useAdminEmail
+                            ? '← Back to Mobile OTP login'
+                            : 'Admin email login',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: _useAdminEmail ? c.brand : c.inkMuted,
                         ),
                       ),
                     ),

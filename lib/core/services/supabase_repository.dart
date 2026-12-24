@@ -682,6 +682,8 @@ class SupabaseRepository {
   }
 
   /// Verifies a 6-digit SMS OTP via the `verify-otp` Supabase Edge Function.
+  /// When called unauthenticated (Login/Signup), the Edge Function returns a
+  /// one-time `token_hash` so we establish a real Supabase session with zero password.
   Future<void> verifySmsOtp({
     required String phone,
     required String code,
@@ -696,6 +698,16 @@ class SupabaseRepository {
           ? data['error'] as String
           : 'Incorrect or expired OTP.';
       throw StateError(msg);
+    }
+    final data = res.data;
+    if (data is Map && data['token_hash'] is String) {
+      final tokenHash = data['token_hash'] as String;
+      if (tokenHash.isNotEmpty) {
+        await _client.auth.verifyOTP(
+          type: OtpType.magiclink,
+          tokenHash: tokenHash,
+        );
+      }
     }
   }
 

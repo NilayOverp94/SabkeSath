@@ -1,8 +1,8 @@
-// Supabase Edge Function: send-otp
+// Supabase Edge Function: send-otp (passwordless + authenticated support)
 // Generates a 6-digit OTP, stores a salted SHA-256 hash in public.otp_verifications,
-// enforces cooldown + hourly rate limit, and dispatches SMS via Free-OTP-Gateway.
+// enforces cooldown + hourly rate limit per phone, and sends SMS via Free-OTP-Gateway.
 //
-// Required Supabase Function Secrets (set via Dashboard -> Edge Functions -> Secrets):
+// Required Supabase Function Secrets:
 //   OTP_GATEWAY_URL  = https://<your-cloudflare-tunnel-or-domain>
 //   OTP_GATEWAY_KEY  = <X-API-Key shown inside Free-OTP-Gateway app>
 
@@ -67,18 +67,6 @@ Deno.serve(async (req) => {
       );
     }
 
-    const authHeader = req.headers.get("Authorization") ?? "";
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const {
-      data: { user },
-      error: authErr,
-    } = await userClient.auth.getUser();
-    if (authErr || !user) {
-      return jsonResponse({ error: "Please sign in first." }, 401);
-    }
-
     const payload = await req.json().catch(() => ({}));
     const rawPhone = String(payload?.phone ?? "").replace(/\D/g, "");
     const phone = rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone;
@@ -89,14 +77,29 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Optional: attach user_id if called while already signed in
+    let userId: string | null = null;
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (authHeader.startsWith("Bearer ")) {
+      try {
+        const userClient = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: authHeader } },
+        });
+        const { data } = await userClient.auth.getUser();
+        userId = data?.user?.id ?? null;
+      } catch {
+        userId = null;
+      }
+    }
+
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // 1. 60-second resend cooldown per user
+    // 1. 60-second resend cooldown per phone
     const cooldownSince = new Date(Date.now() - 60 * 1000).toISOString();
     const { data: recent } = await admin
       .from("otp_verifications")
       .select("created_at")
-      .eq("user_id", user.id)
+      .eq("phone", phone)
       .gte("created_at", cooldownSince)
       .order("created_at", { ascending: false })
       .limit(1);
@@ -116,7 +119,7 @@ Deno.serve(async (req) => {
       .eq("phone", phone)
       .gte("created_at", hourAgo);
 
-    if ((hourlyCount ?? 0) >= 5) {
+    if ((hourlyCount ?? 0) >= 6) {
       return jsonResponse(
         { error: "Too many OTP requests for this number. Try again in an hour." },
         429,
@@ -132,7 +135,7 @@ Deno.serve(async (req) => {
     const { data: inserted, error: insErr } = await admin
       .from("otp_verifications")
       .insert({
-        user_id: user.id,
+        user_id: userId,
         phone,
         salt,
         otp_hash: otpHash,
@@ -142,7 +145,10 @@ Deno.serve(async (req) => {
       .single();
 
     if (insErr) {
-      return jsonResponse({ error: "Could not create OTP record." }, 500);
+      return jsonResponse(
+        { error: `Could not create OTP record: ${insErr.message}` },
+        500,
+      );
     }
 
     // 4. Send SMS via Free-OTP-Gateway
@@ -159,7 +165,6 @@ Deno.serve(async (req) => {
     });
 
     if (!smsResp.ok) {
-      // Clean up record so user can retry without hitting cooldown
       if (inserted?.id) {
         await admin.from("otp_verifications").delete().eq("id", inserted.id);
       }

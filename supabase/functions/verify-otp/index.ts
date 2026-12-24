@@ -1,6 +1,8 @@
-// Supabase Edge Function: verify-otp
-// Verifies a 6-digit SMS OTP against the salted SHA-256 hash in public.otp_verifications
-// and marks public.profiles.phone_verified = true on success.
+// Supabase Edge Function: verify-otp (passwordless login/signup + phone verify)
+// Verifies a 6-digit SMS OTP against public.otp_verifications.
+// Finds the linked account (Admin Gmail, Google user, or phone user) OR creates
+// a brand-new user with zero password, then returns a real Supabase token_hash
+// so the Flutter app signs in directly via `auth.verifyOTP(type: OtpType.magiclink)`.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -46,18 +48,6 @@ Deno.serve(async (req) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
-    const authHeader = req.headers.get("Authorization") ?? "";
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const {
-      data: { user },
-      error: authErr,
-    } = await userClient.auth.getUser();
-    if (authErr || !user) {
-      return jsonResponse({ error: "Please sign in first." }, 401);
-    }
-
     const payload = await req.json().catch(() => ({}));
     const rawPhone = String(payload?.phone ?? "").replace(/\D/g, "");
     const phone = rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone;
@@ -75,7 +65,6 @@ Deno.serve(async (req) => {
     const { data: row } = await admin
       .from("otp_verifications")
       .select("id, salt, otp_hash, attempts, max_attempts, expires_at")
-      .eq("user_id", user.id)
       .eq("phone", phone)
       .is("consumed_at", null)
       .order("created_at", { ascending: false })
@@ -116,23 +105,95 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Success: consume OTP and mark phone verified on profile
     const nowIso = new Date().toISOString();
     await admin
       .from("otp_verifications")
       .update({ consumed_at: nowIso })
       .eq("id", row.id);
 
-    await admin
-      .from("profiles")
-      .update({
-        phone,
-        phone_verified: true,
-        phone_verified_at: nowIso,
-      })
-      .eq("id", user.id);
+    // Check if caller is already authenticated (in-app phone verification)
+    let callerUserId: string | null = null;
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (authHeader.startsWith("Bearer ")) {
+      try {
+        const userClient = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: authHeader } },
+        });
+        const { data } = await userClient.auth.getUser();
+        callerUserId = data?.user?.id ?? null;
+      } catch {
+        callerUserId = null;
+      }
+    }
 
-    return jsonResponse({ verified: true, phone });
+    if (callerUserId) {
+      await admin
+        .from("profiles")
+        .update({
+          phone,
+          phone_verified: true,
+          phone_verified_at: nowIso,
+        })
+        .eq("id", callerUserId);
+      return jsonResponse({ verified: true, phone });
+    }
+
+    // Passwordless Login / Signup flow: find existing linked account or create one
+    let targetEmail: string | null = null;
+    let isNewUser = false;
+
+    const { data: existingProfile } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("phone", phone)
+      .maybeSingle();
+
+    if (existingProfile?.id) {
+      const { data: authUser } = await admin.auth.admin.getUserById(
+        existingProfile.id,
+      );
+      targetEmail = authUser?.user?.email ?? null;
+      await admin
+        .from("profiles")
+        .update({ phone_verified: true, phone_verified_at: nowIso })
+        .eq("id", existingProfile.id);
+    }
+
+    if (!targetEmail) {
+      const syntheticEmail = `${phone}@phone.sabkesath.app`;
+      targetEmail = syntheticEmail;
+      // Ensure user exists (no-op if already created in auth.users without profile)
+      const { error: createErr } = await admin.auth.admin.createUser({
+        email: syntheticEmail,
+        email_confirm: true,
+        user_metadata: { phone, auth_method: "sms_otp" },
+      });
+      if (!createErr) {
+        isNewUser = true;
+      }
+    }
+
+    // Issue a real one-time magiclink token_hash so Flutter logs in natively
+    const { data: linkData, error: linkErr } =
+      await admin.auth.admin.generateLink({
+        type: "magiclink",
+        email: targetEmail,
+      });
+
+    if (linkErr || !linkData?.properties?.hashed_token) {
+      return jsonResponse(
+        { error: `Could not create session: ${linkErr?.message ?? "unknown"}` },
+        500,
+      );
+    }
+
+    return jsonResponse({
+      verified: true,
+      phone,
+      email: targetEmail,
+      token_hash: linkData.properties.hashed_token,
+      is_new_user: isNewUser,
+    });
   } catch (e) {
     return jsonResponse({ error: `verify-otp failed: ${String(e)}` }, 500);
   }
