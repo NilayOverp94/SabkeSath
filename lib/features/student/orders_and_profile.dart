@@ -3334,65 +3334,67 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ],
 
-                  const SizedBox(height: 20),
+                  if (AppConfig.enableGoogleAuth) ...[
+                    const SizedBox(height: 20),
 
-                  Row(
-                    children: [
-                      Expanded(child: Divider(color: c.border)),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          'or continue with',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: c.inkMuted,
+                    Row(
+                      children: [
+                        Expanded(child: Divider(color: c.border)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            'or continue with',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: c.inkMuted,
+                            ),
                           ),
                         ),
-                      ),
-                      Expanded(child: Divider(color: c.border)),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
+                        Expanded(child: Divider(color: c.border)),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
 
-                  PressScale(
-                    onTap: _googleLoading ? null : _signInGoogle,
-                    child: Container(
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: c.surface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: c.border, width: 1.1),
-                        boxShadow: c.cardShadow,
-                      ),
-                      child: Center(
-                        child: _googleLoading
-                            ? SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: c.ink,
-                                ),
-                              )
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const _GoogleMark(size: 19),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    'Continue with Google',
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: c.ink,
-                                    ),
+                    PressScale(
+                      onTap: _googleLoading ? null : _signInGoogle,
+                      child: Container(
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: c.border, width: 1.1),
+                          boxShadow: c.cardShadow,
+                        ),
+                        child: Center(
+                          child: _googleLoading
+                              ? SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: c.ink,
                                   ),
-                                ],
-                              ),
+                                )
+                              : Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const _GoogleMark(size: 19),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      'Continue with Google',
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.ink,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
 
                   const SizedBox(height: 20),
 

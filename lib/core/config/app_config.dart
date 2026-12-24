@@ -26,6 +26,9 @@ class AppConfig {
     defaultValue: '',
   );
 
+  /// Feature flag to re-enable Google OAuth login later in 1 line.
+  static const bool enableGoogleAuth = false;
+
   static bool get isSupabaseConfigured =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
