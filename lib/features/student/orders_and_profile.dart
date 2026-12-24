@@ -2510,7 +2510,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Google sign-in could not start. Check Supabase Google provider setup.');
+      final clean = e
+          .toString()
+          .replaceFirst('Bad state: ', '')
+          .replaceFirst('AuthException(message: ', '')
+          .replaceAll(')', '');
+      setState(() => _error = 'Google sign-in failed: $clean');
     } finally {
       if (mounted) setState(() => _googleLoading = false);
     }

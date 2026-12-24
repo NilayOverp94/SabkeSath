@@ -26,18 +26,15 @@ class SupabaseRepository {
   }) =>
       _client.auth.signUp(email: email.trim(), password: password);
 
-  Future<bool> signInWithGoogle() {
+  Future<bool> signInWithGoogle() async {
     // Web uses clean origin+path without hash fragment; mobile uses custom scheme
     // registered in AndroidManifest.xml and Info.plist.
-    final webBase = '${Uri.base.origin}${Uri.base.path}';
-    final redirectTo =
-        kIsWeb ? webBase : 'io.supabase.sabkesath://login-callback/';
+    final redirectTo = kIsWeb
+        ? '${Uri.base.origin}${Uri.base.path}'
+        : 'io.supabase.sabkesath://login-callback/';
     return _client.auth.signInWithOAuth(
       OAuthProvider.google,
       redirectTo: redirectTo,
-      authScreenLaunchMode: kIsWeb
-          ? LaunchMode.platformDefault
-          : LaunchMode.externalApplication,
     );
   }
 
