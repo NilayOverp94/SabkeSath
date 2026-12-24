@@ -101,6 +101,7 @@ class UserProfile {
     this.defaultUpiId,
     this.email,
     this.whatsappVerified = false,
+    this.phoneVerified = false,
   });
 
   final String id;
@@ -113,8 +114,10 @@ class UserProfile {
   final String? defaultUpiId;
   final String? email;
   final bool whatsappVerified;
+  final bool phoneVerified;
 
   bool get isAdmin => role == UserRole.admin;
+  bool get isPhoneVerified => phoneVerified || whatsappVerified;
   String get roomTag => '$hostelBlock-$roomNumber';
 
   /// Short deterministic verification code for Tap-to-Verify on WhatsApp.
@@ -133,6 +136,7 @@ class UserProfile {
     String? defaultUpiId,
     String? email,
     bool? whatsappVerified,
+    bool? phoneVerified,
   }) {
     return UserProfile(
       id: id,
@@ -145,6 +149,7 @@ class UserProfile {
       defaultUpiId: defaultUpiId ?? this.defaultUpiId,
       email: email ?? this.email,
       whatsappVerified: whatsappVerified ?? this.whatsappVerified,
+      phoneVerified: phoneVerified ?? this.phoneVerified,
     );
   }
 }

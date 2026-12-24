@@ -343,6 +343,7 @@ class SabkeController extends Notifier<SabkeState> {
         defaultUpiId: m['default_upi_id'] as String?,
         email: m['email'] as String?,
         whatsappVerified: m['whatsapp_verified'] as bool? ?? false,
+        phoneVerified: m['phone_verified'] as bool? ?? false,
       );
     } catch (_) {
       return null;
@@ -368,6 +369,7 @@ class SabkeController extends Notifier<SabkeState> {
             'default_upi_id': profile.defaultUpiId,
             'email': profile.email,
             'whatsapp_verified': profile.whatsappVerified,
+            'phone_verified': profile.phoneVerified,
           }),
         );
       }
@@ -1978,6 +1980,30 @@ class SabkeController extends Notifier<SabkeState> {
       await _saveCachedProfile(updated);
     }
     await _repo?.adminSetWhatsappVerified(userId, verified);
+  }
+
+  Future<void> sendSmsOtp(String phone) async {
+    final repo = _repo;
+    if (repo == null) return; // Demo mode no-op
+    await repo.sendSmsOtp(phone);
+  }
+
+  Future<void> verifySmsOtp({
+    required String phone,
+    required String code,
+  }) async {
+    final repo = _repo;
+    if (repo != null) {
+      await repo.verifySmsOtp(phone: phone, code: code);
+    }
+    if (state.profile != null) {
+      final updated = state.profile!.copyWith(
+        phone: phone,
+        phoneVerified: true,
+      );
+      state = state.copyWith(profile: updated);
+      await _saveCachedProfile(updated);
+    }
   }
 
   Future<int> adminImportCsv(List<int> bytes) async {

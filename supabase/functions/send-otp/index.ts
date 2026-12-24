@@ -1,0 +1,184 @@
+// Supabase Edge Function: send-otp
+// Generates a 6-digit OTP, stores a salted SHA-256 hash in public.otp_verifications,
+// enforces cooldown + hourly rate limit, and dispatches SMS via Free-OTP-Gateway.
+//
+// Required Supabase Function Secrets (set via Dashboard -> Edge Functions -> Secrets):
+//   OTP_GATEWAY_URL  = https://<your-cloudflare-tunnel-or-domain>
+//   OTP_GATEWAY_KEY  = <X-API-Key shown inside Free-OTP-Gateway app>
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+function jsonResponse(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const buf = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(input),
+  );
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function generateOtp6(): string {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return (arr[0] % 1_000_000).toString().padStart(6, "0");
+}
+
+function randomSalt(): string {
+  const arr = new Uint8Array(16);
+  crypto.getRandomValues(arr);
+  return Array.from(arr)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const gatewayUrl = (Deno.env.get("OTP_GATEWAY_URL") ?? "").replace(
+      /\/+$/,
+      "",
+    );
+    const gatewayKey = Deno.env.get("OTP_GATEWAY_KEY") ?? "";
+
+    if (!gatewayUrl || !gatewayKey) {
+      return jsonResponse(
+        { error: "OTP gateway secrets are not configured on Supabase." },
+        503,
+      );
+    }
+
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const {
+      data: { user },
+      error: authErr,
+    } = await userClient.auth.getUser();
+    if (authErr || !user) {
+      return jsonResponse({ error: "Please sign in first." }, 401);
+    }
+
+    const payload = await req.json().catch(() => ({}));
+    const rawPhone = String(payload?.phone ?? "").replace(/\D/g, "");
+    const phone = rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone;
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+      return jsonResponse(
+        { error: "Enter a valid 10-digit Indian mobile number." },
+        400,
+      );
+    }
+
+    const admin = createClient(supabaseUrl, serviceKey);
+
+    // 1. 60-second resend cooldown per user
+    const cooldownSince = new Date(Date.now() - 60 * 1000).toISOString();
+    const { data: recent } = await admin
+      .from("otp_verifications")
+      .select("created_at")
+      .eq("user_id", user.id)
+      .gte("created_at", cooldownSince)
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (recent && recent.length > 0) {
+      return jsonResponse(
+        { error: "Please wait 60 seconds before requesting another OTP." },
+        429,
+      );
+    }
+
+    // 2. Hourly cap per phone (protects personal SIM 100 SMS/day limit)
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { count: hourlyCount } = await admin
+      .from("otp_verifications")
+      .select("id", { count: "exact", head: true })
+      .eq("phone", phone)
+      .gte("created_at", hourAgo);
+
+    if ((hourlyCount ?? 0) >= 5) {
+      return jsonResponse(
+        { error: "Too many OTP requests for this number. Try again in an hour." },
+        429,
+      );
+    }
+
+    // 3. Generate & store hashed OTP (5-min expiry)
+    const otp = generateOtp6();
+    const salt = randomSalt();
+    const otpHash = await sha256Hex(`${salt}:${otp}`);
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+
+    const { data: inserted, error: insErr } = await admin
+      .from("otp_verifications")
+      .insert({
+        user_id: user.id,
+        phone,
+        salt,
+        otp_hash: otpHash,
+        expires_at: expiresAt,
+      })
+      .select("id")
+      .single();
+
+    if (insErr) {
+      return jsonResponse({ error: "Could not create OTP record." }, 500);
+    }
+
+    // 4. Send SMS via Free-OTP-Gateway
+    const smsResp = await fetch(`${gatewayUrl}/api/send`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": gatewayKey,
+      },
+      body: JSON.stringify({
+        phone_number: `+91${phone}`,
+        message: `Your SabkeSath OTP is ${otp}. Valid for 5 minutes.`,
+      }),
+    });
+
+    if (!smsResp.ok) {
+      // Clean up record so user can retry without hitting cooldown
+      if (inserted?.id) {
+        await admin.from("otp_verifications").delete().eq("id", inserted.id);
+      }
+      const errText = await smsResp.text().catch(() => "");
+      return jsonResponse(
+        {
+          error: `SMS gateway unreachable (${smsResp.status}). Check that Free-OTP-Gateway & tunnel are online.`,
+          detail: errText.slice(0, 120),
+        },
+        502,
+      );
+    }
+
+    return jsonResponse({
+      success: true,
+      expires_in_seconds: 300,
+      cooldown_seconds: 60,
+    });
+  } catch (e) {
+    return jsonResponse({ error: `send-otp failed: ${String(e)}` }, 500);
+  }
+});

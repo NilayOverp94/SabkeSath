@@ -643,6 +643,40 @@ class SupabaseRepository {
     });
   }
 
+  /// Dispatches a 6-digit SMS OTP via the `send-otp` Supabase Edge Function
+  /// backed by Free-OTP-Gateway (API key never leaves Supabase).
+  Future<void> sendSmsOtp(String phone) async {
+    final res = await _client.functions.invoke(
+      'send-otp',
+      body: {'phone': phone},
+    );
+    if (res.status >= 400) {
+      final data = res.data;
+      final msg = data is Map && data['error'] is String
+          ? data['error'] as String
+          : 'Could not send OTP right now.';
+      throw StateError(msg);
+    }
+  }
+
+  /// Verifies a 6-digit SMS OTP via the `verify-otp` Supabase Edge Function.
+  Future<void> verifySmsOtp({
+    required String phone,
+    required String code,
+  }) async {
+    final res = await _client.functions.invoke(
+      'verify-otp',
+      body: {'phone': phone, 'code': code},
+    );
+    if (res.status >= 400) {
+      final data = res.data;
+      final msg = data is Map && data['error'] is String
+          ? data['error'] as String
+          : 'Incorrect or expired OTP.';
+      throw StateError(msg);
+    }
+  }
+
   RealtimeChannel subscribeToLiveUpdates({
     required void Function() onSlotsChanged,
     required void Function() onOrdersChanged,
@@ -675,6 +709,7 @@ class SupabaseRepository {
         defaultUpiId: r['default_upi_id'] as String?,
         email: _client.auth.currentUser?.email,
         whatsappVerified: r['whatsapp_verified'] as bool? ?? false,
+        phoneVerified: r['phone_verified'] as bool? ?? false,
       );
 
   DeliverySlot _mapSlot(Map<String, dynamic> r) => DeliverySlot(

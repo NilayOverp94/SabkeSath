@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1401,11 +1402,11 @@ class ProfileScreen extends ConsumerWidget {
             );
           }),
 
-          // Tap-to-Verify on WhatsApp (₹0 forever)
+          // Self-Hosted SMS OTP Verification (Free-OTP-Gateway via Supabase Edge Function)
           if (!profile.isAdmin)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: profile.whatsappVerified
+              child: profile.isPhoneVerified
                   ? Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 13, vertical: 10),
@@ -1422,7 +1423,7 @@ class ProfileScreen extends ConsumerWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'WhatsApp Verified · +91 ${profile.phone}',
+                              'Phone Verified · +91 ${profile.phone}',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
@@ -1434,10 +1435,13 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                     )
                   : PressScale(
-                      onTap: () => _showWhatsappVerifySheet(
-                        context,
-                        profile,
-                        state.settings.adminWhatsappPhone,
+                      onTap: () => showModalBottomSheet<void>(
+                        context: context,
+                        useRootNavigator: true,
+                        isScrollControlled: true,
+                        builder: (_) => _SmsOtpVerifySheet(
+                          initialPhone: profile.phone,
+                        ),
                       ),
                       child: SabkeCard(
                         padding: const EdgeInsets.all(14),
@@ -1451,7 +1455,7 @@ class ProfileScreen extends ConsumerWidget {
                                 color: c.brandSoft,
                                 borderRadius: BorderRadius.circular(11),
                               ),
-                              child: Icon(Icons.chat_rounded,
+                              child: Icon(Icons.sms_outlined,
                                   size: 20, color: c.brand),
                             ),
                             const SizedBox(width: 12),
@@ -1460,11 +1464,11 @@ class ProfileScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Verify on WhatsApp',
+                                    'Verify phone via OTP',
                                     style: context.text.titleSmall,
                                   ),
                                   Text(
-                                    '1-tap free check · Code ${profile.whatsappVerifyCode}',
+                                    '6-digit SMS sent to +91 ${profile.phone}',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: c.inkMuted,
@@ -2017,32 +2021,128 @@ void _showHelpSheet(BuildContext context, {String? orderCode}) {
   );
 }
 
-void _showWhatsappVerifySheet(
-  BuildContext context,
-  UserProfile profile,
-  String? adminWhatsappPhone,
-) {
-  final c = context.colors;
-  final code = profile.whatsappVerifyCode;
-  final message =
-      'Hi SabkeSath Admin! Please verify my hostel account.\n'
-      'Code: $code\n'
-      'Name: ${profile.fullName}\n'
-      'Phone: +91 ${profile.phone}\n'
-      'Room: ${profile.hostelBlock} · ${profile.roomNumber}';
-  final cleanAdmin = (adminWhatsappPhone ?? '').replaceAll(RegExp(r'\D'), '');
-  final hasAdminNumber = cleanAdmin.length >= 10;
-  final e164 = cleanAdmin.length == 10 ? '91$cleanAdmin' : cleanAdmin;
+class _SmsOtpVerifySheet extends ConsumerStatefulWidget {
+  const _SmsOtpVerifySheet({required this.initialPhone});
+  final String initialPhone;
 
-  showModalBottomSheet<void>(
-    context: context,
-    useRootNavigator: true,
-    builder: (ctx) => Padding(
+  @override
+  ConsumerState<_SmsOtpVerifySheet> createState() => _SmsOtpVerifySheetState();
+}
+
+class _SmsOtpVerifySheetState extends ConsumerState<_SmsOtpVerifySheet> {
+  late final TextEditingController _phoneCtrl;
+  final _otpCtrl = TextEditingController();
+  bool _codeSent = false;
+  bool _sending = false;
+  bool _verifying = false;
+  int _cooldown = 0;
+  Timer? _timer;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _phoneCtrl = TextEditingController(text: widget.initialPhone);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _phoneCtrl.dispose();
+    _otpCtrl.dispose();
+    super.dispose();
+  }
+
+  void _startCooldown() {
+    _timer?.cancel();
+    setState(() => _cooldown = 60);
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_cooldown <= 1) {
+        t.cancel();
+        setState(() => _cooldown = 0);
+      } else {
+        setState(() => _cooldown--);
+      }
+    });
+  }
+
+  String _cleanPhone() {
+    final d = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
+    return d.length >= 10 ? d.substring(d.length - 10) : d;
+  }
+
+  Future<void> _sendOtp() async {
+    final phone = _cleanPhone();
+    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
+      setState(() => _error = 'Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await ref.read(sabkeProvider.notifier).sendSmsOtp(phone);
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      setState(() => _codeSent = true);
+      _startCooldown();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Bad state: ', '');
+      });
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _verifyOtp() async {
+    final phone = _cleanPhone();
+    final code = _otpCtrl.text.replaceAll(RegExp(r'\D'), '');
+    if (code.length != 6) {
+      setState(() => _error = 'Enter the 6-digit OTP sent by SMS.');
+      return;
+    }
+    setState(() {
+      _verifying = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(sabkeProvider.notifier)
+          .verifySmsOtp(phone: phone, code: code);
+      if (!mounted) return;
+      HapticFeedback.heavyImpact();
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Phone number verified!')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Bad state: ', '');
+      });
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
         14,
         20,
-        MediaQuery.of(ctx).padding.bottom + 20,
+        MediaQuery.of(context).viewInsets.bottom +
+            MediaQuery.of(context).padding.bottom +
+            20,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2059,81 +2159,115 @@ void _showWhatsappVerifySheet(
             ),
           ),
           const SizedBox(height: 16),
-          Text('Verify on WhatsApp', style: ctx.text.headlineSmall),
+          Text('Verify Phone via SMS OTP', style: context.text.headlineSmall),
           const SizedBox(height: 6),
           Text(
-            'Send the pre-filled message below to the hostel drop admin from +91 ${profile.phone}. Takes 2 seconds, ₹0 forever.',
-            style: ctx.text.bodySmall?.copyWith(height: 1.45),
+            _codeSent
+                ? 'Enter the 6-digit code sent to +91 ${_cleanPhone()}. Valid for 5 minutes.'
+                : 'We’ll send a 6-digit verification code directly by SMS.',
+            style: context.text.bodySmall?.copyWith(height: 1.45),
           ),
           const SizedBox(height: 14),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(
-              color: c.canvas,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.border),
+          TextField(
+            controller: _phoneCtrl,
+            enabled: !_codeSent,
+            keyboardType: TextInputType.phone,
+            maxLength: 10,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: SabkeTheme.mono(
+              context,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: c.ink,
             ),
-            child: Row(
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('YOUR VERIFY CODE', style: ctx.text.labelSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      code,
-                      style: SabkeTheme.mono(
-                        ctx,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: c.brand,
-                      ),
-                    ),
-                  ],
+            decoration: const InputDecoration(
+              counterText: '',
+              prefixText: '+91 ',
+              labelText: 'Mobile number',
+            ),
+          ),
+          if (_codeSent) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _otpCtrl,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: SabkeTheme.mono(
+                context,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: c.ink,
+              ),
+              decoration: const InputDecoration(
+                counterText: '',
+                labelText: '6-digit OTP',
+                hintText: '• • • • • •',
+              ),
+              onSubmitted: (_) => _verifyOtp(),
+            ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: c.dangerSoft,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                _error!,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: c.danger,
                 ),
-                const Spacer(),
-                CopyPill(valueToCopy: message, label: 'Copy msg'),
-              ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 14),
-          if (hasAdminNumber)
+          if (!_codeSent)
             SabkeButton(
-              label: 'Open WhatsApp & Send',
-              icon: Icons.chat_rounded,
-              onPressed: () {
-                final uri = Uri.parse(
-                  'https://wa.me/$e164?text=${Uri.encodeComponent(message)}',
-                );
-                launchUrl(uri, mode: LaunchMode.externalApplication);
-                Navigator.pop(ctx);
-              },
+              label: 'Send 6-digit OTP',
+              icon: Icons.sms_outlined,
+              loading: _sending,
+              onPressed: _sendOtp,
             )
           else ...[
-            Text(
-              'Admin WhatsApp number is not set yet. Copy this message and send it directly to your hostel drop admin.',
-              style: TextStyle(fontSize: 12, color: c.amber, height: 1.4),
-            ),
-            const SizedBox(height: 10),
             SabkeButton(
-              label: 'Copy Verification Message',
-              icon: Icons.copy_rounded,
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: message));
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Verification message copied!'),
+              label: 'Verify OTP',
+              icon: Icons.verified_rounded,
+              loading: _verifying,
+              onPressed: _verifyOtp,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton(
+                  onPressed: () => setState(() {
+                    _codeSent = false;
+                    _otpCtrl.clear();
+                    _error = null;
+                  }),
+                  child: const Text('Change number'),
+                ),
+                TextButton(
+                  onPressed: (_cooldown > 0 || _sending) ? null : _sendOtp,
+                  child: Text(
+                    _cooldown > 0 ? 'Resend in ${_cooldown}s' : 'Resend OTP',
                   ),
-                );
-              },
+                ),
+              ],
             ),
           ],
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 void _showEditProfileSheet(
