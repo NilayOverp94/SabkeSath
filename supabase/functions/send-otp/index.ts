@@ -152,17 +152,31 @@ Deno.serve(async (req) => {
     }
 
     // 4. Send SMS via Free-OTP-Gateway
-    const smsResp = await fetch(`${gatewayUrl}/api/send`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-API-Key": gatewayKey,
-      },
-      body: JSON.stringify({
-        phone_number: `+91${phone}`,
-        message: `Your SabkeSath OTP is ${otp}. Valid for 5 minutes.`,
-      }),
-    });
+    let smsResp: Response;
+    try {
+      smsResp = await fetch(`${gatewayUrl}/api/send`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": gatewayKey,
+        },
+        body: JSON.stringify({
+          phone_number: `+91${phone}`,
+          message: `Your SabkeSath OTP is ${otp}. Valid for 5 minutes.`,
+        }),
+      });
+    } catch (fetchErr) {
+      // Clean up row on network/DNS failure so user doesn't hit a false 60s cooldown
+      if (inserted?.id) {
+        await admin.from("otp_verifications").delete().eq("id", inserted.id);
+      }
+      return jsonResponse(
+        {
+          error: `SMS gateway unreachable: ${String(fetchErr)}`,
+        },
+        502,
+      );
+    }
 
     if (!smsResp.ok) {
       if (inserted?.id) {
