@@ -25,7 +25,8 @@ as $$
   join public.orders o on o.id = oi.order_id
   join public.products p on p.id = oi.product_id
   where oi.product_id is not null
-    and p.is_available = true
+    and p.in_stock = true
+    and p.is_archived = false
     and o.status in ('verified', 'packed', 'out_for_delivery', 'delivered')
     and o.created_at >= now() - make_interval(days => greatest(1, least(p_days, 90)))
   group by oi.product_id
