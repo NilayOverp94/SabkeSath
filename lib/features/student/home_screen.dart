@@ -354,23 +354,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: c.brandSoft,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'EXACT MRP',
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          color: c.brand,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -520,8 +503,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           Expanded(
                             child: Text(
                               slot.isUnlocked
-                                  ? 'Hostel pool unlocked (${formatRupees(slot.verifiedTotalPaise)} combined) — order any amount!'
-                                  : 'Combined hostel pool: ${formatRupees(slot.verifiedTotalPaise)} / ${formatRupees(slot.minPoolPaise)} (${formatRupees(slot.remainingPaise)} left · order any amount)',
+                                  ? 'Hostel pool unlocked (${formatRupees(slot.verifiedTotalPaise)}) · order any amount'
+                                  : 'Hostel pool: ${formatRupees(slot.verifiedTotalPaise)}/${formatRupees(slot.minPoolPaise)} · ${formatRupees(slot.remainingPaise)} left',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
@@ -594,11 +579,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Row(
               children: [
                 Text('Shop by category', style: context.text.titleMedium),
-                const Spacer(),
-                Text(
-                  '${state.products.length} items',
-                  style: context.text.bodySmall,
-                ),
               ],
             ),
           ),

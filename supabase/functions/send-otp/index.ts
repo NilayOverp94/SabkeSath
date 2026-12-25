@@ -61,8 +61,9 @@ Deno.serve(async (req) => {
     const gatewayKey = Deno.env.get("OTP_GATEWAY_KEY") ?? "";
 
     if (!gatewayUrl || !gatewayKey) {
+      console.error("Missing OTP gateway secrets");
       return jsonResponse(
-        { error: "OTP gateway secrets are not configured on Supabase." },
+        { error: "OTP service is temporarily unavailable. Please try again later." },
         503,
       );
     }
@@ -94,8 +95,8 @@ Deno.serve(async (req) => {
 
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // 1. 60-second resend cooldown per phone
-    const cooldownSince = new Date(Date.now() - 60 * 1000).toISOString();
+    // 1. 2-minute (120-second) resend cooldown per phone
+    const cooldownSince = new Date(Date.now() - 120 * 1000).toISOString();
     const { data: recent } = await admin
       .from("otp_verifications")
       .select("created_at")
@@ -106,7 +107,7 @@ Deno.serve(async (req) => {
 
     if (recent && recent.length > 0) {
       return jsonResponse(
-        { error: "Please wait 60 seconds before requesting another OTP." },
+        { error: "Please wait 2 minutes before requesting another OTP." },
         429,
       );
     }
@@ -145,8 +146,9 @@ Deno.serve(async (req) => {
       .single();
 
     if (insErr) {
+      console.error("otp_verifications insert error:", insErr.message);
       return jsonResponse(
-        { error: `Could not create OTP record: ${insErr.message}` },
+        { error: "Could not send OTP right now. Please try again." },
         500,
       );
     }
@@ -166,27 +168,28 @@ Deno.serve(async (req) => {
         }),
       });
     } catch (fetchErr) {
-      // Clean up row on network/DNS failure so user doesn't hit a false 60s cooldown
+      console.error("OTP gateway fetch error:", String(fetchErr));
+      // Clean up row on network/DNS failure so user doesn't hit a false 2-min cooldown
       if (inserted?.id) {
         await admin.from("otp_verifications").delete().eq("id", inserted.id);
       }
       return jsonResponse(
         {
-          error: `SMS gateway unreachable: ${String(fetchErr)}`,
+          error: "OTP service is temporarily unavailable. Please try again shortly.",
         },
         502,
       );
     }
 
     if (!smsResp.ok) {
+      const errText = await smsResp.text().catch(() => "");
+      console.error(`OTP gateway HTTP ${smsResp.status}:`, errText.slice(0, 200));
       if (inserted?.id) {
         await admin.from("otp_verifications").delete().eq("id", inserted.id);
       }
-      const errText = await smsResp.text().catch(() => "");
       return jsonResponse(
         {
-          error: `SMS gateway unreachable (${smsResp.status}). Check that Free-OTP-Gateway & tunnel are online.`,
-          detail: errText.slice(0, 120),
+          error: "OTP service is temporarily unavailable. Please try again shortly.",
         },
         502,
       );
@@ -195,9 +198,13 @@ Deno.serve(async (req) => {
     return jsonResponse({
       success: true,
       expires_in_seconds: 300,
-      cooldown_seconds: 60,
+      cooldown_seconds: 120,
     });
   } catch (e) {
-    return jsonResponse({ error: `send-otp failed: ${String(e)}` }, 500);
+    console.error("send-otp unexpected error:", String(e));
+    return jsonResponse(
+      { error: "Could not send OTP right now. Please try again." },
+      500,
+    );
   }
 });

@@ -589,7 +589,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Last ${formatCountdown(rem)} to finish payment & submit UTR.',
+                      'Last ${formatCountdown(rem)} to complete payment.',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -790,7 +790,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        'No UTR needed! After paying the exact amount, tap below. We’ll notify you as soon as your order is confirmed or cancelled.',
+                        'After paying the exact amount, tap below. We’ll notify you as soon as your order is confirmed or cancelled.',
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.35,
@@ -1051,7 +1051,7 @@ class _ReceiptView extends StatelessWidget {
                 Text('Order Submitted', style: context.text.headlineSmall),
                 const SizedBox(height: 6),
                 Text(
-                  'We’ll verify your UTR before the ${order.slotLabel} cutoff and update your tracker live.',
+                  'We’ll verify your payment before the ${order.slotLabel} cutoff and update your tracker live.',
                   textAlign: TextAlign.center,
                   style: context.text.bodySmall,
                 ),
@@ -1067,8 +1067,6 @@ class _ReceiptView extends StatelessWidget {
                       _row(context, 'Order Code', order.orderCode),
                       const SizedBox(height: 8),
                       _row(context, 'Amount Paid', formatRupees(order.totalPayablePaise)),
-                      const SizedBox(height: 8),
-                      _row(context, 'UTR', formatUtr(order.utrNumber)),
                       const SizedBox(height: 8),
                       _row(context, 'Drop Room', 'Room ${order.roomTag}'),
                     ],

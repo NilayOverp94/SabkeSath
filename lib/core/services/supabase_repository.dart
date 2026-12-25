@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/models.dart';
+import '../utils/formatters.dart';
 
 /// Live Supabase data layer for SabkeSath.
 ///
@@ -668,16 +669,25 @@ class SupabaseRepository {
   /// Dispatches a 6-digit SMS OTP via the `send-otp` Supabase Edge Function
   /// backed by Free-OTP-Gateway (API key never leaves Supabase).
   Future<void> sendSmsOtp(String phone) async {
-    final res = await _client.functions.invoke(
-      'send-otp',
-      body: {'phone': phone},
-    );
-    if (res.status >= 400) {
-      final data = res.data;
-      final msg = data is Map && data['error'] is String
-          ? data['error'] as String
-          : 'Could not send OTP right now.';
-      throw StateError(msg);
+    try {
+      final res = await _client.functions.invoke(
+        'send-otp',
+        body: {'phone': phone},
+      );
+      if (res.status >= 400) {
+        final data = res.data;
+        final msg = data is Map && data['error'] is String
+            ? data['error'] as String
+            : 'Could not send OTP right now. Please try again.';
+        throw StateError(friendlyErrorMessage(msg));
+      }
+    } catch (e) {
+      throw StateError(
+        friendlyErrorMessage(
+          e,
+          fallback: 'Could not send OTP right now. Please try again.',
+        ),
+      );
     }
   }
 
@@ -688,26 +698,35 @@ class SupabaseRepository {
     required String phone,
     required String code,
   }) async {
-    final res = await _client.functions.invoke(
-      'verify-otp',
-      body: {'phone': phone, 'code': code},
-    );
-    if (res.status >= 400) {
-      final data = res.data;
-      final msg = data is Map && data['error'] is String
-          ? data['error'] as String
-          : 'Incorrect or expired OTP.';
-      throw StateError(msg);
-    }
-    final data = res.data;
-    if (data is Map && data['token_hash'] is String) {
-      final tokenHash = data['token_hash'] as String;
-      if (tokenHash.isNotEmpty) {
-        await _client.auth.verifyOTP(
-          type: OtpType.magiclink,
-          tokenHash: tokenHash,
-        );
+    try {
+      final res = await _client.functions.invoke(
+        'verify-otp',
+        body: {'phone': phone, 'code': code},
+      );
+      if (res.status >= 400) {
+        final data = res.data;
+        final msg = data is Map && data['error'] is String
+            ? data['error'] as String
+            : 'Incorrect or expired OTP. Please try again.';
+        throw StateError(friendlyErrorMessage(msg));
       }
+      final data = res.data;
+      if (data is Map && data['token_hash'] is String) {
+        final tokenHash = data['token_hash'] as String;
+        if (tokenHash.isNotEmpty) {
+          await _client.auth.verifyOTP(
+            type: OtpType.magiclink,
+            tokenHash: tokenHash,
+          );
+        }
+      }
+    } catch (e) {
+      throw StateError(
+        friendlyErrorMessage(
+          e,
+          fallback: 'Incorrect or expired OTP. Please try again.',
+        ),
+      );
     }
   }
 

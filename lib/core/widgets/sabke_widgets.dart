@@ -435,11 +435,13 @@ class ProductArtwork extends StatelessWidget {
           child: CachedNetworkImage(
             imageUrl: url,
             fit: BoxFit.contain,
-            fadeInDuration: const Duration(milliseconds: 180),
+            memCacheWidth: (size * 2.5).round().clamp(160, 480),
+            fadeInDuration: const Duration(milliseconds: 140),
+            fadeOutDuration: const Duration(milliseconds: 80),
             fadeInCurve: AppMotion.easeOutExpo,
             filterQuality: FilterQuality.medium,
-            placeholder: (_, _) => Container(color: const Color(0xFFF7F8FA)),
-            errorWidget: (_, _, _) => _monogramFallback(context),
+            placeholder: (_, _) => _blankSkeleton(context),
+            errorWidget: (_, _, _) => _blankSkeleton(context),
           ),
         ),
       );
@@ -448,65 +450,18 @@ class ProductArtwork extends StatelessWidget {
     return SizedBox(
       width: expandWidth ? double.infinity : size,
       height: size,
-      child: _monogramFallback(context),
+      child: _blankSkeleton(context),
     );
   }
 
-  Widget _monogramFallback(BuildContext context) {
+  Widget _blankSkeleton(BuildContext context) {
     final c = context.colors;
-    final (tint, label) = switch (product.categorySlug) {
-      'chips-namkeen' => (const Color(0xFFEA580C), 'CHIPS'),
-      'biscuits-chocolates' => (const Color(0xFF92400E), 'SWEET'),
-      'cold-drinks-energy' => (const Color(0xFF0C831F), 'CHILL'),
-      'instant-food-midnight' => (const Color(0xFFDC2626), 'HOT'),
-      'stationery' => (const Color(0xFF334155), 'DESK'),
-      _ => (const Color(0xFF475569), 'HOME'),
-    };
-    final initials = product.brand.isNotEmpty
-        ? product.brand
-            .replaceAll(RegExp(r'[^A-Za-z]'), '')
-            .toUpperCase()
-            .padRight(2, 'S')
-            .substring(0, 2)
-        : 'SS';
-
-    return Container(
-      decoration: BoxDecoration(
-        color: c.isDark ? c.surfaceSunken : tint.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(radius - 2),
-      ),
-      child: Stack(
-        children: [
-          Center(
-            child: Text(
-              initials,
-              style: SabkeTheme.mono(
-                context,
-                fontSize: (size * 0.28).clamp(13.0, 28.0),
-                fontWeight: FontWeight.w800,
-                color: c.isDark ? c.ink : tint,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ),
-          if (size >= 48)
-            Positioned(
-              bottom: 6,
-              left: 0,
-              right: 0,
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 8.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.7,
-                  color: (c.isDark ? c.inkMuted : tint).withValues(alpha: 0.75),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return SkeletonBox(
+      width: expandWidth ? double.infinity : size,
+      height: size,
+      radius: (radius - 4).clamp(4.0, 20.0),
+      baseColor: c.isDark ? c.surfaceSunken : const Color(0xFFF3F4F6),
+      highlightColor: c.isDark ? c.border : const Color(0xFFFAFAFB),
     );
   }
 }

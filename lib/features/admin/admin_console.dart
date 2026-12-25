@@ -483,9 +483,9 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
 
   void _rejectDialog(BuildContext context, OrderRecord order) {
     final reasons = [
-      'UTR not found in bank app',
+      'Payment not received in bank app',
       'Amount mismatch',
-      'Duplicate / invalid UTR',
+      'Duplicate / invalid payment',
     ];
     showModalBottomSheet<void>(
       context: context,
@@ -552,8 +552,6 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
                       const SizedBox(height: 8),
                       Text('Payment screenshot on file',
                           style: ctx.text.bodySmall),
-                      Text(formatUtr(order.utrNumber),
-                          style: SabkeTheme.code(ctx, fontSize: 13)),
                     ],
                   ),
                 ),
@@ -634,17 +632,6 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
                         const Spacer(),
                         Text(order.orderCode,
                             style: SabkeTheme.code(ctx, fontSize: 12.5)),
-                      ],
-                    ),
-                    const Divider(height: 16),
-                    Row(
-                      children: [
-                        Text('UTR', style: ctx.text.labelSmall),
-                        const Spacer(),
-                        Text(formatUtr(order.utrNumber),
-                            style: SabkeTheme.code(ctx, fontSize: 12.5)),
-                        const SizedBox(width: 8),
-                        CopyPill(valueToCopy: order.utrNumber, label: 'Copy'),
                       ],
                     ),
                     const Divider(height: 16),
@@ -1219,28 +1206,6 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: c.surfaceSunken,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Text('UTR', style: context.text.labelSmall),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              formatUtr(pending[i].utrNumber),
-                              style: SabkeTheme.code(context, fontSize: 13),
-                            ),
-                          ),
-                          CopyPill(valueToCopy: pending[i].utrNumber),
-                        ],
-                      ),
                     ),
                     if (pending[i].screenshotBytes != null ||
                         pending[i].hasDemoScreenshot) ...[

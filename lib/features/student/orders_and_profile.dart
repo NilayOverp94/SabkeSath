@@ -320,10 +320,6 @@ void _showOrderDetailsSheet(
                         'Placed',
                         _formatOrderDateTime(order.createdAt),
                       ),
-                      if (order.utrNumber.isNotEmpty) ...[
-                        const Divider(height: 14),
-                        _orderMetaRow(ctx, 'UTR Ref', order.utrNumber, mono: true),
-                      ],
                     ],
                   ),
                 ),
@@ -1198,7 +1194,7 @@ class ProfileScreen extends ConsumerWidget {
                       _tile(
                         context,
                         Icons.dark_mode_outlined,
-                        'Night Mode (12 AM Drop)',
+                        'Night Mode',
                         trailing: Switch(
                           value: state.themeMode == ThemeMode.dark,
                           activeThumbColor: c.brand,
@@ -1396,11 +1392,12 @@ class ProfileScreen extends ConsumerWidget {
             );
           }),
 
-          // Self-Hosted SMS OTP Verification (Free-OTP-Gateway via Supabase Edge Function)
+          // Self-Hosted SMS OTP Verification (only shown if not yet verified)
           if (!profile.isAdmin)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: profile.isPhoneVerified
+              child: (profile.isPhoneVerified ||
+                      profile.phone.replaceAll(RegExp(r'\D'), '').length >= 10)
                   ? Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 13, vertical: 10),
@@ -1617,7 +1614,7 @@ class ProfileScreen extends ConsumerWidget {
                   _tile(
                     context,
                     Icons.dark_mode_outlined,
-                    'Night Mode (12 AM Drop)',
+                    'Night Mode',
                     trailing: Switch(
                       value: state.themeMode == ThemeMode.dark,
                       activeThumbColor: c.brand,
@@ -1972,7 +1969,7 @@ void _showHelpSheet(BuildContext context, {String? orderCode}) {
           Text('Help & Hostel Support', style: ctx.text.headlineSmall),
           const SizedBox(height: 6),
           Text(
-            'Entered the wrong UTR, need to cancel before the slot locks, or missed a room drop? Share your order code with the hostel drop admin.',
+            'Need to cancel before the slot locks, or missed a room drop? Share your order code with the hostel drop admin.',
             style: ctx.text.bodySmall?.copyWith(height: 1.45),
           ),
           if (orderCode != null) ...[
@@ -2055,7 +2052,7 @@ class _SmsOtpVerifySheetState extends ConsumerState<_SmsOtpVerifySheet> {
 
   void _startCooldown() {
     _timer?.cancel();
-    setState(() => _cooldown = 60);
+    setState(() => _cooldown = 120);
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) {
         t.cancel();
@@ -2094,7 +2091,7 @@ class _SmsOtpVerifySheetState extends ConsumerState<_SmsOtpVerifySheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString().replaceFirst('Bad state: ', '');
+        _error = friendlyErrorMessage(e);
       });
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -2125,7 +2122,7 @@ class _SmsOtpVerifySheetState extends ConsumerState<_SmsOtpVerifySheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString().replaceFirst('Bad state: ', '');
+        _error = friendlyErrorMessage(e);
       });
     } finally {
       if (mounted) setState(() => _verifying = false);
@@ -2505,7 +2502,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _startCooldown() {
     _timer?.cancel();
-    setState(() => _cooldown = 60);
+    setState(() => _cooldown = 120);
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) {
         t.cancel();
@@ -2659,7 +2656,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString().replaceFirst('Bad state: ', ''));
+      setState(() => _error = friendlyErrorMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -2686,7 +2683,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _navigateAfterAuth();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString().replaceFirst('Bad state: ', ''));
+      setState(() => _error = friendlyErrorMessage(e));
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
@@ -2736,12 +2733,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      final clean = e
-          .toString()
-          .replaceFirst('Bad state: ', '')
-          .replaceFirst('AuthException(message: ', '')
-          .replaceAll(')', '');
-      setState(() => _error = 'Google sign-in failed: $clean');
+      setState(() => _error = friendlyErrorMessage(
+            e,
+            fallback: 'Google sign-in failed. Please try again.',
+          ));
     } finally {
       if (mounted) setState(() => _googleLoading = false);
     }
@@ -2824,27 +2819,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
             ),
           ),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Center(
-                child: PressScale(
-                  onTap: () => _showHelpSheet(context),
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: c.border),
-                    ),
-                    child: Icon(Icons.help_outline_rounded,
-                        size: 18, color: c.ink),
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
         body: SafeArea(
           child: Center(
@@ -3318,7 +3292,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ),
                             child: Text(
                               _cooldown > 0
-                                  ? 'Resend 00:${_cooldown.toString().padLeft(2, '0')}'
+                                  ? 'Resend ${formatCooldown(_cooldown)}'
                                   : 'Resend OTP',
                               key: ValueKey(_cooldown),
                               style: SabkeTheme.mono(
@@ -3395,31 +3369,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                   ],
-
-                  const SizedBox(height: 20),
-
-                  Center(
-                    child: GestureDetector(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() {
-                          _useAdminEmail = !_useAdminEmail;
-                          _codeSent = false;
-                          _error = null;
-                        });
-                      },
-                      child: Text(
-                        _useAdminEmail
-                            ? '← Back to Mobile OTP login'
-                            : 'Admin email login',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: _useAdminEmail ? c.brand : c.inkMuted,
-                        ),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -3924,7 +3873,7 @@ class _PhoneVerifyScreenState extends ConsumerState<PhoneVerifyScreen> {
 
   void _startCooldown() {
     _timer?.cancel();
-    setState(() => _cooldown = 60);
+    setState(() => _cooldown = 120);
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) {
         t.cancel();
@@ -3970,7 +3919,7 @@ class _PhoneVerifyScreenState extends ConsumerState<PhoneVerifyScreen> {
       _startCooldown();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString().replaceFirst('Bad state: ', ''));
+      setState(() => _error = friendlyErrorMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -3999,7 +3948,7 @@ class _PhoneVerifyScreenState extends ConsumerState<PhoneVerifyScreen> {
       _continueToApp();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString().replaceFirst('Bad state: ', ''));
+      setState(() => _error = friendlyErrorMessage(e));
     } finally {
       if (mounted) setState(() => _verifying = false);
     }

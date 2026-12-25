@@ -46,7 +46,7 @@ void main() {
     await tester.pump();
     expect(find.text('Enter 6-digit OTP'), findsOneWidget);
     expect(find.text('Verify & continue'), findsOneWidget);
-    expect(find.text('Resend 00:60'), findsOneWidget);
+    expect(find.text('Resend 02:00'), findsOneWidget);
 
     // Cleanly cancel timer before test exits
     await tester.tap(find.text('Change number'));

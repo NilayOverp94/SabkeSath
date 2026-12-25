@@ -163,13 +163,22 @@ Deno.serve(async (req) => {
       const syntheticEmail = `${phone}@phone.sabkesath.app`;
       targetEmail = syntheticEmail;
       // Ensure user exists (no-op if already created in auth.users without profile)
-      const { error: createErr } = await admin.auth.admin.createUser({
+      const { data: created, error: createErr } = await admin.auth.admin.createUser({
         email: syntheticEmail,
         email_confirm: true,
         user_metadata: { phone, auth_method: "sms_otp" },
       });
-      if (!createErr) {
+      if (!createErr && created?.user?.id) {
         isNewUser = true;
+        // Mark the newly created user's profile as phone-verified right away
+        await admin
+          .from("profiles")
+          .update({
+            phone,
+            phone_verified: true,
+            phone_verified_at: nowIso,
+          })
+          .eq("id", created.user.id);
       }
     }
 
@@ -181,8 +190,9 @@ Deno.serve(async (req) => {
       });
 
     if (linkErr || !linkData?.properties?.hashed_token) {
+      console.error("generateLink error:", linkErr?.message ?? "unknown");
       return jsonResponse(
-        { error: `Could not create session: ${linkErr?.message ?? "unknown"}` },
+        { error: "Could not sign you in right now. Please try again." },
         500,
       );
     }
@@ -190,11 +200,14 @@ Deno.serve(async (req) => {
     return jsonResponse({
       verified: true,
       phone,
-      email: targetEmail,
       token_hash: linkData.properties.hashed_token,
       is_new_user: isNewUser,
     });
   } catch (e) {
-    return jsonResponse({ error: `verify-otp failed: ${String(e)}` }, 500);
+    console.error("verify-otp unexpected error:", String(e));
+    return jsonResponse(
+      { error: "Could not verify OTP right now. Please try again." },
+      500,
+    );
   }
 });
