@@ -1138,22 +1138,7 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
 
         const SizedBox(height: 18),
 
-        // Pending UPI Queue section
-        Row(
-          children: [
-            Text('Payment verification', style: context.text.titleMedium),
-            const Spacer(),
-            if (pending.isNotEmpty)
-              StatusPill(
-                label: '${pending.length} waiting',
-                bg: c.amberSoft,
-                fg: c.amber,
-                dotColor: c.amberFill,
-                pulse: true,
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
+        // Auto-Verify status + fallback queue (only shows manual queue if an order is stuck)
         if (pending.isEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1164,11 +1149,11 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
             ),
             child: Row(
               children: [
-                AnimatedCheckPath(checked: true, color: c.brand, size: 18),
+                BreathingDot(color: c.brand, size: 8),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'All UPI payments verified for ${slot.code}. New orders will appear here live.',
+                    'Auto-verify active for ${slot.code} — paid orders confirm automatically.',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -1179,7 +1164,21 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
               ],
             ),
           )
-        else
+        else ...[
+          Row(
+            children: [
+              Text('Needs review', style: context.text.titleMedium),
+              const Spacer(),
+              StatusPill(
+                label: '${pending.length} waiting',
+                bg: c.amberSoft,
+                fg: c.amber,
+                dotColor: c.amberFill,
+                pulse: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           for (var i = 0; i < pending.length; i++) ...[
             StaggerReveal(
               key: ValueKey(pending[i].id),
@@ -1274,6 +1273,7 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
             ),
             const SizedBox(height: 10),
           ],
+        ],
 
         const SizedBox(height: 22),
 

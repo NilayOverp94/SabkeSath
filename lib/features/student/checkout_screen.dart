@@ -7,7 +7,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/models/models.dart';
@@ -33,7 +32,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   OosPreference _oosPref = OosPreference.swapSimilar;
   CheckoutIntent? _intent;
   OrderRecord? _submittedOrder;
-  Uint8List? _screenshotBytes;
   String? _error;
   bool _savingQr = false;
   bool _submitting = false;
@@ -181,26 +179,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  Future<void> _pickScreenshot() async {
-    try {
-      final picker = ImagePicker();
-      final xfile = await picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1200,
-        imageQuality: 75,
-      );
-      if (xfile == null) return;
-      final bytes = await xfile.readAsBytes();
-      if (!mounted) return;
-      setState(() => _screenshotBytes = bytes);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not pick screenshot. Please try again.'))),
-      );
-    }
-  }
-
   Future<void> _submitOrder() async {
     if (_submitting) return;
     final intent = _intent;
@@ -218,7 +196,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             intent: intent,
             rawUtr: autoRef,
             oosPreference: _oosPref,
-            screenshotBytes: _screenshotBytes,
             notes: _notesCtrl.text,
           );
       if (!mounted) return;
@@ -617,6 +594,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final intent = _intent!;
     final rem = intent.cutoffAt.difference(_now);
     final isUrgent = rem.inMinutes < 2 && !rem.isNegative;
+    // Strip `am` and `tn` so personal P2P UPI handles aren't blocked by
+    // NPCI/FamX/GPay/PhonePe fraud rules ("security reasons, not permitted").
+    final p2pSafeUri = Uri(
+      scheme: 'upi',
+      host: 'pay',
+      queryParameters: {
+        'pa': intent.merchantUpiId,
+        'pn': intent.appName,
+        'cu': 'INR',
+      },
+    ).toString();
 
     return ListView(
       key: const ValueKey('pay'),
@@ -733,7 +721,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     border: Border.all(color: const Color(0xFFE2DFD7), width: 1),
                   ),
                   child: QrImageView(
-                    data: intent.upiUri,
+                    data: p2pSafeUri,
                     version: QrVersions.auto,
                     size: 196,
                     backgroundColor: Colors.white,
@@ -769,7 +757,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         variant: SabkeButtonVariant.ink,
                         height: 44,
                         onPressed: () async {
-                          final uri = Uri.parse(intent.upiUri);
+                          final uri = Uri.parse(p2pSafeUri);
                           try {
                             final opened = await launchUrl(
                               uri,
@@ -847,139 +835,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           ),
         ),
 
-        const SizedBox(height: 16),
-
-        // Optional screenshot + delivery instructions (no manual UTR needed!)
-        SabkeCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: c.brandSoft,
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.notifications_active_outlined,
-                        size: 18, color: c.brand),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        'After paying the exact amount, tap below. We’ll notify you as soon as your order is confirmed or cancelled.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.35,
-                          fontWeight: FontWeight.w600,
-                          color: c.brand,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              PressScale(
-                onTap: _pickScreenshot,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                  decoration: BoxDecoration(
-                    color: c.surfaceSunken,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _screenshotBytes != null ? c.brand : c.border,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _screenshotBytes != null
-                            ? Icons.check_circle_rounded
-                            : Icons.upload_file_rounded,
-                        size: 18,
-                        color: _screenshotBytes != null ? c.brand : c.inkSecondary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _screenshotBytes != null
-                              ? 'Payment screenshot attached'
-                              : 'Attach payment screenshot (optional)',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: _screenshotBytes != null ? c.brand : c.inkSecondary,
-                          ),
-                        ),
-                      ),
-                      if (_screenshotBytes != null)
-                        GestureDetector(
-                          onTap: () => setState(() => _screenshotBytes = null),
-                          child: Icon(Icons.close_rounded, size: 17, color: c.inkMuted),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              // Blinkit-style 1-tap delivery instruction chips
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final preset in const [
-                    'Leave at door',
-                    'Call before knocking',
-                    'Ring softly',
-                    'Hand to roommate',
-                  ])
-                    PressScale(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _notesCtrl.text = preset);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: _notesCtrl.text == preset
-                              ? c.brandSoft
-                              : c.surfaceSunken,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: _notesCtrl.text == preset
-                                ? c.brand
-                                : c.border,
-                          ),
-                        ),
-                        child: Text(
-                          preset,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: _notesCtrl.text == preset
-                                ? c.brand
-                                : c.inkSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _notesCtrl,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  hintText: 'Optional note (e.g., call before knocking)',
-                ),
-              ),
-            ],
-          ),
-        ),
-
         if (_error != null) ...[
           const SizedBox(height: 12),
           Container(
@@ -994,13 +849,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
           ),
         ],
-
-        const SizedBox(height: 18),
-        SabkeButton(
-          label: 'I Have Paid — Submit Order',
-          icon: Icons.check_rounded,
-          onPressed: _submitOrder,
-        ),
       ],
     );
   }
