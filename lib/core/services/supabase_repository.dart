@@ -321,30 +321,6 @@ class SupabaseRepository {
     return path;
   }
 
-  Future<bool> checkIntentPaymentPaid(String intentId) async {
-    try {
-      final res = await _client.rpc(
-        'check_intent_payment_status',
-        params: {'p_intent_id': intentId},
-      );
-      return res is Map && res['paid'] == true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<bool> reconcileOrderPayment(String orderId) async {
-    try {
-      final res = await _client.rpc(
-        'reconcile_order_payment',
-        params: {'p_order_id': orderId},
-      );
-      return res is Map && res['verified'] == true;
-    } catch (_) {
-      return false;
-    }
-  }
-
   Future<Map<String, dynamic>> submitOrder({
     required String intentId,
     required String utrNumber,

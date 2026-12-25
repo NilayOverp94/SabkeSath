@@ -1383,12 +1383,6 @@ class SabkeController extends Notifier<SabkeState> {
     return createCheckoutIntent();
   }
 
-  Future<bool> checkIntentPaymentPaid(String intentId) async {
-    final repo = _repo;
-    if (repo == null) return false;
-    return repo.checkIntentPaymentPaid(intentId);
-  }
-
   Future<OrderRecord> submitOrderAsync({
     required CheckoutIntent intent,
     required String rawUtr,
@@ -1413,16 +1407,11 @@ class SabkeController extends Notifier<SabkeState> {
         notes: notes,
         idempotencyKey: _uuid.v4(),
       );
-      final createdId = res['order_id'] as String?;
-      if (createdId != null && createdId.isNotEmpty) {
-        try {
-          await repo.reconcileOrderPayment(createdId);
-        } catch (_) {}
-      }
       await loadLiveData();
       state = state.copyWith(cart: const {}, customItems: const []);
       unawaited(_persistCart(const {}, const []));
       unawaited(AnalyticsService.instance.track('submit_order'));
+      final createdId = res['order_id'] as String?;
       return state.orders.firstWhere(
         (o) => o.id == createdId,
         orElse: () => OrderRecord(

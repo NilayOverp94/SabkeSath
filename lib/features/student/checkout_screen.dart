@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/models/models.dart';
@@ -32,12 +33,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   OosPreference _oosPref = OosPreference.swapSimilar;
   CheckoutIntent? _intent;
   OrderRecord? _submittedOrder;
+  Uint8List? _screenshotBytes;
   String? _error;
   bool _savingQr = false;
   bool _submitting = false;
-  bool _pollingPayment = false;
   Timer? _ticker;
-  Timer? _payPollTimer;
   DateTime _now = DateTime.now();
 
   @override
@@ -51,31 +51,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
-    _payPollTimer?.cancel();
     _notesCtrl.dispose();
     super.dispose();
-  }
-
-  void _startPaymentPoll(String intentId) {
-    _payPollTimer?.cancel();
-    _payPollTimer = Timer.periodic(const Duration(milliseconds: 2500), (_) async {
-      if (!mounted || _submittedOrder != null || _submitting || _pollingPayment) {
-        return;
-      }
-      if (_intent == null || _intent!.intentId != intentId) return;
-      _pollingPayment = true;
-      try {
-        final paid = await ref
-            .read(sabkeProvider.notifier)
-            .checkIntentPaymentPaid(intentId);
-        if (paid && mounted && _submittedOrder == null && !_submitting) {
-          _payPollTimer?.cancel();
-          await _submitOrder();
-        }
-      } finally {
-        _pollingPayment = false;
-      }
-    });
   }
 
   Future<void> _lockAndProceed() async {
@@ -108,7 +85,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         _error = null;
         _intent = intent;
       });
-      _startPaymentPoll(intent.intentId);
       HapticFeedback.mediumImpact();
     } catch (e) {
       if (!mounted) return;
@@ -179,6 +155,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
+  Future<void> _pickScreenshot() async {
+    try {
+      final picker = ImagePicker();
+      final xfile = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 75,
+      );
+      if (xfile == null) return;
+      final bytes = await xfile.readAsBytes();
+      if (!mounted) return;
+      setState(() => _screenshotBytes = bytes);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not pick screenshot. Please try again.'))),
+      );
+    }
+  }
+
   Future<void> _submitOrder() async {
     if (_submitting) return;
     final intent = _intent;
@@ -196,11 +192,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             intent: intent,
             rawUtr: autoRef,
             oosPreference: _oosPref,
+            screenshotBytes: _screenshotBytes,
             notes: _notesCtrl.text,
           );
       if (!mounted) return;
       HapticFeedback.heavyImpact();
-      _payPollTimer?.cancel();
       setState(() {
         _error = null;
         _submittedOrder = order;
@@ -594,17 +590,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final intent = _intent!;
     final rem = intent.cutoffAt.difference(_now);
     final isUrgent = rem.inMinutes < 2 && !rem.isNegative;
-    // Strip `am` and `tn` so personal P2P UPI handles aren't blocked by
-    // NPCI/FamX/GPay/PhonePe fraud rules ("security reasons, not permitted").
-    final p2pSafeUri = Uri(
-      scheme: 'upi',
-      host: 'pay',
-      queryParameters: {
-        'pa': intent.merchantUpiId,
-        'pn': intent.appName,
-        'cu': 'INR',
-      },
-    ).toString();
 
     return ListView(
       key: const ValueKey('pay'),
@@ -638,35 +623,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ),
             ),
           ),
-
-        // Live auto-verify status indicator right above the QR card
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-            decoration: BoxDecoration(
-              color: c.brandSoft,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.brand.withValues(alpha: 0.25)),
-            ),
-            child: Row(
-              children: [
-                BreathingDot(color: c.brand, size: 8),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    'Waiting for payment · Auto-verifies in ~2 sec',
-                    style: TextStyle(
-                      fontSize: 12.2,
-                      fontWeight: FontWeight.w700,
-                      color: c.brand,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
 
         // Dynamic UPI QR card
         SabkeCard(
@@ -721,7 +677,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     border: Border.all(color: const Color(0xFFE2DFD7), width: 1),
                   ),
                   child: QrImageView(
-                    data: p2pSafeUri,
+                    data: intent.upiUri,
                     version: QrVersions.auto,
                     size: 196,
                     backgroundColor: Colors.white,
@@ -757,7 +713,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         variant: SabkeButtonVariant.ink,
                         height: 44,
                         onPressed: () async {
-                          final uri = Uri.parse(p2pSafeUri);
+                          final uri = Uri.parse(intent.upiUri);
                           try {
                             final opened = await launchUrl(
                               uri,
@@ -835,6 +791,139 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           ),
         ),
 
+        const SizedBox(height: 16),
+
+        // Optional screenshot + delivery instructions (no manual UTR needed!)
+        SabkeCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: c.brandSoft,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.notifications_active_outlined,
+                        size: 18, color: c.brand),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        'After paying the exact amount, tap below. We’ll notify you as soon as your order is confirmed or cancelled.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.35,
+                          fontWeight: FontWeight.w600,
+                          color: c.brand,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              PressScale(
+                onTap: _pickScreenshot,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: c.surfaceSunken,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _screenshotBytes != null ? c.brand : c.border,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _screenshotBytes != null
+                            ? Icons.check_circle_rounded
+                            : Icons.upload_file_rounded,
+                        size: 18,
+                        color: _screenshotBytes != null ? c.brand : c.inkSecondary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _screenshotBytes != null
+                              ? 'Payment screenshot attached'
+                              : 'Attach payment screenshot (optional)',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: _screenshotBytes != null ? c.brand : c.inkSecondary,
+                          ),
+                        ),
+                      ),
+                      if (_screenshotBytes != null)
+                        GestureDetector(
+                          onTap: () => setState(() => _screenshotBytes = null),
+                          child: Icon(Icons.close_rounded, size: 17, color: c.inkMuted),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              // Blinkit-style 1-tap delivery instruction chips
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final preset in const [
+                    'Leave at door',
+                    'Call before knocking',
+                    'Ring softly',
+                    'Hand to roommate',
+                  ])
+                    PressScale(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _notesCtrl.text = preset);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: _notesCtrl.text == preset
+                              ? c.brandSoft
+                              : c.surfaceSunken,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: _notesCtrl.text == preset
+                                ? c.brand
+                                : c.border,
+                          ),
+                        ),
+                        child: Text(
+                          preset,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: _notesCtrl.text == preset
+                                ? c.brand
+                                : c.inkSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _notesCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Optional note (e.g., call before knocking)',
+                ),
+              ),
+            ],
+          ),
+        ),
+
         if (_error != null) ...[
           const SizedBox(height: 12),
           Container(
@@ -849,6 +938,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
           ),
         ],
+
+        const SizedBox(height: 18),
+        SabkeButton(
+          label: 'I Have Paid — Submit Order',
+          icon: Icons.check_rounded,
+          onPressed: _submitOrder,
+        ),
       ],
     );
   }
@@ -941,28 +1037,13 @@ class _CartLineRow extends StatelessWidget {
   }
 }
 
-class _ReceiptView extends ConsumerWidget {
+class _ReceiptView extends StatelessWidget {
   const _ReceiptView({super.key, required this.order});
   final OrderRecord order;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final c = context.colors;
-    // Live-watch order so even a manual tap flips straight to Verified via Realtime
-    final liveOrder = ref.watch(
-      sabkeProvider.select(
-        (st) => st.orders.cast<OrderRecord?>().firstWhere(
-              (o) => o?.id == order.id,
-              orElse: () => order,
-            ),
-      ),
-    )!;
-    final isVerified = liveOrder.status == OrderStatus.verifiedQueued ||
-        liveOrder.status == OrderStatus.slotLocked ||
-        liveOrder.status == OrderStatus.orderedOnPlatform ||
-        liveOrder.status == OrderStatus.outForDelivery ||
-        liveOrder.status == OrderStatus.delivered;
-
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -976,30 +1057,23 @@ class _ReceiptView extends ConsumerWidget {
                   width: 60,
                   height: 60,
                   decoration: BoxDecoration(
-                    color: isVerified ? c.brandSoft : c.amberSoft,
+                    color: c.brandSoft,
                     shape: BoxShape.circle,
                   ),
                   child: Center(
-                    child: isVerified
-                        ? AnimatedCheckPath(
-                            checked: true,
-                            color: c.brand,
-                            size: 32,
-                            strokeWidth: 3.2,
-                          )
-                        : BreathingDot(color: c.amberFill, size: 16),
+                    child: AnimatedCheckPath(
+                      checked: true,
+                      color: c.brand,
+                      size: 32,
+                      strokeWidth: 3.2,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  isVerified ? 'Payment Verified!' : 'Verifying Payment…',
-                  style: context.text.headlineSmall,
-                ),
+                Text('Order Submitted', style: context.text.headlineSmall),
                 const SizedBox(height: 6),
                 Text(
-                  isVerified
-                      ? 'Confirmed automatically for the ${liveOrder.slotLabel} drop — no admin approval needed.'
-                      : 'Waiting for your UPI alert to arrive. This screen updates automatically in seconds.',
+                  'We’ll verify your payment before the ${order.slotLabel} cutoff and update your tracker live.',
                   textAlign: TextAlign.center,
                   style: context.text.bodySmall,
                 ),
