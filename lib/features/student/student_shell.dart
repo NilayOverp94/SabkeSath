@@ -75,7 +75,7 @@ class StudentShell extends ConsumerWidget {
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: dc.ink,
-                    foregroundColor: Colors.white,
+                    foregroundColor: dc.surface,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -113,7 +113,9 @@ class StudentShell extends ConsumerWidget {
                 curve: AppMotion.easeOutExpo,
                 offset: showCartBar ? Offset.zero : const Offset(0, 1.8),
                 child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 220),
+                  duration: AppMotion.reduced(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
                   opacity: showCartBar ? 1 : 0,
                   child: IgnorePointer(
                     ignoring: !showCartBar,
@@ -523,10 +525,14 @@ class _FloatingNavCapsule extends StatelessWidget {
                 children: [
                   for (var i = 0; i < _tabs.length; i++)
                     Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => onSelect(i),
-                        child: Column(
+                      child: Semantics(
+                        button: true,
+                        selected: i == currentIndex,
+                        label: _tabs[i].$3,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onSelect(i),
+                          child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Stack(
@@ -600,6 +606,7 @@ class _FloatingNavCapsule extends StatelessWidget {
                           ],
                         ),
                       ),
+                    ),
                     ),
                 ],
               ),

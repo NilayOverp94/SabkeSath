@@ -528,10 +528,10 @@ class _OrderItemThumb extends StatelessWidget {
               child: Center(
                 child: Text(
                   '$qty',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: c.surface,
                     height: 1,
                   ),
                 ),
@@ -1222,7 +1222,7 @@ class ProfileScreen extends ConsumerWidget {
                         context,
                         Icons.sentiment_satisfied_alt_outlined,
                         'Fun Craving Nudges',
-                        subtitle: 'Witty reminders before 3 PM, 8 PM & 12 AM',
+                        subtitle: 'Witty reminders before 6 PM, 7 PM, 9 PM & 11:30 PM',
                         trailing: Switch(
                           value: state.funNudgesEnabled &&
                               state.notificationsEnabled,
@@ -3650,16 +3650,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           Icon(Icons.verified_rounded,
                               size: 16, color: c.brand),
                           const SizedBox(width: 8),
-                          Text(
-                            '+91 ${_knownPhone!.substring(0, 5)} ${_knownPhone!.substring(5)}',
-                            style: SabkeTheme.mono(
-                              context,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: c.brand,
+                          Expanded(
+                            child: Text(
+                              _knownPhone!.length == 10
+                                  ? '+91 ${_knownPhone!.substring(0, 5)} ${_knownPhone!.substring(5)}'
+                                  : '+91 $_knownPhone',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: SabkeTheme.mono(
+                                context,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: c.brand,
+                              ),
                             ),
                           ),
-                          const Spacer(),
+                          const SizedBox(width: 8),
                           Text(
                             'Verified via OTP',
                             style: TextStyle(

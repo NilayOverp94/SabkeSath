@@ -640,13 +640,17 @@ class _ProductDetailSheetState extends ConsumerState<_ProductDetailSheet> {
                 fontSize: 12.5,
                 color: c.inkSecondary,
                 fontWeight: FontWeight.w500)),
-        const Spacer(),
-        Text(
-          val,
-          style: mono
-              ? SabkeTheme.code(context, fontSize: 12, color: c.ink)
-              : TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w700, color: c.ink),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            val,
+            textAlign: TextAlign.right,
+            overflow: TextOverflow.ellipsis,
+            style: mono
+                ? SabkeTheme.code(context, fontSize: 12, color: c.ink)
+                : TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w700, color: c.ink),
+          ),
         ),
       ],
     );

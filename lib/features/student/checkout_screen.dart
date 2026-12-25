@@ -1112,8 +1112,15 @@ class _ReceiptView extends StatelessWidget {
     return Row(
       children: [
         Text(label, style: TextStyle(fontSize: 12.5, color: c.inkSecondary)),
-        const Spacer(),
-        Text(val, style: SabkeTheme.mono(context, fontSize: 12.5)),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            val,
+            textAlign: TextAlign.right,
+            overflow: TextOverflow.ellipsis,
+            style: SabkeTheme.mono(context, fontSize: 12.5),
+          ),
+        ),
       ],
     );
   }

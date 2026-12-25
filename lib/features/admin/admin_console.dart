@@ -83,9 +83,9 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
                               color: c.ink,
                               borderRadius: BorderRadius.circular(11),
                             ),
-                            child: const Center(
+                            child: Center(
                               child: Icon(Icons.shield_outlined,
-                                  size: 18, color: Colors.white),
+                                  size: 18, color: c.surface),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -237,26 +237,32 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
                   color: c.ink,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Center(
+                child: Center(
                   child: Icon(Icons.shield_outlined,
-                      size: 18, color: Colors.white),
+                      size: 18, color: c.surface),
                 ),
               ),
               const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Admin Console',
-                    style: context.text.titleMedium?.copyWith(height: 1.1),
-                  ),
-                  Text(
-                    state.settings.appName,
-                    style: context.text.bodySmall?.copyWith(fontSize: 11),
-                  ),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Admin Console',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.titleMedium?.copyWith(height: 1.1),
+                    ),
+                    Text(
+                      state.settings.appName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodySmall?.copyWith(fontSize: 11),
+                    ),
+                  ],
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               // Instant Admin <-> Shop mode toggle
               _ModeTogglePill(
                 onSelectShop: () {
@@ -1805,16 +1811,26 @@ class _LiftDropTab extends ConsumerWidget {
           padding: const EdgeInsets.all(15),
           child: Row(
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Lift Delivery Checklist',
-                      style: context.text.titleMedium),
-                  Text('Sorted ascending by Hostel & Floor',
-                      style: context.text.bodySmall),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Lift Delivery Checklist',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.titleMedium,
+                    ),
+                    Text(
+                      'Sorted ascending by Hostel & Floor',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               StatusPill(
                 label: '$deliveredCount / ${dropOrders.length} dropped',
                 bg: c.brandSoft,

@@ -479,7 +479,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                         crossAxisCount: 2,
                         crossAxisSpacing: 11,
                         mainAxisSpacing: 11,
-                        childAspectRatio: 0.67,
+                        childAspectRatio: 0.61,
                       ),
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
@@ -676,7 +676,7 @@ class _ProductTile extends ConsumerWidget {
                     Positioned.fill(
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.65),
+                          color: c.surface.withValues(alpha: 0.68),
                           borderRadius: BorderRadius.circular(13),
                         ),
                         child: Center(
