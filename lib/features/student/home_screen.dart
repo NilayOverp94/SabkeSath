@@ -686,6 +686,55 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
 
+          // Trending in your hostel — strictly backed by real verified/delivered orders.
+          // Stays completely hidden when there are no real orders yet.
+          Builder(builder: (context) {
+            if (state.trendingProductIds.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            final trending = state.trendingProductIds
+                .map((id) => byId[id])
+                .whereType<Product>()
+                .where((p) => p.isAvailableForSlot(slot))
+                .toList(growable: false);
+            if (trending.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Icon(Icons.local_fire_department_rounded,
+                        size: 18, color: c.amber),
+                    const SizedBox(width: 5),
+                    Text('Trending in your hostel',
+                        style: context.text.titleMedium),
+                    const Spacer(),
+                    Text(
+                      'Real orders',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 11),
+                SizedBox(
+                  height: 196,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: trending.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
+                    itemBuilder: (context, i) =>
+                        _HomeFavoriteCard(product: trending[i]),
+                  ),
+                ),
+              ],
+            );
+          }),
+
           // Popular right now merchandising strip
           if (favorites.isNotEmpty) ...[
             const SizedBox(height: 22),

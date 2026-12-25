@@ -32,6 +32,7 @@ class SabkeState {
     required this.usedUtrs,
     this.favoriteProductIds = const {},
     this.recentlyViewedIds = const [],
+    this.trendingProductIds = const [],
     this.notificationsEnabled = true,
     this.funNudgesEnabled = true,
     this.profile,
@@ -59,6 +60,7 @@ class SabkeState {
   final Set<String> usedUtrs;
   final Set<String> favoriteProductIds;
   final List<String> recentlyViewedIds;
+  final List<String> trendingProductIds;
   final bool notificationsEnabled;
   final bool funNudgesEnabled;
   final int seqCounter;
@@ -113,6 +115,7 @@ class SabkeState {
     Set<String>? usedUtrs,
     Set<String>? favoriteProductIds,
     List<String>? recentlyViewedIds,
+    List<String>? trendingProductIds,
     bool? notificationsEnabled,
     bool? funNudgesEnabled,
     int? seqCounter,
@@ -137,6 +140,7 @@ class SabkeState {
       usedUtrs: usedUtrs ?? this.usedUtrs,
       favoriteProductIds: favoriteProductIds ?? this.favoriteProductIds,
       recentlyViewedIds: recentlyViewedIds ?? this.recentlyViewedIds,
+      trendingProductIds: trendingProductIds ?? this.trendingProductIds,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       funNudgesEnabled: funNudgesEnabled ?? this.funNudgesEnabled,
       seqCounter: seqCounter ?? this.seqCounter,
@@ -533,10 +537,12 @@ class SabkeController extends Notifier<SabkeState> {
     final settingsFuture = repo.fetchSettings().then<AppSettings?>((v) => v).catchError((_) => null);
     final slotsFuture = repo.fetchUpcomingSlots().then<List<DeliverySlot>?>((v) => v).catchError((_) => null);
     final productsFuture = repo.fetchProducts().then<List<Product>?>((v) => v).catchError((_) => null);
+    final trendingFuture = repo.fetchTrendingProductIds().catchError((_) => const <String>[]);
 
     final settings = await settingsFuture;
     final slots = await slotsFuture;
     final products = await productsFuture;
+    final trendingIds = await trendingFuture;
 
     final nextSlots = (slots != null && slots.isNotEmpty) ? slots : state.slots;
     final activeSlot = nextSlots.firstWhere(
@@ -549,6 +555,7 @@ class SabkeController extends Notifier<SabkeState> {
       slots: nextSlots,
       activeSlotId: activeSlot.id,
       products: (products != null && products.isNotEmpty) ? products : state.products,
+      trendingProductIds: trendingIds,
     );
   }
 
@@ -621,11 +628,13 @@ class SabkeController extends Notifier<SabkeState> {
     final slotsFuture = repo.fetchUpcomingSlots().then<List<DeliverySlot>?>((v) => v).catchError((_) => null);
     final productsFuture = repo.fetchProducts().then<List<Product>?>((v) => v).catchError((_) => null);
     final ordersFuture = repo.fetchOrders().then<List<OrderRecord>?>((v) => v).catchError((_) => null);
+    final trendingFuture = repo.fetchTrendingProductIds().catchError((_) => const <String>[]);
 
     final settings = await settingsFuture;
     final slots = await slotsFuture;
     final products = await productsFuture;
     final orders = await ordersFuture;
+    final trendingIds = await trendingFuture;
 
     final nextSlots = (slots != null && slots.isNotEmpty) ? slots : state.slots;
     final activeSlot = nextSlots.firstWhere(
@@ -646,6 +655,7 @@ class SabkeController extends Notifier<SabkeState> {
       activeSlotId: activeSlot.id,
       products: (products != null && products.isNotEmpty) ? products : state.products,
       orders: orders ?? state.orders,
+      trendingProductIds: trendingIds,
       buyChecklistKeys: checklist,
     );
 

@@ -765,6 +765,31 @@ class SupabaseRepository {
         phoneVerified: r['phone_verified'] as bool? ?? false,
       );
 
+  /// Returns product IDs ordered by real verified/delivered hostel orders.
+  /// Returns an empty list if there are no real orders yet (zero mock data).
+  Future<List<String>> fetchTrendingProductIds({
+    int limit = 8,
+    int days = 14,
+  }) async {
+    try {
+      final rows = await _client.rpc(
+        'get_trending_products',
+        params: {'p_limit': limit, 'p_days': days},
+      );
+      if (rows is List) {
+        return rows
+            .whereType<Map<String, dynamic>>()
+            .map((r) => r['product_id'] as String?)
+            .whereType<String>()
+            .where((id) => id.isNotEmpty)
+            .toList(growable: false);
+      }
+      return const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   DeliverySlot _mapSlot(Map<String, dynamic> r) => DeliverySlot(
         id: r['id'] as String,
         code: r['code'] as String,
