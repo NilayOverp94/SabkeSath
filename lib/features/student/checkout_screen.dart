@@ -37,7 +37,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   String? _error;
   bool _savingQr = false;
   bool _submitting = false;
+  bool _pollingPayment = false;
   Timer? _ticker;
+  Timer? _payPollTimer;
   DateTime _now = DateTime.now();
 
   @override
@@ -51,8 +53,31 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _payPollTimer?.cancel();
     _notesCtrl.dispose();
     super.dispose();
+  }
+
+  void _startPaymentPoll(String intentId) {
+    _payPollTimer?.cancel();
+    _payPollTimer = Timer.periodic(const Duration(milliseconds: 2500), (_) async {
+      if (!mounted || _submittedOrder != null || _submitting || _pollingPayment) {
+        return;
+      }
+      if (_intent == null || _intent!.intentId != intentId) return;
+      _pollingPayment = true;
+      try {
+        final paid = await ref
+            .read(sabkeProvider.notifier)
+            .checkIntentPaymentPaid(intentId);
+        if (paid && mounted && _submittedOrder == null && !_submitting) {
+          _payPollTimer?.cancel();
+          await _submitOrder();
+        }
+      } finally {
+        _pollingPayment = false;
+      }
+    });
   }
 
   Future<void> _lockAndProceed() async {
@@ -85,6 +110,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         _error = null;
         _intent = intent;
       });
+      _startPaymentPoll(intent.intentId);
       HapticFeedback.mediumImpact();
     } catch (e) {
       if (!mounted) return;
@@ -197,6 +223,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           );
       if (!mounted) return;
       HapticFeedback.heavyImpact();
+      _payPollTimer?.cancel();
       setState(() {
         _error = null;
         _submittedOrder = order;
@@ -624,6 +651,35 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
           ),
 
+        // Live auto-verify status indicator right above the QR card
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+            decoration: BoxDecoration(
+              color: c.brandSoft,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: c.brand.withValues(alpha: 0.25)),
+            ),
+            child: Row(
+              children: [
+                BreathingDot(color: c.brand, size: 8),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'Waiting for payment · Auto-verifies in ~2 sec',
+                    style: TextStyle(
+                      fontSize: 12.2,
+                      fontWeight: FontWeight.w700,
+                      color: c.brand,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
         // Dynamic UPI QR card
         SabkeCard(
           padding: const EdgeInsets.all(18),
@@ -1037,13 +1093,28 @@ class _CartLineRow extends StatelessWidget {
   }
 }
 
-class _ReceiptView extends StatelessWidget {
+class _ReceiptView extends ConsumerWidget {
   const _ReceiptView({super.key, required this.order});
   final OrderRecord order;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    // Live-watch order so even a manual tap flips straight to Verified via Realtime
+    final liveOrder = ref.watch(
+      sabkeProvider.select(
+        (st) => st.orders.cast<OrderRecord?>().firstWhere(
+              (o) => o?.id == order.id,
+              orElse: () => order,
+            ),
+      ),
+    )!;
+    final isVerified = liveOrder.status == OrderStatus.verifiedQueued ||
+        liveOrder.status == OrderStatus.slotLocked ||
+        liveOrder.status == OrderStatus.orderedOnPlatform ||
+        liveOrder.status == OrderStatus.outForDelivery ||
+        liveOrder.status == OrderStatus.delivered;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -1057,23 +1128,30 @@ class _ReceiptView extends StatelessWidget {
                   width: 60,
                   height: 60,
                   decoration: BoxDecoration(
-                    color: c.brandSoft,
+                    color: isVerified ? c.brandSoft : c.amberSoft,
                     shape: BoxShape.circle,
                   ),
                   child: Center(
-                    child: AnimatedCheckPath(
-                      checked: true,
-                      color: c.brand,
-                      size: 32,
-                      strokeWidth: 3.2,
-                    ),
+                    child: isVerified
+                        ? AnimatedCheckPath(
+                            checked: true,
+                            color: c.brand,
+                            size: 32,
+                            strokeWidth: 3.2,
+                          )
+                        : BreathingDot(color: c.amberFill, size: 16),
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text('Order Submitted', style: context.text.headlineSmall),
+                Text(
+                  isVerified ? 'Payment Verified!' : 'Verifying Payment…',
+                  style: context.text.headlineSmall,
+                ),
                 const SizedBox(height: 6),
                 Text(
-                  'We’ll verify your payment before the ${order.slotLabel} cutoff and update your tracker live.',
+                  isVerified
+                      ? 'Confirmed automatically for the ${liveOrder.slotLabel} drop — no admin approval needed.'
+                      : 'Waiting for your UPI alert to arrive. This screen updates automatically in seconds.',
                   textAlign: TextAlign.center,
                   style: context.text.bodySmall,
                 ),
