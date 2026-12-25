@@ -1139,19 +1139,14 @@ class ProfileScreen extends ConsumerWidget {
     final c = context.colors;
     final state = ref.watch(sabkeProvider);
     final profile = state.profile;
-    final dailySlots = state.slots.take(3).toList();
-    final scheduleCard = SabkeCard(
-      padding: const EdgeInsets.all(14),
+
+    final contactCard = SabkeCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       child: Column(
         children: [
-          for (var i = 0; i < dailySlots.length; i++) ...[
-            _schedRow(
-              context,
-              dailySlots[i].label,
-              'Freezes ${formatIstTime(dailySlots[i].cutoffAt)}',
-            ),
-            if (i < dailySlots.length - 1) const Divider(height: 16),
-          ],
+          _emailTile(context, 'nilayraj713@gmail.com'),
+          const Divider(height: 1),
+          _emailTile(context, 'somyamoonat22@gmail.com'),
         ],
       ),
     );
@@ -1245,10 +1240,9 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text('DAILY DROP SCHEDULE (IST)',
-                    style: context.text.labelSmall),
+                Text('CONTACT US', style: context.text.labelSmall),
                 const SizedBox(height: 8),
-                scheduleCard,
+                contactCard,
               ],
             ),
           ),
@@ -1673,21 +1667,6 @@ class ProfileScreen extends ConsumerWidget {
                   const Divider(height: 1),
                   _tile(
                     context,
-                    Icons.lock_outline_rounded,
-                    'UPI Payments',
-                    subtitle: 'Shown securely only at checkout',
-                  ),
-                  const Divider(height: 1),
-                  _tile(
-                    context,
-                    Icons.help_outline_rounded,
-                    'Help & Support',
-                    subtitle: 'Wrong UTR, missed drop, or refund query',
-                    onTap: () => _showHelpSheet(context),
-                  ),
-                  const Divider(height: 1),
-                  _tile(
-                    context,
                     Icons.system_update_rounded,
                     'SabkeSath v${AppConfig.appVersion}',
                     subtitle: 'Tap to check for newer APK',
@@ -1735,12 +1714,9 @@ class ProfileScreen extends ConsumerWidget {
           ),
 
           const SizedBox(height: 16),
-          Text(
-            'DAILY DROP SCHEDULE (IST)',
-            style: context.text.labelSmall,
-          ),
+          Text('CONTACT US', style: context.text.labelSmall),
           const SizedBox(height: 8),
-          scheduleCard,
+          contactCard,
         ],
           ),
         ),
@@ -1783,14 +1759,38 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _schedRow(BuildContext context, String slot, String freeze) {
+  Widget _emailTile(BuildContext context, String email) {
     final c = context.colors;
-    return Row(
-      children: [
-        Text(slot, style: context.text.titleSmall),
-        const Spacer(),
-        Text(freeze, style: SabkeTheme.mono(context, fontSize: 12.5, color: c.inkSecondary)),
-      ],
+    return _tile(
+      context,
+      Icons.mail_outline_rounded,
+      email,
+      subtitle: 'Tap to email',
+      trailing: IconButton(
+        tooltip: 'Copy email',
+        icon: Icon(Icons.copy_rounded, size: 18, color: c.inkMuted),
+        onPressed: () {
+          Clipboard.setData(ClipboardData(text: email));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Copied $email')),
+          );
+        },
+      ),
+      onTap: () async {
+        final uri = Uri(scheme: 'mailto', path: email);
+        final launched = await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        );
+        if (!launched && context.mounted) {
+          await Clipboard.setData(ClipboardData(text: email));
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Copied $email')),
+            );
+          }
+        }
+      },
     );
   }
 }

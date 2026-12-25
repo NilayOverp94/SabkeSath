@@ -29,7 +29,71 @@ class StudentShell extends ConsumerWidget {
     final bottomInset = MediaQuery.of(context).padding.bottom;
     final navBottom = bottomInset + 10;
 
-    return ResponsiveFrame(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (idx != 0) {
+          HapticFeedback.selectionClick();
+          navigationShell.goBranch(0);
+          return;
+        }
+        final shouldExit = await showDialog<bool>(
+          context: context,
+          builder: (ctx) {
+            final dc = ctx.colors;
+            return AlertDialog(
+              backgroundColor: dc.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              title: Text(
+                'Exit SabkeSath?',
+                style: ctx.text.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              content: Text(
+                'Are you sure you want to close the app?',
+                style: ctx.text.bodyMedium?.copyWith(
+                  color: dc.inkSecondary,
+                ),
+              ),
+              actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text(
+                    'Stay',
+                    style: TextStyle(
+                      color: dc.inkSecondary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: dc.ink,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text(
+                    'Exit',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+        if (shouldExit == true) {
+          SystemNavigator.pop();
+        }
+      },
+      child: ResponsiveFrame(
       maxWidth: 480,
       child: Scaffold(
         backgroundColor: c.canvas,
@@ -390,6 +454,7 @@ class StudentShell extends ConsumerWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }
