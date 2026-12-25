@@ -36,6 +36,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Uint8List? _screenshotBytes;
   String? _error;
   bool _savingQr = false;
+  bool _submitting = false;
   Timer? _ticker;
   DateTime _now = DateTime.now();
 
@@ -55,6 +56,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _lockAndProceed() async {
+    if (_submitting) return;
     final st = ref.read(sabkeProvider);
     // Deferred login: keep the entire cart intact and ask to sign in right here!
     if (st.profile == null) {
@@ -72,6 +74,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       setState(() => _error = '${slot.label} is locked. Try again in the next drop.');
       return;
     }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
     try {
       final intent = await ref.read(sabkeProvider.notifier).createCheckoutIntentAsync();
       if (!mounted) return;
@@ -82,7 +88,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       HapticFeedback.mediumImpact();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = friendlyErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -96,11 +104,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _saveQr() async {
+    final intent = _intent;
+    if (intent == null) return;
     setState(() => _savingQr = true);
     try {
       final bytes = await _captureQrBytes();
-      if (bytes == null) return;
-      final msg = await saveQrBytes(bytes, _intent!.orderCode);
+      if (bytes == null || !mounted) return;
+      final msg = await saveQrBytes(bytes, intent.orderCode);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg)),
@@ -111,7 +121,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save QR: $e')),
+        SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not save QR right now.'))),
       );
     } finally {
       if (mounted) setState(() => _savingQr = false);
@@ -146,28 +156,40 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _pickScreenshot() async {
-    final picker = ImagePicker();
-    final xfile = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1200,
-      imageQuality: 75,
-    );
-    if (xfile == null) return;
-    final bytes = await xfile.readAsBytes();
-    if (!mounted) return;
-    setState(() => _screenshotBytes = bytes);
+    try {
+      final picker = ImagePicker();
+      final xfile = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 75,
+      );
+      if (xfile == null) return;
+      final bytes = await xfile.readAsBytes();
+      if (!mounted) return;
+      setState(() => _screenshotBytes = bytes);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not pick screenshot. Please try again.'))),
+      );
+    }
   }
 
   Future<void> _submitOrder() async {
+    if (_submitting) return;
+    final intent = _intent;
+    if (intent == null) return;
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
     try {
-      // Generate a unique 12-digit numeric payment ref internally so students
-      // don't need to hunt down and type a UTR number after paying.
       final nowMs = DateTime.now().millisecondsSinceEpoch.toString();
       final autoRef = nowMs.length >= 12
           ? nowMs.substring(nowMs.length - 12)
           : nowMs.padLeft(12, '0');
       final order = await ref.read(sabkeProvider.notifier).submitOrderAsync(
-            intent: _intent!,
+            intent: intent,
             rawUtr: autoRef,
             oosPreference: _oosPref,
             screenshotBytes: _screenshotBytes,
@@ -182,7 +204,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     } catch (e) {
       if (!mounted) return;
       HapticFeedback.vibrate();
-      setState(() => _error = e.toString().replaceFirst('Bad state: ', '').replaceFirst('Invalid argument(s): ', ''));
+      setState(() => _error = friendlyErrorMessage(e, fallback: 'Could not submit order. Please try again.'));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 

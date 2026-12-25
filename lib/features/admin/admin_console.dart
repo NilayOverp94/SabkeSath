@@ -869,7 +869,7 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Export failed: $e')));
+          .showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Export failed. Please try again.'))));
     }
   }
 
@@ -2078,7 +2078,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Export failed: $e')),
+        SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Export failed. Please try again.'))),
       );
     }
   }
@@ -2101,7 +2101,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('CSV error: $e')),
+        SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not import CSV. Check the file format.'))),
       );
     }
   }
@@ -2453,7 +2453,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                             if (ctx.mounted) {
                               setModal(() {
                                 saving = false;
-                                error = 'Could not save timing: $e';
+                                error = friendlyErrorMessage(e, fallback: 'Could not save timing. Please try again.');
                               });
                             }
                           }
@@ -2485,7 +2485,13 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           TextButton(
             onPressed: () {
-              final v = int.tryParse(ctrl.text.trim()) ?? 199;
+              final v = int.tryParse(ctrl.text.trim());
+              if (v == null || v < 0 || v > 50000) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Enter a valid target between ₹0 and ₹50,000.')),
+                );
+                return;
+              }
               ref
                   .read(sabkeProvider.notifier)
                   .adminUpdateSlotMinPool(slot.id, v * 100);
@@ -2622,7 +2628,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                   label: isEdit ? 'Save Changes' : 'Save SKU',
                   onPressed: () async {
                     final mrp = double.tryParse(mrpCtrl.text.trim()) ?? 0;
-                    if (nameCtrl.text.trim().isEmpty || mrp <= 0) {
+                    if (nameCtrl.text.trim().isEmpty || !mrp.isFinite || mrp <= 0 || mrp > 50000) {
                       setModal(
                           () => error = 'Enter a product name and valid MRP.');
                       return;
@@ -2665,7 +2671,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                     } catch (e) {
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Could not save SKU: $e')),
+                          SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not save product. Please try again.'))),
                         );
                       }
                     }
@@ -2714,7 +2720,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                       } catch (e) {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Could not remove: $e')),
+                            SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not remove product. Please try again.'))),
                           );
                         }
                       }
@@ -2965,7 +2971,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                               content: Text(
-                                  e.toString().replaceFirst('Bad state: ', ''))),
+                                  friendlyErrorMessage(e, fallback: 'Could not roll over slot.'))),
                         );
                       }
                     },
@@ -3023,7 +3029,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                e.toString().replaceFirst('Bad state: ', ''),
+                                friendlyErrorMessage(e, fallback: 'Could not delete slot.'),
                               ),
                             ),
                           );
@@ -3345,7 +3351,7 @@ void _showAddExtraSlotDialog(BuildContext context, WidgetRef ref) {
             } catch (e) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Could not add slot: $e')),
+                  SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not add slot. Please try again.'))),
                 );
               }
             }

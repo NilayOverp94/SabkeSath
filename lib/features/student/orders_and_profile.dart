@@ -1101,7 +1101,7 @@ class _OrderTrackerCard extends ConsumerWidget {
                       } catch (e) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Could not cancel: $e')),
+                            SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not cancel order. Please try again.'))),
                           );
                         }
                       }
@@ -1392,12 +1392,11 @@ class ProfileScreen extends ConsumerWidget {
             );
           }),
 
-          // Self-Hosted SMS OTP Verification (only shown if not yet verified)
+          // Self-Hosted SMS OTP Verification (strictly based on real verified flag)
           if (!profile.isAdmin)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: (profile.isPhoneVerified ||
-                      profile.phone.replaceAll(RegExp(r'\D'), '').length >= 10)
+              child: profile.isPhoneVerified
                   ? Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 13, vertical: 10),
@@ -1926,7 +1925,7 @@ void _showEditPendingOrderSheet(
                         if (ctx.mounted) {
                           setModal(() => saving = false);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Could not update: $e')),
+                            SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not update order. Please try again.'))),
                           );
                         }
                       }
@@ -2425,7 +2424,7 @@ void _showEditProfileSheet(
                           if (ctx.mounted) {
                             setModal(() {
                               saving = false;
-                              error = 'Could not update profile: $e';
+                              error = friendlyErrorMessage(e, fallback: 'Could not update profile. Please try again.');
                             });
                           }
                         }
@@ -3497,7 +3496,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (lower.contains('not confirmed') || lower.contains('session expired')) {
       return 'Please confirm your email from your inbox and sign in again.';
     }
-    return e.toString().replaceFirst('Bad state: ', '').replaceFirst('PostgrestException(message: ', '');
+    return friendlyErrorMessage(
+      e,
+      fallback: 'Could not save your details. Please try again.',
+    );
   }
 
   Future<void> _save() async {

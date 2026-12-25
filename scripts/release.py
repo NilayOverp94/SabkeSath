@@ -34,6 +34,11 @@ DEFAULT_MIN_CHANGES = 5
 SECRET_PATTERNS = [
     r"sb_secret_[A-Za-z0-9_-]+",
     r"service_role",
+    r"sms_[a-f0-9]{16,}",
+    r"ghp_[A-Za-z0-9]{20,}",
+    r"github_pat_[A-Za-z0-9_]{20,}",
+    r"OTP_GATEWAY_KEY\s*=\s*['\"]?[^\s'\"]+",
+    r"FCM_ACCESS_TOKEN\s*=\s*['\"]?[^\s'\"]+",
     r"BEGIN [A-Z ]*PRIVATE KEY",
     r"upi://pay\?pa=[A-Za-z0-9._-]+@[A-Za-z0-9]+",
 ]
@@ -90,14 +95,29 @@ def bump_pubspec(tag: str) -> None:
     print(f"Updated pubspec.yaml -> {new_version}")
 
 
-def secret_check_tracked() -> None:
-    diff = run(["git", "diff", "HEAD~0", "--unified=0"], capture=True)
+def secret_check_tracked(since_tag: str | None) -> None:
+    rev = f"{since_tag}..HEAD" if since_tag else "HEAD"
+    log_diff = run(["git", "diff", rev, "--unified=0"], capture=True) if since_tag else ""
     staged = run(["git", "diff", "--cached", "--unified=0"], capture=True)
-    combined = f"{diff}\n{staged}"
+    combined = f"{log_diff}\n{staged}"
     for pat in SECRET_PATTERNS:
         if re.search(pat, combined, re.IGNORECASE):
             raise SystemExit(f"SECRET_CHECK_FAILED: matched pattern {pat!r}")
     print("Secret check passed.")
+
+
+def verify_anon_config() -> None:
+    import base64
+    cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    key = cfg.get("SUPABASE_ANON_KEY", "")
+    parts = key.split(".")
+    if len(parts) == 3:
+        padded = parts[1] + "=" * (-len(parts[1]) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded))
+        if payload.get("role") != "anon":
+            raise SystemExit("CONFIG_CHECK_FAILED: SUPABASE_ANON_KEY must have JWT role 'anon'.")
+    if not (ROOT / "android" / "key.properties").exists():
+        raise SystemExit("SIGNING_CHECK_FAILED: Missing android/key.properties.")
 
 
 def get_github_token() -> str:
@@ -181,8 +201,9 @@ def main() -> None:
         print(f"\n[DRY RUN] Would release {target_tag} as SabkeSath.{target_tag}.apk:\n{notes}")
         return
 
+    verify_anon_config()
     bump_pubspec(target_tag)
-    secret_check_tracked()
+    secret_check_tracked(latest)
     run(["flutter", "analyze"])
     run(["flutter", "test"])
 

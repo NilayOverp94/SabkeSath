@@ -1,6 +1,6 @@
 // Supabase Edge Function: send-otp (passwordless + authenticated support)
-// Generates a 6-digit OTP, stores a salted SHA-256 hash in public.otp_verifications,
-// enforces cooldown + hourly rate limit per phone, and sends SMS via Free-OTP-Gateway.
+// Generates a 6-digit OTP, atomically enforces 120s cooldown + hourly/daily caps
+// via public.otp_request_atomic, and sends SMS via Free-OTP-Gateway with timeout.
 //
 // Required Supabase Function Secrets:
 //   OTP_GATEWAY_URL  = https://<your-cloudflare-tunnel-or-domain>
@@ -45,9 +45,18 @@ function randomSalt(): string {
     .join("");
 }
 
+function normalizeIndianPhone(input: unknown): string | null {
+  const digits = String(input ?? "").replace(/\D/g, "");
+  const match = /^(?:91)?([6-9]\d{9})$/.exec(digits);
+  return match ? match[1] : null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Method Not Allowed" }, 405);
   }
 
   try {
@@ -69,9 +78,8 @@ Deno.serve(async (req) => {
     }
 
     const payload = await req.json().catch(() => ({}));
-    const rawPhone = String(payload?.phone ?? "").replace(/\D/g, "");
-    const phone = rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone;
-    if (!/^[6-9]\d{9}$/.test(phone)) {
+    const phone = normalizeIndianPhone(payload?.phone);
+    if (!phone) {
       return jsonResponse(
         { error: "Enter a valid 10-digit Indian mobile number." },
         400,
@@ -95,69 +103,53 @@ Deno.serve(async (req) => {
 
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // 1. 2-minute (120-second) resend cooldown per phone
-    const cooldownSince = new Date(Date.now() - 120 * 1000).toISOString();
-    const { data: recent } = await admin
-      .from("otp_verifications")
-      .select("created_at")
-      .eq("phone", phone)
-      .gte("created_at", cooldownSince)
-      .order("created_at", { ascending: false })
-      .limit(1);
-
-    if (recent && recent.length > 0) {
-      return jsonResponse(
-        { error: "Please wait 2 minutes before requesting another OTP." },
-        429,
-      );
-    }
-
-    // 2. Hourly cap per phone (protects personal SIM 100 SMS/day limit)
-    const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const { count: hourlyCount } = await admin
-      .from("otp_verifications")
-      .select("id", { count: "exact", head: true })
-      .eq("phone", phone)
-      .gte("created_at", hourAgo);
-
-    if ((hourlyCount ?? 0) >= 6) {
-      return jsonResponse(
-        { error: "Too many OTP requests for this number. Try again in an hour." },
-        429,
-      );
-    }
-
-    // 3. Generate & store hashed OTP (5-min expiry)
+    // Atomically enforce 120s cooldown, 6/hr cap, and 80/day global SMS cap
     const otp = generateOtp6();
     const salt = randomSalt();
     const otpHash = await sha256Hex(`${salt}:${otp}`);
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
-    const { data: inserted, error: insErr } = await admin
-      .from("otp_verifications")
-      .insert({
-        user_id: userId,
-        phone,
-        salt,
-        otp_hash: otpHash,
-        expires_at: expiresAt,
-      })
-      .select("id")
-      .single();
+    const { data: rpcRes, error: rpcErr } = await admin.rpc(
+      "otp_request_atomic",
+      {
+        p_phone: phone,
+        p_user_id: userId,
+        p_salt: salt,
+        p_otp_hash: otpHash,
+        p_expires_at: expiresAt,
+      },
+    );
 
-    if (insErr) {
-      console.error("otp_verifications insert error:", insErr.message);
+    if (rpcErr) {
+      console.error("otp_request_atomic error:", rpcErr.message);
       return jsonResponse(
         { error: "Could not send OTP right now. Please try again." },
         500,
       );
     }
 
-    // 4. Send SMS via Free-OTP-Gateway
+    if (!rpcRes || rpcRes.ok !== true) {
+      return jsonResponse(
+        {
+          error:
+            typeof rpcRes?.error === "string"
+              ? rpcRes.error
+              : "Please wait 2 minutes before requesting another OTP.",
+        },
+        Number(rpcRes?.status ?? 429),
+      );
+    }
+
+    const insertedId = rpcRes.id as string | undefined;
+
+    // Send SMS via Free-OTP-Gateway with strict 10-second timeout
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
     let smsResp: Response;
     try {
       smsResp = await fetch(`${gatewayUrl}/api/send`, {
         method: "POST",
+        signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
           "X-API-Key": gatewayKey,
@@ -169,9 +161,8 @@ Deno.serve(async (req) => {
       });
     } catch (fetchErr) {
       console.error("OTP gateway fetch error:", String(fetchErr));
-      // Clean up row on network/DNS failure so user doesn't hit a false 2-min cooldown
-      if (inserted?.id) {
-        await admin.from("otp_verifications").delete().eq("id", inserted.id);
+      if (insertedId) {
+        await admin.from("otp_verifications").delete().eq("id", insertedId);
       }
       return jsonResponse(
         {
@@ -179,13 +170,15 @@ Deno.serve(async (req) => {
         },
         502,
       );
+    } finally {
+      clearTimeout(timeout);
     }
 
     if (!smsResp.ok) {
       const errText = await smsResp.text().catch(() => "");
       console.error(`OTP gateway HTTP ${smsResp.status}:`, errText.slice(0, 200));
-      if (inserted?.id) {
-        await admin.from("otp_verifications").delete().eq("id", inserted.id);
+      if (insertedId) {
+        await admin.from("otp_verifications").delete().eq("id", insertedId);
       }
       return jsonResponse(
         {

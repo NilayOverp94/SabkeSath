@@ -39,9 +39,10 @@ class _ProductDetailSheetState extends ConsumerState<_ProductDetailSheet> {
   void initState() {
     super.initState();
     _product = widget.initialProduct;
-    Future.microtask(
-      () => ref.read(sabkeProvider.notifier).recordRecentlyViewed(_product.id),
-    );
+    Future.microtask(() {
+      if (!mounted) return;
+      ref.read(sabkeProvider.notifier).recordRecentlyViewed(_product.id);
+    });
   }
 
   @override

@@ -33,7 +33,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (mounted && info != null) {
         setState(() => _update = info);
       }
-    });
+    }).catchError((_) {});
   }
 
   Product? _representativeFor(List<Product> products, String slug) {

@@ -785,7 +785,7 @@ class _CustomItemSheetState extends ConsumerState<_CustomItemSheet> {
       setState(() => _error = 'Enter the item name.');
       return;
     }
-    if (budget <= 0 || budget > 5000) {
+    if (!budget.isFinite || budget <= 0 || budget > 5000) {
       setState(() => _error = 'Enter a max budget between ₹1 and ₹5000.');
       return;
     }

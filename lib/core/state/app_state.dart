@@ -429,8 +429,17 @@ class SabkeController extends Notifier<SabkeState> {
           _saveCachedProfile(null);
           state = state.copyWith(
             clearProfile: true,
+            clearPendingReturnRoute: true,
             isOnboarded: false,
             isInitializing: false,
+            isAdminViewMode: false,
+            orders: const [],
+            buyChecklistKeys: const {},
+            usedUtrs: const {},
+            cart: const {},
+            customItems: const [],
+            favoriteProductIds: const {},
+            recentlyViewedIds: const [],
           );
         } else if (event.event == AuthChangeEvent.signedIn ||
             event.event == AuthChangeEvent.tokenRefreshed ||
@@ -1140,8 +1149,16 @@ class SabkeController extends Notifier<SabkeState> {
     await _repo?.signOut();
     state = state.copyWith(
       clearProfile: true,
+      clearPendingReturnRoute: true,
       isOnboarded: false,
       isAdminViewMode: false,
+      orders: const [],
+      buyChecklistKeys: const {},
+      usedUtrs: const {},
+      cart: const {},
+      customItems: const [],
+      favoriteProductIds: const {},
+      recentlyViewedIds: const [],
     );
   }
 
@@ -1156,6 +1173,7 @@ class SabkeController extends Notifier<SabkeState> {
   }
 
   void toggleDemoRole() {
+    if (!AppConfig.isDemoMode) return;
     final p = state.profile;
     if (p == null) return;
     final becomingAdmin = !p.isAdmin;
@@ -1488,14 +1506,16 @@ class SabkeController extends Notifier<SabkeState> {
   void adminVerifyOrder(String orderId, {required bool approve, String? reason}) {
     final nextOrders = state.orders.map((o) {
       if (o.id != orderId || o.status != OrderStatus.pendingVerification) return o;
-      final slot = state.slots.firstWhere((s) => s.id == o.slotId);
+      final slot = state.slots.cast<DeliverySlot?>().firstWhere(
+            (s) => s?.id == o.slotId,
+            orElse: () => null,
+          );
+      final slotOpen = slot?.status == SlotStatus.open;
       return o.copyWith(
         status: approve
-            ? (slot.status == SlotStatus.open
-                ? OrderStatus.verifiedQueued
-                : OrderStatus.slotLocked)
+            ? (slotOpen ? OrderStatus.verifiedQueued : OrderStatus.slotLocked)
             : OrderStatus.rejected,
-        rejectionReason: approve ? null : (reason ?? 'UTR not found in bank app'),
+        rejectionReason: approve ? null : (reason ?? 'Payment not received in bank app'),
       );
     }).toList();
 
@@ -1668,12 +1688,14 @@ class SabkeController extends Notifier<SabkeState> {
     required String itemId,
     required bool refund,
   }) {
+    var found = false;
     var isCustom = false;
     final nextOrders = state.orders.map((o) {
       if (o.id != orderId) return o;
       var delta = 0;
       final updatedItems = o.items.map((it) {
         if (it.id != itemId || it.status != ItemFulfillmentStatus.pending) return it;
+        found = true;
         isCustom = it.isCustom;
         if (refund) delta += it.lineTotalPaise;
         return it.copyWith(
@@ -1687,6 +1709,7 @@ class SabkeController extends Notifier<SabkeState> {
         refundDuePaise: o.refundDuePaise + delta,
       );
     }).toList();
+    if (!found) return;
     state = state.copyWith(orders: nextOrders);
     _repo?.adminMarkItemOos(isCustom: isCustom, itemId: itemId, refund: refund);
   }
@@ -1887,8 +1910,20 @@ class SabkeController extends Notifier<SabkeState> {
     if (pending > 0) {
       throw StateError('Verify or reject $pending pending order(s) first.');
     }
-    final dest = state.slots.firstWhere((s) => s.id == toSlotId);
-    final src = state.slots.firstWhere((s) => s.id == fromSlotId);
+    if (fromSlotId == toSlotId) {
+      throw StateError('Create another drop slot first before rolling over.');
+    }
+    final dest = state.slots.cast<DeliverySlot?>().firstWhere(
+          (s) => s?.id == toSlotId,
+          orElse: () => null,
+        );
+    final src = state.slots.cast<DeliverySlot?>().firstWhere(
+          (s) => s?.id == fromSlotId,
+          orElse: () => null,
+        );
+    if (dest == null || src == null) {
+      throw StateError('Selected drop slot is no longer available.');
+    }
     var moved = 0;
     final nextOrders = state.orders.map((o) {
       if (o.slotId != fromSlotId) return o;
@@ -1914,6 +1949,7 @@ class SabkeController extends Notifier<SabkeState> {
       slots: _recomputeSlots(nextSlots, nextOrders),
       activeSlotId: dest.id,
     );
+    _repo?.adminRolloverSlot(fromSlotId, toSlotId);
     return 'Rolled $moved verified order(s) to ${dest.label}';
   }
 
@@ -1938,6 +1974,7 @@ class SabkeController extends Notifier<SabkeState> {
       orders: nextOrders,
       slots: _recomputeSlots(nextSlots, nextOrders),
     );
+    _repo?.adminCancelSlotForRefund(slotId);
     return flagged;
   }
 

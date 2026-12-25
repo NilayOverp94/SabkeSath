@@ -308,7 +308,10 @@ class SupabaseRepository {
     required String intentId,
     required Uint8List bytes,
   }) async {
-    final uid = _client.auth.currentUser!.id;
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) {
+      throw StateError('Your session has expired. Please sign in again.');
+    }
     final path = '$uid/$intentId.jpg';
     await _client.storage.from('payment-screenshots').uploadBinary(
           path,
@@ -714,17 +717,26 @@ class SupabaseRepository {
       if (data is Map && data['token_hash'] is String) {
         final tokenHash = data['token_hash'] as String;
         if (tokenHash.isNotEmpty) {
-          await _client.auth.verifyOTP(
-            type: OtpType.magiclink,
-            tokenHash: tokenHash,
-          );
+          try {
+            await _client.auth.verifyOTP(
+              type: OtpType.magiclink,
+              tokenHash: tokenHash,
+            );
+          } catch (e) {
+            throw StateError(
+              friendlyErrorMessage(
+                e,
+                fallback: 'OTP verified, but sign-in failed. Please try again.',
+              ),
+            );
+          }
         }
       }
     } catch (e) {
       throw StateError(
         friendlyErrorMessage(
           e,
-          fallback: 'Incorrect or expired OTP. Please try again.',
+          fallback: 'Could not verify OTP right now. Please try again.',
         ),
       );
     }

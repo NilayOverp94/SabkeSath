@@ -58,3 +58,13 @@ config/supabase.public.json
 *.keystore
 android/key.properties
 supabase/.temp/
+supabase/.branches
+*.p12
+*.mobileprovision
+*.cer
+*.pem
+*.key
+google-services.json
+GoogleService-Info.plist
+firebase_options.dart
+secrets.json

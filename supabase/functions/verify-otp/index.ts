@@ -1,8 +1,6 @@
 // Supabase Edge Function: verify-otp (passwordless login/signup + phone verify)
-// Verifies a 6-digit SMS OTP against public.otp_verifications.
-// Finds the linked account (Admin Gmail, Google user, or phone user) OR creates
-// a brand-new user with zero password, then returns a real Supabase token_hash
-// so the Flutter app signs in directly via `auth.verifyOTP(type: OtpType.magiclink)`.
+// Uses atomic Postgres helpers (otp_record_failed_attempt / otp_consume_atomic)
+// to eliminate TOCTOU brute-force & OTP replay race conditions.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -38,9 +36,18 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+function normalizeIndianPhone(input: unknown): string | null {
+  const digits = String(input ?? "").replace(/\D/g, "");
+  const match = /^(?:91)?([6-9]\d{9})$/.exec(digits);
+  return match ? match[1] : null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Method Not Allowed" }, 405);
   }
 
   try {
@@ -49,11 +56,10 @@ Deno.serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
     const payload = await req.json().catch(() => ({}));
-    const rawPhone = String(payload?.phone ?? "").replace(/\D/g, "");
-    const phone = rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone;
+    const phone = normalizeIndianPhone(payload?.phone);
     const code = String(payload?.code ?? "").replace(/\D/g, "");
 
-    if (!/^[6-9]\d{9}$/.test(phone) || code.length !== 6) {
+    if (!phone || code.length !== 6) {
       return jsonResponse(
         { error: "Enter a valid 10-digit number and 6-digit OTP." },
         400,
@@ -94,24 +100,38 @@ Deno.serve(async (req) => {
 
     const computed = await sha256Hex(`${row.salt}:${code}`);
     if (!constantTimeEqual(computed, row.otp_hash)) {
-      await admin
-        .from("otp_verifications")
-        .update({ attempts: row.attempts + 1 })
-        .eq("id", row.id);
-      const left = Math.max(0, row.max_attempts - (row.attempts + 1));
+      const { data: leftRaw } = await admin.rpc("otp_record_failed_attempt", {
+        p_id: row.id,
+      });
+      const left = typeof leftRaw === "number" ? leftRaw : 0;
+      if (left === 0) {
+        return jsonResponse(
+          { error: "Too many wrong attempts. Request a new OTP." },
+          429,
+        );
+      }
       return jsonResponse(
         { error: `Incorrect OTP. ${left} attempt${left === 1 ? "" : "s"} left.` },
         400,
       );
     }
 
-    const nowIso = new Date().toISOString();
-    await admin
-      .from("otp_verifications")
-      .update({ consumed_at: nowIso })
-      .eq("id", row.id);
+    // Atomically mark OTP consumed (strictly single-use even under concurrent replay)
+    const { data: consumedOk, error: consumeErr } = await admin.rpc(
+      "otp_consume_atomic",
+      { p_id: row.id },
+    );
 
-    // Check if caller is already authenticated (in-app phone verification)
+    if (consumeErr || consumedOk !== true) {
+      return jsonResponse(
+        { error: "OTP already used or expired. Please request a new code." },
+        400,
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+
+    // Authenticated phone-verification flow
     let callerUserId: string | null = null;
     const authHeader = req.headers.get("Authorization") ?? "";
     if (authHeader.startsWith("Bearer ")) {
@@ -127,7 +147,7 @@ Deno.serve(async (req) => {
     }
 
     if (callerUserId) {
-      await admin
+      const { error: updErr } = await admin
         .from("profiles")
         .update({
           phone,
@@ -135,11 +155,20 @@ Deno.serve(async (req) => {
           phone_verified_at: nowIso,
         })
         .eq("id", callerUserId);
+
+      if (updErr) {
+        console.error("Profile phone update error:", updErr.message);
+        return jsonResponse(
+          { error: "That phone number is already linked to another account." },
+          409,
+        );
+      }
       return jsonResponse({ verified: true, phone });
     }
 
-    // Passwordless Login / Signup flow: find existing linked account or create one
+    // Passwordless Login / Signup flow
     let targetEmail: string | null = null;
+    let targetUserId: string | null = null;
     let isNewUser = false;
 
     const { data: existingProfile } = await admin
@@ -149,40 +178,29 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (existingProfile?.id) {
+      targetUserId = existingProfile.id;
       const { data: authUser } = await admin.auth.admin.getUserById(
         existingProfile.id,
       );
       targetEmail = authUser?.user?.email ?? null;
-      await admin
-        .from("profiles")
-        .update({ phone_verified: true, phone_verified_at: nowIso })
-        .eq("id", existingProfile.id);
     }
 
     if (!targetEmail) {
       const syntheticEmail = `${phone}@phone.sabkesath.app`;
       targetEmail = syntheticEmail;
-      // Ensure user exists (no-op if already created in auth.users without profile)
-      const { data: created, error: createErr } = await admin.auth.admin.createUser({
-        email: syntheticEmail,
-        email_confirm: true,
-        user_metadata: { phone, auth_method: "sms_otp" },
-      });
+      const { data: created, error: createErr } =
+        await admin.auth.admin.createUser({
+          email: syntheticEmail,
+          email_confirm: true,
+          user_metadata: { phone, auth_method: "sms_otp" },
+        });
       if (!createErr && created?.user?.id) {
         isNewUser = true;
-        // Mark the newly created user's profile as phone-verified right away
-        await admin
-          .from("profiles")
-          .update({
-            phone,
-            phone_verified: true,
-            phone_verified_at: nowIso,
-          })
-          .eq("id", created.user.id);
+        targetUserId = created.user.id;
       }
     }
 
-    // Issue a real one-time magiclink token_hash so Flutter logs in natively
+    // Issue magiclink token_hash first before committing verified state
     const { data: linkData, error: linkErr } =
       await admin.auth.admin.generateLink({
         type: "magiclink",
@@ -195,6 +213,17 @@ Deno.serve(async (req) => {
         { error: "Could not sign you in right now. Please try again." },
         500,
       );
+    }
+
+    if (targetUserId) {
+      await admin
+        .from("profiles")
+        .update({
+          phone,
+          phone_verified: true,
+          phone_verified_at: nowIso,
+        })
+        .eq("id", targetUserId);
     }
 
     return jsonResponse({

@@ -45,8 +45,20 @@ android {
 
     buildTypes {
         release {
-            // Uses persistent upload keystore when android/key.properties exists;
-            // falls back to debug keys only for collaborators running local test builds.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            val isReleaseTask = gradle.startParameter.taskNames.any {
+                it.contains("release", ignoreCase = true)
+            }
+            if (isReleaseTask && !keystorePropertiesFile.exists()) {
+                throw GradleException(
+                    "Missing android/key.properties — refusing to sign a release APK with debug keys.",
+                )
+            }
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {

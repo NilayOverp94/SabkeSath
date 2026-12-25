@@ -74,5 +74,13 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a payment screenshot from your library if you want to attach it to your order.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save the payment QR code to Photos so you can scan it in your UPI app.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of your payment confirmation if needed.</string>
 </dict>
 </plist>

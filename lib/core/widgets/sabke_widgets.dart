@@ -441,7 +441,7 @@ class ProductArtwork extends StatelessWidget {
             fadeInCurve: AppMotion.easeOutExpo,
             filterQuality: FilterQuality.medium,
             placeholder: (_, _) => _blankSkeleton(context),
-            errorWidget: (_, _, _) => _blankSkeleton(context),
+            errorWidget: (_, _, _) => _staticBlank(context),
           ),
         ),
       );
@@ -450,7 +450,7 @@ class ProductArtwork extends StatelessWidget {
     return SizedBox(
       width: expandWidth ? double.infinity : size,
       height: size,
-      child: _blankSkeleton(context),
+      child: _staticBlank(context),
     );
   }
 
@@ -462,6 +462,18 @@ class ProductArtwork extends StatelessWidget {
       radius: (radius - 4).clamp(4.0, 20.0),
       baseColor: c.isDark ? c.surfaceSunken : const Color(0xFFF3F4F6),
       highlightColor: c.isDark ? c.border : const Color(0xFFFAFAFB),
+    );
+  }
+
+  Widget _staticBlank(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: expandWidth ? double.infinity : size,
+      height: size,
+      decoration: BoxDecoration(
+        color: c.isDark ? c.surfaceSunken : const Color(0xFFF3F4F6),
+        borderRadius: BorderRadius.circular((radius - 4).clamp(4.0, 20.0)),
+      ),
     );
   }
 }
