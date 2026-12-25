@@ -586,9 +586,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
 
-          const SizedBox(height: 22),
+          const SizedBox(height: 18),
 
-          // Visual 3-Column Aisle Grid with REAL product photos!
+          // Blinkit-style horizontally scrollable icon-top category strip (no orphan grid slots)
           StaggerReveal(
             index: 4,
             child: Row(
@@ -602,63 +602,108 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 12,
-              childAspectRatio: 0.86,
-            ),
-            itemCount: kCategories.length,
-            itemBuilder: (context, i) {
-              final cat = kCategories[i];
-              final rep = _representativeFor(state.products, cat.slug);
-              return StaggerReveal(
-                index: i + 2,
-                stepMs: 30,
-                child: PressScale(
-                  onTap: () => context.go('/catalog?cat=${cat.slug}'),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: c.surface,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: c.border, width: 1),
-                            boxShadow: c.cardShadow,
+          const SizedBox(height: 10),
+          StaggerReveal(
+            index: 5,
+            child: Container(
+              height: 92,
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: c.border, width: 1),
+                boxShadow: c.cardShadow,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                itemCount: kCategories.length + 1,
+                itemBuilder: (context, i) {
+                  final isAll = i == 0;
+                  final cat = isAll ? null : kCategories[i - 1];
+                  final rep =
+                      isAll ? null : _representativeFor(state.products, cat!.slug);
+                  final label = isAll ? 'All' : cat!.shortLabel;
+                  return PressScale(
+                    scale: 0.94,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      context.go(isAll ? '/catalog' : '/catalog?cat=${cat!.slug}');
+                    },
+                    child: Container(
+                      width: 76,
+                      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                      decoration: BoxDecoration(
+                        color: isAll
+                            ? c.brandSoft.withValues(alpha: 0.7)
+                            : Colors.transparent,
+                        borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(14)),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: isAll
+                                  ? c.brand.withValues(alpha: 0.14)
+                                  : c.canvas,
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: isAll
+                                    ? c.brand.withValues(alpha: 0.25)
+                                    : c.border,
+                                width: 0.9,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: isAll
+                                ? Icon(
+                                    Icons.shopping_basket_rounded,
+                                    size: 22,
+                                    color: c.brand,
+                                  )
+                                : (rep != null
+                                    ? ProductArtwork(
+                                        product: rep,
+                                        size: 44,
+                                        radius: 12,
+                                      )
+                                    : const SizedBox.shrink()),
                           ),
-                          child: rep != null
-                              ? ProductArtwork(
-                                  product: rep,
-                                  size: 80,
-                                  expandWidth: true,
-                                  radius: 12,
-                                )
-                              : const SizedBox.shrink(),
-                        ),
+                          const SizedBox(height: 6),
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              letterSpacing: -0.1,
+                              fontWeight:
+                                  isAll ? FontWeight.w800 : FontWeight.w600,
+                              color: isAll ? c.brand : c.inkSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Container(
+                            height: 3,
+                            width: isAll ? 42 : 0,
+                            decoration: BoxDecoration(
+                              color: c.brand,
+                              borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(3)),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        cat.shortLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: c.ink,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
 
           // Popular right now merchandising strip
