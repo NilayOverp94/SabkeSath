@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
@@ -187,6 +188,7 @@ class _StaggerRevealState extends State<StaggerReveal>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _anim;
+  Timer? _delayTimer;
 
   @override
   void initState() {
@@ -197,7 +199,7 @@ class _StaggerRevealState extends State<StaggerReveal>
     if (delay == Duration.zero) {
       _ctrl.forward();
     } else {
-      Future.delayed(delay, () {
+      _delayTimer = Timer(delay, () {
         if (mounted) _ctrl.forward();
       });
     }
@@ -205,6 +207,7 @@ class _StaggerRevealState extends State<StaggerReveal>
 
   @override
   void dispose() {
+    _delayTimer?.cancel();
     _ctrl.dispose();
     super.dispose();
   }
@@ -596,6 +599,16 @@ class _SkeletonBoxState extends State<SkeletonBox>
 
   @override
   Widget build(BuildContext context) {
+    if (AppMotion.reduced(context)) {
+      return Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.radius),
+          color: widget.baseColor,
+        ),
+      );
+    }
     return AnimatedBuilder(
       animation: _ctrl,
       builder: (_, _) => Container(

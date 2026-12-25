@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
@@ -194,13 +195,21 @@ class CopyPill extends StatefulWidget {
 
 class _CopyPillState extends State<CopyPill> {
   bool _copied = false;
+  Timer? _resetTimer;
+
+  @override
+  void dispose() {
+    _resetTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: widget.valueToCopy));
     HapticFeedback.lightImpact();
     if (!mounted) return;
+    _resetTimer?.cancel();
     setState(() => _copied = true);
-    Future.delayed(const Duration(milliseconds: 1600), () {
+    _resetTimer = Timer(const Duration(milliseconds: 1600), () {
       if (mounted) setState(() => _copied = false);
     });
   }

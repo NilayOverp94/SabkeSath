@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -296,12 +297,13 @@ class StudentShell extends ConsumerWidget {
                                                               .imagePath!
                                                               .startsWith(
                                                                   'http')
-                                                      ? Image.network(
-                                                          thumbs[i]
+                                                      ? CachedNetworkImage(
+                                                          imageUrl: thumbs[i]
                                                               .product
                                                               .imagePath!,
+                                                          memCacheWidth: 96,
                                                           fit: BoxFit.contain,
-                                                          errorBuilder: (_, _,
+                                                          errorWidget: (_, _,
                                                                   _) =>
                                                               Icon(
                                                             Icons

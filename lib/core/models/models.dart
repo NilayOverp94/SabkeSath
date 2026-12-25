@@ -437,50 +437,6 @@ class CheckoutIntent {
 }
 
 @immutable
-class SlotTemplate {
-  const SlotTemplate({
-    required this.id,
-    required this.code,
-    required this.label,
-    required this.dropHour,
-    required this.dropMinute,
-    this.cutoffLeadMins = 10,
-    this.defaultMinPoolPaise = 19900,
-    this.isActive = true,
-  });
-
-  final String id;
-  final String code;
-  final String label;
-  final int dropHour;
-  final int dropMinute;
-  final int cutoffLeadMins;
-  final int defaultMinPoolPaise;
-  final bool isActive;
-
-  SlotTemplate copyWith({
-    String? code,
-    String? label,
-    int? dropHour,
-    int? dropMinute,
-    int? cutoffLeadMins,
-    int? defaultMinPoolPaise,
-    bool? isActive,
-  }) {
-    return SlotTemplate(
-      id: id,
-      code: code ?? this.code,
-      label: label ?? this.label,
-      dropHour: dropHour ?? this.dropHour,
-      dropMinute: dropMinute ?? this.dropMinute,
-      cutoffLeadMins: cutoffLeadMins ?? this.cutoffLeadMins,
-      defaultMinPoolPaise: defaultMinPoolPaise ?? this.defaultMinPoolPaise,
-      isActive: isActive ?? this.isActive,
-    );
-  }
-}
-
-@immutable
 class OrderLineRecord {
   const OrderLineRecord({
     required this.id,

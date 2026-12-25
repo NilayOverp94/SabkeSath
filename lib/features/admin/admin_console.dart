@@ -259,7 +259,6 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
               const Spacer(),
               // Instant Admin <-> Shop mode toggle
               _ModeTogglePill(
-                isAdminMode: true,
                 onSelectShop: () {
                   HapticFeedback.selectionClick();
                   ref.read(sabkeProvider.notifier).setAdminViewMode(false);
@@ -391,11 +390,9 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
 
 class _ModeTogglePill extends StatelessWidget {
   const _ModeTogglePill({
-    required this.isAdminMode,
     required this.onSelectShop,
   });
 
-  final bool isAdminMode;
   final VoidCallback onSelectShop;
 
   @override
@@ -533,8 +530,16 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
               const SizedBox(height: 12),
               if (order.screenshotBytes != null)
                 InteractiveViewer(
-                  child: Image.memory(order.screenshotBytes!,
-                      height: 320, fit: BoxFit.contain),
+                  child: Image.memory(
+                    order.screenshotBytes!,
+                    height: 320,
+                    cacheWidth: 960,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('Could not render screenshot.'),
+                    ),
+                  ),
                 )
               else
                 Container(
@@ -1877,6 +1882,10 @@ class _LiftDropTab extends ConsumerWidget {
                     ],
                   ),
                 );
+                Future<void>.delayed(
+                  const Duration(milliseconds: 350),
+                  swapCtrl.dispose,
+                );
                 if (name != null && name.isNotEmpty) {
                   await ctrl.adminSuggestItemSwap(
                     orderId: dropOrders[i].id,
@@ -2464,6 +2473,12 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
           ),
         ),
       ),
+    ).whenComplete(
+      () => Future<void>.delayed(const Duration(milliseconds: 350), () {
+        labelCtrl.dispose();
+        codeCtrl.dispose();
+        minPoolCtrl.dispose();
+      }),
     );
   }
 
@@ -2500,6 +2515,11 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
             child: const Text('Save'),
           ),
         ],
+      ),
+    ).whenComplete(
+      () => Future<void>.delayed(
+        const Duration(milliseconds: 350),
+        ctrl.dispose,
       ),
     );
   }
@@ -2732,6 +2752,14 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
           ),
         ),
       ),
+    ).whenComplete(
+      () => Future<void>.delayed(const Duration(milliseconds: 350), () {
+        nameCtrl.dispose();
+        varCtrl.dispose();
+        brandCtrl.dispose();
+        mrpCtrl.dispose();
+        imgCtrl.dispose();
+      }),
     );
   }
 
@@ -3137,6 +3165,11 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                             ),
                           ],
                         ),
+                      ).whenComplete(
+                        () => Future<void>.delayed(
+                          const Duration(milliseconds: 350),
+                          phoneCtrl.dispose,
+                        ),
                       );
                     },
                     child: const Text('Edit'),
@@ -3360,5 +3393,11 @@ void _showAddExtraSlotDialog(BuildContext context, WidgetRef ref) {
         ),
       ],
     ),
+  ).whenComplete(
+    () => Future<void>.delayed(const Duration(milliseconds: 350), () {
+      labelCtrl.dispose();
+      codeCtrl.dispose();
+      minCtrl.dispose();
+    }),
   );
 }

@@ -327,6 +327,19 @@ class SabkeController extends Notifier<SabkeState> {
   SupabaseRepository? _repo;
   RealtimeChannel? _liveChannel;
   StreamSubscription<AuthState>? _authSub;
+  bool _loadingLive = false;
+
+  void _disposeLiveChannel() {
+    final ch = _liveChannel;
+    _liveChannel = null;
+    if (ch == null) return;
+    try {
+      ch.unsubscribe();
+      if (AppConfig.isSupabaseConfigured) {
+        Supabase.instance.client.removeChannel(ch);
+      }
+    } catch (_) {}
+  }
 
   SupabaseRepository? get repo => _repo;
 
@@ -383,7 +396,7 @@ class SabkeController extends Notifier<SabkeState> {
   @override
   SabkeState build() {
     ref.onDispose(() {
-      _liveChannel?.unsubscribe();
+      _disposeLiveChannel();
       _authSub?.cancel();
     });
 
@@ -425,7 +438,7 @@ class SabkeController extends Notifier<SabkeState> {
       // Stay subscribed to auth state changes (token refresh, sign-out, expiry)
       _authSub = client.auth.onAuthStateChange.listen((event) {
         if (event.event == AuthChangeEvent.signedOut) {
-          _liveChannel?.unsubscribe();
+          _disposeLiveChannel();
           _saveCachedProfile(null);
           state = state.copyWith(
             clearProfile: true,
@@ -584,6 +597,7 @@ class SabkeController extends Notifier<SabkeState> {
   }
 
   Future<void> loadLiveData() async {
+    if (_loadingLive) return;
     final repo = _repo;
     if (repo == null) return;
     final user = repo.currentUser;
@@ -591,6 +605,15 @@ class SabkeController extends Notifier<SabkeState> {
       state = state.copyWith(isInitializing: false);
       return;
     }
+    _loadingLive = true;
+    try {
+      await _loadLiveDataInner(repo, user);
+    } finally {
+      _loadingLive = false;
+    }
+  }
+
+  Future<void> _loadLiveDataInner(SupabaseRepository repo, User user) async {
 
     UserProfile? profile;
     try {
@@ -668,34 +691,39 @@ class SabkeController extends Notifier<SabkeState> {
       buyChecklistKeys: checklist,
     );
 
-    _liveChannel?.unsubscribe();
+    _disposeLiveChannel();
     _liveChannel = repo.subscribeToLiveUpdates(
       onSlotsChanged: () async {
-        final refreshed = await repo.fetchUpcomingSlots();
-        if (refreshed.isNotEmpty) {
-          state = state.copyWith(slots: refreshed);
-        }
+        try {
+          final refreshed = await repo.fetchUpcomingSlots();
+          if (ref.mounted && refreshed.isNotEmpty) {
+            state = state.copyWith(slots: refreshed);
+          }
+        } catch (_) {}
       },
       onOrdersChanged: () async {
-        final prevById = {for (final o in state.orders) o.id: o};
-        final refreshed = await repo.fetchOrders();
-        state = state.copyWith(orders: refreshed);
+        try {
+          final prevById = {for (final o in state.orders) o.id: o};
+          final refreshed = await repo.fetchOrders();
+          if (!ref.mounted) return;
+          state = state.copyWith(orders: refreshed);
 
-        // Fire crisp OS notifications on live status changes or new admin orders.
-        final me = state.profile;
-        if (me == null) return;
-        for (final order in refreshed) {
-          final prev = prevById[order.id];
-          if (me.isAdmin &&
-              prev == null &&
-              order.status == OrderStatus.pendingVerification) {
-            await NotificationService.instance.notifyAdminNewOrder(order);
-          } else if (prev != null &&
-              prev.status != order.status &&
-              order.userId == me.id) {
-            await NotificationService.instance.notifyOrderStatusChanged(order);
+          // Fire crisp OS notifications on live status changes or new admin orders.
+          final me = state.profile;
+          if (me == null) return;
+          for (final order in refreshed) {
+            final prev = prevById[order.id];
+            if (me.isAdmin &&
+                prev == null &&
+                order.status == OrderStatus.pendingVerification) {
+              await NotificationService.instance.notifyAdminNewOrder(order);
+            } else if (prev != null &&
+                prev.status != order.status &&
+                order.userId == me.id) {
+              await NotificationService.instance.notifyOrderStatusChanged(order);
+            }
           }
-        }
+        } catch (_) {}
       },
     );
     if (state.notificationsEnabled) {
@@ -1144,7 +1172,7 @@ class SabkeController extends Notifier<SabkeState> {
   }
 
   Future<void> signOut() async {
-    _liveChannel?.unsubscribe();
+    _disposeLiveChannel();
     await _saveCachedProfile(null);
     await _repo?.signOut();
     state = state.copyWith(

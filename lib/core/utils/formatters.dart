@@ -53,7 +53,7 @@ String friendlyErrorMessage(
       lower.contains('wait 120') ||
       lower.contains('wait 60') ||
       lower.contains('too many requests') ||
-      RegExp(r'\b429\b').hasMatch(lower)) {
+      RegExp(r'(?<![₹\w])429(?!\w)').hasMatch(lower)) {
     if (lower.contains('hour')) {
       return 'Too many OTP requests for this number. Please try again in an hour.';
     }
@@ -82,7 +82,7 @@ String friendlyErrorMessage(
     return 'Please enter a valid 10-digit mobile number.';
   }
 
-  if (RegExp(r'\b50[234]\b').hasMatch(lower) ||
+  if (RegExp(r'(?<![₹\w])50[234](?!\w)').hasMatch(lower) ||
       lower.contains('bad gateway') ||
       lower.contains('gateway unreachable') ||
       lower.contains('trycloudflare') ||
@@ -111,7 +111,7 @@ String friendlyErrorMessage(
   if (lower.contains('jwt') ||
       lower.contains('session expired') ||
       lower.contains('unauthorized') ||
-      RegExp(r'\b401\b').hasMatch(lower)) {
+      RegExp(r'(?<![₹\w])401(?!\w)').hasMatch(lower)) {
     return 'Your session has expired. Please sign in again.';
   }
 

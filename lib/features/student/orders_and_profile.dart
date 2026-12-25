@@ -1826,6 +1826,8 @@ void _showApplyReferralDialog(BuildContext context, WidgetRef ref) {
         ),
       ],
     ),
+  ).whenComplete(
+    () => Future<void>.delayed(const Duration(milliseconds: 350), ctrl.dispose),
   );
 }
 
@@ -1934,6 +1936,11 @@ void _showEditPendingOrderSheet(
           ],
         ),
       ),
+    ),
+  ).whenComplete(
+    () => Future<void>.delayed(
+      const Duration(milliseconds: 350),
+      notesCtrl.dispose,
     ),
   );
 }
@@ -2435,6 +2442,15 @@ void _showEditProfileSheet(
         ),
       ),
     ),
+  ).whenComplete(
+    () => Future<void>.delayed(const Duration(milliseconds: 350), () {
+      nameCtrl.dispose();
+      phoneCtrl.dispose();
+      hostelCtrl.dispose();
+      floorCtrl.dispose();
+      roomCtrl.dispose();
+      upiCtrl.dispose();
+    }),
   );
 }
 

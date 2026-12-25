@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// Environment configuration injected via `--dart-define`.
 ///
 /// The merchant UPI ID is NEVER stored in client source code or APKs — it lives
@@ -33,6 +31,4 @@ class AppConfig {
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
   static bool get isDemoMode => !isSupabaseConfigured;
-
-  static bool get isWebMobileLayout => kIsWeb;
 }
