@@ -313,49 +313,74 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
 
           const Divider(height: 1),
 
-          // Category rail with real thumbnail chips + Saved + Sort pill
+          // Blinkit-style horizontally scrollable icon-above-label category strip
           Container(
-            height: 52,
-            color: c.canvas,
+            height: 86,
+            decoration: BoxDecoration(
+              color: c.surface,
+              border: Border(
+                bottom: BorderSide(color: c.border, width: 1),
+              ),
+            ),
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               children: [
+                _catChip('all', 'All', null),
+                if (state.favoriteProductIds.isNotEmpty ||
+                    _selectedCategory == 'saved')
+                  _catChip('saved', 'Saved', null),
+                for (final cat in kCategories)
+                  _catChip(
+                    cat.slug,
+                    cat.shortLabel,
+                    _catThumb(state.products, cat.slug),
+                  ),
+                // Sort / filter tab tucked cleanly at the end of the rail
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: PressScale(
                     onTap: _openSortSheet,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: (_sortMode != 'default' || _inStockOnly)
-                            ? c.brandSoft
-                            : c.surface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: (_sortMode != 'default' || _inStockOnly)
-                              ? c.brand
-                              : c.border,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    child: SizedBox(
+                      width: 68,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.tune_rounded,
-                              size: 15,
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
                               color: (_sortMode != 'default' || _inStockOnly)
-                                  ? c.brand
-                                  : c.ink),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Sort',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                                  ? c.brandSoft
+                                  : c.canvas,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: (_sortMode != 'default' || _inStockOnly)
+                                    ? c.brand
+                                    : c.border,
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.tune_rounded,
+                              size: 20,
                               color: (_sortMode != 'default' || _inStockOnly)
                                   ? c.brand
                                   : c.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Sort',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: (_sortMode != 'default' || _inStockOnly)
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: (_sortMode != 'default' || _inStockOnly)
+                                  ? c.brand
+                                  : c.inkSecondary,
                             ),
                           ),
                         ],
@@ -363,19 +388,10 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                     ),
                   ),
                 ),
-                _catChip('all', 'All', null),
-                if (state.favoriteProductIds.isNotEmpty ||
-                    _selectedCategory == 'saved')
-                  _catChip('saved', 'Saved ♥', null),
-                for (final cat in kCategories)
-                  _catChip(
-                    cat.slug,
-                    cat.shortLabel,
-                    _catThumb(state.products, cat.slug),
-                  ),
               ],
             ),
           ),
+          const SizedBox(height: 8),
 
           if (state.customItems.isNotEmpty)
             Padding(
@@ -485,52 +501,99 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   Widget _catChip(String slug, String label, Product? thumb) {
     final c = context.colors;
     final selected = _selectedCategory == slug;
+    final reduced = AppMotion.reduced(context);
+
+    Widget buildIcon() {
+      if (thumb != null) {
+        return Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: selected ? c.surface : c.canvas,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: selected ? c.brand.withValues(alpha: 0.25) : c.border,
+              width: 0.9,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ProductArtwork(product: thumb, size: 42, radius: 12),
+        );
+      }
+      final isSaved = slug == 'saved';
+      return Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: selected ? c.brand.withValues(alpha: 0.14) : c.canvas,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(
+            color: selected ? c.brand.withValues(alpha: 0.25) : c.border,
+            width: 0.9,
+          ),
+        ),
+        child: Icon(
+          isSaved ? Icons.favorite_rounded : Icons.shopping_basket_rounded,
+          size: 22,
+          color: isSaved ? c.danger : c.brand,
+        ),
+      );
+    }
+
     return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: AnimatedScale(
-        duration: AppMotion.reduced(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 220),
-        curve: Curves.easeOutBack,
-        scale: selected ? 1.05 : 1.0,
-        child: PressScale(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            setState(() => _selectedCategory = slug);
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: AppMotion.easeOutExpo,
-            padding: EdgeInsets.fromLTRB(thumb != null ? 5 : 13, 4, 13, 4),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? c.ink : c.surface,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: selected ? c.ink : c.border,
-                width: 1,
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: PressScale(
+        scale: 0.94,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() => _selectedCategory = slug);
+        },
+        child: AnimatedContainer(
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 220),
+          curve: AppMotion.easeOutExpo,
+          width: 72,
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+          decoration: BoxDecoration(
+            color: selected ? c.brandSoft.withValues(alpha: 0.75) : Colors.transparent,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              AnimatedScale(
+                duration:
+                    reduced ? Duration.zero : const Duration(milliseconds: 240),
+                curve: Curves.easeOutBack,
+                scale: selected ? 1.08 : 1.0,
+                child: buildIcon(),
               ),
-              boxShadow: selected ? null : c.cardShadow,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (thumb != null) ...[
-                  ClipOval(
-                    child: ProductArtwork(product: thumb, size: 24, radius: 99),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: selected ? c.surface : c.ink,
-                  ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  letterSpacing: -0.1,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected ? c.brand : c.inkSecondary,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 7),
+              AnimatedContainer(
+                duration:
+                    reduced ? Duration.zero : const Duration(milliseconds: 220),
+                curve: AppMotion.easeOutExpo,
+                height: 3,
+                width: selected ? 44 : 0,
+                decoration: BoxDecoration(
+                  color: c.brand,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(3)),
+                ),
+              ),
+            ],
           ),
         ),
       ),

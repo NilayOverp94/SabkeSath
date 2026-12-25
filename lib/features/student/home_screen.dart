@@ -441,13 +441,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     SizedBox(
-                      height: 50,
+                      height: 60,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
+                        clipBehavior: Clip.none,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 4),
                         itemCount: upcoming.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        separatorBuilder: (_, _) => const SizedBox(width: 9),
                         itemBuilder: (_, i) {
                           final s = upcoming[i];
                           final selected = s.id == slot.id;
@@ -461,25 +464,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   .read(sabkeProvider.notifier)
                                   .selectSlot(s.id);
                             },
-                            child: AnimatedScale(
-                              duration: AppMotion.reduced(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 220),
-                              curve: Curves.easeOutBack,
-                              scale: selected ? 1.04 : 1.0,
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
-                                curve: AppMotion.easeOutExpo,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 13, vertical: 7),
-                                decoration: BoxDecoration(
-                                  color: selected ? c.brandSoft : c.canvas,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: selected ? c.brand : c.border,
-                                    width: selected ? 1.3 : 1,
-                                  ),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: AppMotion.easeOutExpo,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: selected ? c.brandSoft : c.canvas,
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(
+                                  color: selected ? c.brand : c.border,
+                                  width: selected ? 1.5 : 1,
                                 ),
+                              ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,7 +501,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     ),
                                   ),
                                 ],
-                              ),
                               ),
                             ),
                           );
