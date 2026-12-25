@@ -571,3 +571,115 @@ class ResponsiveFrame extends StatelessWidget {
       (c.surfaceSunken, c.inkSecondary, c.inkMuted),
   };
 }
+
+/// BigBasket-inspired morphing circular `+` button that smoothly expands
+/// horizontally into a full-pill emerald `−  1  +` stepper (and shrinks back
+/// to a circle when decremented to 0).
+class MorphingCartStepper extends StatelessWidget {
+  const MorphingCartStepper({
+    super.key,
+    required this.qty,
+    required this.onAdd,
+    required this.onRemove,
+    this.size = 34,
+    this.expandedWidth = 94,
+  });
+
+  final int qty;
+  final VoidCallback onAdd;
+  final VoidCallback onRemove;
+  final double size;
+  final double expandedWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final reduced = AppMotion.reduced(context);
+    final expanded = qty > 0;
+
+    return AnimatedContainer(
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 260),
+      curve: AppMotion.easeOutExpo,
+      width: expanded ? expandedWidth : size,
+      height: size,
+      decoration: BoxDecoration(
+        color: c.brand,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white, width: 1.6),
+        boxShadow: [
+          BoxShadow(
+            color: c.brand.withValues(alpha: 0.34),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: expanded
+          ? Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onRemove();
+                  },
+                  child: SizedBox(
+                    width: size - 4,
+                    height: size,
+                    child: const Icon(
+                      Icons.remove_rounded,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: FlipText(
+                      text: '$qty',
+                      style: SabkeTheme.mono(
+                        context,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    onAdd();
+                  },
+                  child: SizedBox(
+                    width: size - 4,
+                    height: size,
+                    child: const Icon(
+                      Icons.add_rounded,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.lightImpact();
+                onAdd();
+              },
+              child: const Center(
+                child: Icon(
+                  Icons.add_rounded,
+                  size: 19,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+    );
+  }
+}

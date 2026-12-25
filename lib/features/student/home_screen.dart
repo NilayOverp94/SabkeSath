@@ -99,7 +99,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           16,
           12,
           16,
-          state.cartCount > 0 ? 174 : 102,
+          state.cartCount > 0 ? 210 : 102,
         ),
         children: [
           // Top delivery address & utility header
@@ -836,84 +836,13 @@ class _HomeFavoriteCard extends ConsumerWidget {
                 Positioned(
                   bottom: 5,
                   right: 5,
-                  child: qty == 0
-                      ? GestureDetector(
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            ctrl.increment(product.id);
-                          },
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: c.brand,
-                              borderRadius: BorderRadius.circular(9),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: c.brand.withValues(alpha: 0.35),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(Icons.add_rounded,
-                                size: 18, color: Colors.white),
-                          ),
-                        )
-                      : Container(
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: c.brand,
-                            borderRadius: BorderRadius.circular(9),
-                            boxShadow: [
-                              BoxShadow(
-                                color: c.brand.withValues(alpha: 0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  ctrl.decrement(product.id);
-                                },
-                                child: const SizedBox(
-                                  width: 26,
-                                  height: 30,
-                                  child: Icon(Icons.remove_rounded,
-                                      size: 14, color: Colors.white),
-                                ),
-                              ),
-                              Text(
-                                '$qty',
-                                style: SabkeTheme.mono(
-                                  context,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticFeedback.lightImpact();
-                                  ctrl.increment(product.id);
-                                },
-                                child: const SizedBox(
-                                  width: 26,
-                                  height: 30,
-                                  child: Icon(Icons.add_rounded,
-                                      size: 14, color: Colors.white),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                  child: MorphingCartStepper(
+                    qty: qty,
+                    size: 32,
+                    expandedWidth: 88,
+                    onAdd: () => ctrl.increment(product.id),
+                    onRemove: () => ctrl.decrement(product.id),
+                  ),
                 ),
               ],
             ),

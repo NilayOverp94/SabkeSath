@@ -472,7 +472,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                         16,
                         4,
                         16,
-                        state.cartCount > 0 ? 174 : 102,
+                        state.cartCount > 0 ? 210 : 102,
                       ),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
@@ -735,90 +735,12 @@ class _ProductTile extends ConsumerWidget {
                   ),
                   const Spacer(),
                   if (canOrder)
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      switchInCurve: AppMotion.easeOutExpo,
-                      transitionBuilder: (child, anim) => ScaleTransition(
-                        scale: anim,
-                        child: FadeTransition(opacity: anim, child: child),
-                      ),
-                      child: qty == 0
-                          ? PressScale(
-                              key: const ValueKey('add'),
-                              onTap: () => ctrl.increment(product.id),
-                              child: Container(
-                                height: 33,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 14),
-                                decoration: BoxDecoration(
-                                  color: c.brandSoft,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: c.brand,
-                                    width: 1.3,
-                                  ),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    'ADD',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.3,
-                                      color: c.brand,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                          : Container(
-                              key: const ValueKey('stepper'),
-                              height: 33,
-                              decoration: BoxDecoration(
-                                color: c.brand,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      ctrl.decrement(product.id);
-                                    },
-                                    child: const SizedBox(
-                                      width: 28,
-                                      height: 33,
-                                      child: Icon(Icons.remove_rounded,
-                                          size: 16, color: Colors.white),
-                                    ),
-                                  ),
-                                  FlipText(
-                                    text: '$qty',
-                                    style: SabkeTheme.mono(
-                                      context,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      ctrl.increment(product.id);
-                                    },
-                                    child: const SizedBox(
-                                      width: 28,
-                                      height: 33,
-                                      child: Icon(Icons.add_rounded,
-                                          size: 16, color: Colors.white),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                    MorphingCartStepper(
+                      qty: qty,
+                      size: 34,
+                      expandedWidth: 92,
+                      onAdd: () => ctrl.increment(product.id),
+                      onRemove: () => ctrl.decrement(product.id),
                     ),
                 ],
               ),

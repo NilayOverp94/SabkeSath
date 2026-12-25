@@ -36,7 +36,7 @@ class StudentShell extends ConsumerWidget {
         body: Stack(
           children: [
             navigationShell,
-            // Iconic emerald floating Cart Pill tucked cleanly above the floating nav capsule
+            // BigBasket-style unlock strip + floating emerald Cart Pill
             Positioned(
               left: 16,
               right: 16,
@@ -52,164 +52,279 @@ class StudentShell extends ConsumerWidget {
                   opacity: showCartBar ? 1 : 0,
                   child: IgnorePointer(
                     ignoring: !showCartBar,
-                    child: PopOnChange(
-                      trigger: state.cartCount,
-                      peakScale: 1.045,
-                      child: PressScale(
-                        onTap: () => context.push('/checkout'),
-                        child: Container(
-                          height: 58,
-                          padding: const EdgeInsets.symmetric(horizontal: 13),
-                          decoration: BoxDecoration(
-                            color: c.brand,
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: c.floatingShadow,
-                          ),
-                          child: Row(
-                            children: [
-                              // Overlapping mini product thumbnails for live tactile feedback
-                              Builder(builder: (context) {
-                                final thumbs = state.cartItems
-                                    .take(3)
-                                    .toList()
-                                    .reversed
-                                    .toList();
-                                if (thumbs.isEmpty) {
-                                  return Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.18),
-                                      borderRadius: BorderRadius.circular(10),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Subtle animated FREE delivery / hostel pool status pill
+                        Builder(builder: (context) {
+                          final slot = state.activeSlot;
+                          final isOnline = slot.minPoolPaise > 0;
+                          final combined =
+                              slot.verifiedTotalPaise + state.cartSubtotalPaise;
+                          final remaining =
+                              (slot.minPoolPaise - combined).clamp(0, slot.minPoolPaise);
+                          final unlocked = !isOnline || remaining == 0;
+                          final progress = !isOnline
+                              ? 1.0
+                              : (combined / slot.minPoolPaise).clamp(0.0, 1.0);
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 7),
+                            child: PopOnChange(
+                              trigger: unlocked,
+                              peakScale: 1.03,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: c.surface,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: unlocked
+                                        ? c.brand.withValues(alpha: 0.35)
+                                        : c.border,
+                                  ),
+                                  boxShadow: c.cardShadow,
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          unlocked
+                                              ? Icons.check_circle_rounded
+                                              : Icons.groups_rounded,
+                                          size: 15,
+                                          color: unlocked ? c.brand : c.amber,
+                                        ),
+                                        const SizedBox(width: 7),
+                                        Expanded(
+                                          child: Text(
+                                            !isOnline
+                                                ? 'You’ve unlocked ₹0 delivery · ${slot.code} shop run'
+                                                : (unlocked
+                                                    ? 'Hostel pool unlocked! ₹0 extra fee'
+                                                    : '${formatRupees(remaining)} more in hostel pool (order any amount)'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11.2,
+                                              fontWeight: FontWeight.w700,
+                                              color: c.ink,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    child: Center(
-                                      child: RollingInt(
-                                        value: state.cartCount,
-                                        duration: const Duration(milliseconds: 260),
+                                    if (isOnline && !unlocked) ...[
+                                      const SizedBox(height: 5),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(99),
+                                        child: TweenAnimationBuilder<double>(
+                                          tween: Tween<double>(
+                                              begin: 0, end: progress),
+                                          duration:
+                                              const Duration(milliseconds: 380),
+                                          curve: AppMotion.easeOutExpo,
+                                          builder: (_, v, _) =>
+                                              LinearProgressIndicator(
+                                            value: v,
+                                            minHeight: 3.5,
+                                            backgroundColor: c.surfaceSunken,
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                                    c.brand),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                        PopOnChange(
+                          trigger: state.cartCount,
+                          peakScale: 1.045,
+                          child: PressScale(
+                            onTap: () => context.push('/checkout'),
+                            child: Container(
+                              height: 58,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 13),
+                              decoration: BoxDecoration(
+                                color: c.brand,
+                                borderRadius: BorderRadius.circular(18),
+                                boxShadow: c.floatingShadow,
+                              ),
+                              child: Row(
+                                children: [
+                                  // Overlapping mini product thumbnails for live tactile feedback
+                                  Builder(builder: (context) {
+                                    final thumbs = state.cartItems
+                                        .take(3)
+                                        .toList()
+                                        .reversed
+                                        .toList();
+                                    if (thumbs.isEmpty) {
+                                      return Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.18),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Center(
+                                          child: RollingInt(
+                                            value: state.cartCount,
+                                            duration: const Duration(
+                                                milliseconds: 260),
+                                            builder: (_, v) => Text(
+                                              '$v',
+                                              style: SabkeTheme.mono(
+                                                context,
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                    final width =
+                                        34.0 + (thumbs.length - 1) * 16.0;
+                                    return AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 240),
+                                      curve: AppMotion.easeOutExpo,
+                                      width: width,
+                                      height: 34,
+                                      child: Stack(
+                                        children: [
+                                          for (var i = 0;
+                                              i < thumbs.length;
+                                              i++)
+                                            Positioned(
+                                              left: i * 16.0,
+                                              child: Container(
+                                                width: 32,
+                                                height: 32,
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                    color: c.brand,
+                                                    width: 1.8,
+                                                  ),
+                                                ),
+                                                child: ClipOval(
+                                                  child: thumbs[i]
+                                                                  .product
+                                                                  .imagePath !=
+                                                              null &&
+                                                          thumbs[i]
+                                                              .product
+                                                              .imagePath!
+                                                              .startsWith(
+                                                                  'http')
+                                                      ? Image.network(
+                                                          thumbs[i]
+                                                              .product
+                                                              .imagePath!,
+                                                          fit: BoxFit.contain,
+                                                          errorBuilder: (_, _,
+                                                                  _) =>
+                                                              Icon(
+                                                            Icons
+                                                                .shopping_bag_rounded,
+                                                            size: 14,
+                                                            color: c.brand,
+                                                          ),
+                                                        )
+                                                      : Icon(
+                                                          Icons
+                                                              .shopping_bag_rounded,
+                                                          size: 14,
+                                                          color: c.brand,
+                                                        ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    );
+                                  }),
+                                  const SizedBox(width: 10),
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      RollingInt(
+                                        value: state.cartSubtotalPaise,
+                                        duration:
+                                            const Duration(milliseconds: 320),
                                         builder: (_, v) => Text(
-                                          '$v',
+                                          formatRupees(v),
                                           style: SabkeTheme.mono(
                                             context,
-                                            fontSize: 14.5,
+                                            fontSize: 15.5,
                                             fontWeight: FontWeight.w800,
                                             color: Colors.white,
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  );
-                                }
-                                final width = 34.0 + (thumbs.length - 1) * 16.0;
-                                return AnimatedContainer(
-                                  duration: const Duration(milliseconds: 240),
-                                  curve: AppMotion.easeOutExpo,
-                                  width: width,
-                                  height: 34,
-                                  child: Stack(
-                                    children: [
-                                      for (var i = 0; i < thumbs.length; i++)
-                                        Positioned(
-                                          left: i * 16.0,
-                                          child: Container(
-                                            width: 32,
-                                            height: 32,
-                                            decoration: BoxDecoration(
-                                              color: Colors.white,
-                                              shape: BoxShape.circle,
-                                              border: Border.all(
-                                                color: c.brand,
-                                                width: 1.8,
-                                              ),
-                                            ),
-                                            child: ClipOval(
-                                              child: thumbs[i].product.imagePath != null &&
-                                                      thumbs[i]
-                                                          .product
-                                                          .imagePath!
-                                                          .startsWith('http')
-                                                  ? Image.network(
-                                                      thumbs[i].product.imagePath!,
-                                                      fit: BoxFit.contain,
-                                                      errorBuilder: (_, _, _) =>
-                                                          Icon(
-                                                        Icons.shopping_bag_rounded,
-                                                        size: 14,
-                                                        color: c.brand,
-                                                      ),
-                                                    )
-                                                  : Icon(
-                                                      Icons.shopping_bag_rounded,
-                                                      size: 14,
-                                                      color: c.brand,
-                                                    ),
-                                            ),
-                                          ),
+                                      Text(
+                                        '${state.cartCount} item${state.cartCount == 1 ? '' : 's'} · ${state.activeSlot.code} drop',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.white
+                                              .withValues(alpha: 0.85),
+                                          fontWeight: FontWeight.w600,
                                         ),
+                                      ),
                                     ],
                                   ),
-                                );
-                              }),
-                              const SizedBox(width: 10),
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  RollingInt(
-                                    value: state.cartSubtotalPaise,
-                                    duration: const Duration(milliseconds: 320),
-                                    builder: (_, v) => Text(
-                                      formatRupees(v),
-                                      style: SabkeTheme.mono(
-                                        context,
-                                        fontSize: 15.5,
-                                        fontWeight: FontWeight.w800,
+                                  const Spacer(),
+                                  PopOnChange(
+                                    trigger: state.cartCount,
+                                    peakScale: 1.09,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 7),
+                                      decoration: BoxDecoration(
                                         color: Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${state.cartCount} item${state.cartCount == 1 ? '' : 's'} · ${state.activeSlot.code} drop',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.white.withValues(alpha: 0.85),
-                                      fontWeight: FontWeight.w600,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'View Cart',
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: c.brand,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Icon(Icons.arrow_forward_rounded,
+                                              size: 15, color: c.brand),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
-                              const Spacer(),
-                              PopOnChange(
-                                trigger: state.cartCount,
-                                peakScale: 1.09,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 7),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        'View Cart',
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: c.brand,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Icon(Icons.arrow_forward_rounded,
-                                          size: 15, color: c.brand),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
