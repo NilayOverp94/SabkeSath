@@ -443,12 +443,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     const SizedBox(height: 8),
                     SizedBox(
-                      height: 60,
+                      height: 58,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
-                        clipBehavior: Clip.none,
+                        clipBehavior: Clip.hardEdge,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 4),
+                            horizontal: 2, vertical: 3),
                         itemCount: upcoming.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 9),
                         itemBuilder: (_, i) {
