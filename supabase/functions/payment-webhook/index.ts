@@ -13,7 +13,7 @@
 //   PAYMENT_WEBHOOK_SECRET = <long random secret, e.g. openssl rand -hex 24>
 //
 // Optional Secret:
-//   ALLOWED_UPI_APPS = famapp,fampay,phonepe,gpay,google pay,paytm,bhim,amazon pay
+//   ALLOWED_UPI_APPS = super.money,supermoney,famapp,fampay,phonepe,gpay,google pay,paytm,bhim,amazon pay
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -143,7 +143,7 @@ Deno.serve(async (req) => {
     // Only accept notifications from real UPI apps (never Gmail / WhatsApp / SMS)
     const allowedRaw =
       Deno.env.get("ALLOWED_UPI_APPS") ??
-      "famapp,fampay,phonepe,gpay,google pay,paytm,bhim,amazon pay";
+      "super.money,supermoney,famapp,fampay,phonepe,gpay,google pay,paytm,bhim,amazon pay";
     const allowedApps = allowedRaw
       .split(",")
       .map((s) => s.trim().toLowerCase())
