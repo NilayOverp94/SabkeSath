@@ -28,7 +28,6 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   final _qrBoundaryKey = GlobalKey();
-  final _utrCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
 
   OosPreference _oosPref = OosPreference.swapSimilar;
@@ -51,7 +50,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
-    _utrCtrl.dispose();
     _notesCtrl.dispose();
     super.dispose();
   }

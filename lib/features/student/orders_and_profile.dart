@@ -2450,15 +2450,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phoneCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
   final _otpFocus = FocusNode();
-  final _emailCtrl = TextEditingController();
-  final _pwCtrl = TextEditingController();
 
-  bool _useAdminEmail = false;
   bool _codeSent = false;
   bool _sending = false;
   bool _verifying = false;
   bool _googleLoading = false;
-  bool _obscurePw = true;
   int _cooldown = 0;
   Timer? _timer;
   String? _error;
@@ -2482,8 +2478,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _phoneCtrl.dispose();
     _otpCtrl.dispose();
     _otpFocus.dispose();
-    _emailCtrl.dispose();
-    _pwCtrl.dispose();
     super.dispose();
   }
 
@@ -2492,13 +2486,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return d.length >= 10 ? d.substring(d.length - 10) : d;
   }
 
-  bool get _isPrimaryValid {
-    if (_useAdminEmail) {
-      final e = _emailCtrl.text.trim();
-      return e.contains('@') && e.contains('.');
-    }
-    return RegExp(r'^[6-9]\d{9}$').hasMatch(_cleanPhone());
-  }
+  bool get _isPrimaryValid => RegExp(r'^[6-9]\d{9}$').hasMatch(_cleanPhone());
 
   void _startCooldown() {
     _timer?.cancel();
@@ -2571,7 +2559,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   onTap: () {
                     Navigator.pop(ctx);
                     setState(() {
-                      _useAdminEmail = false;
                       _codeSent = false;
                       _phoneCtrl.text = phone;
                       _error = null;
@@ -2689,37 +2676,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  Future<void> _submitAdminEmail() async {
-    final email = _emailCtrl.text.trim();
-    final pw = _pwCtrl.text;
-    if (!email.contains('@') || !email.contains('.')) {
-      setState(() => _error = 'Enter a valid admin email address.');
-      return;
-    }
-    if (pw.length < 6) {
-      setState(() => _error = 'Password must be at least 6 characters.');
-      return;
-    }
-    setState(() {
-      _verifying = true;
-      _error = null;
-    });
-    try {
-      await ref.read(sabkeProvider.notifier).signInLive(
-            email: email,
-            password: pw,
-            isSignUp: false,
-          );
-      if (!mounted) return;
-      _navigateAfterAuth();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = 'Wrong email or password. Try again.');
-    } finally {
-      if (mounted) setState(() => _verifying = false);
-    }
-  }
-
   Future<void> _signInGoogle() async {
     setState(() {
       _googleLoading = true;
@@ -2793,7 +2749,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           scrolledUnderElevation: 0,
           centerTitle: true,
           title: Text(
-            _useAdminEmail ? 'Admin login' : 'Log in / Sign up',
+            'Log in / Sign up',
             style: context.text.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
               color: c.ink,
@@ -2875,14 +2831,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ? Duration.zero
                           : const Duration(milliseconds: 220),
                       child: Column(
-                        key: ValueKey('$_useAdminEmail-$_codeSent'),
+                        key: ValueKey('otp-$_codeSent'),
                         children: [
                           Text(
-                            _useAdminEmail
-                                ? 'Admin sign in'
-                                : (_codeSent
-                                    ? 'Enter 6-digit OTP'
-                                    : 'Welcome to SabkeSath'),
+                            _codeSent
+                                ? 'Enter 6-digit OTP'
+                                : 'Welcome to SabkeSath',
                             textAlign: TextAlign.center,
                             style: context.text.headlineMedium?.copyWith(
                               fontWeight: FontWeight.w800,
@@ -2891,11 +2845,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            _useAdminEmail
-                                ? 'Use your admin email & password.'
-                                : (_codeSent
-                                    ? 'Code sent via SMS to +91 ${_cleanPhone()}. Valid for 5 min.'
-                                    : 'Just enter your mobile number — no password needed.'),
+                            _codeSent
+                                ? 'Code sent via SMS to +91 ${_cleanPhone()}. Valid for 5 min.'
+                                : 'Just enter your mobile number — no password needed.',
                             textAlign: TextAlign.center,
                             style: context.text.bodySmall?.copyWith(
                               fontSize: 13,
@@ -2909,7 +2861,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  if (!_useAdminEmail && !_codeSent && _savedPhones.isNotEmpty) ...[
+                  if (!_codeSent && _savedPhones.isNotEmpty) ...[
                     Center(
                       child: Wrap(
                         spacing: 7,
@@ -2958,46 +2910,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 14),
                   ],
 
-                  if (_useAdminEmail) ...[
-                    TextField(
-                      controller: _emailCtrl,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      onChanged: (_) => setState(() => _error = null),
-                      decoration: pillDecoration(
-                        hint: 'Admin email address',
-                        prefix: Icon(Icons.mail_outline_rounded,
-                            size: 20, color: c.inkMuted),
-                        suffix: _isPrimaryValid
-                            ? Icon(Icons.check_circle_outline_rounded,
-                                size: 20, color: c.brand)
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _pwCtrl,
-                      obscureText: _obscurePw,
-                      onSubmitted: (_) => _submitAdminEmail(),
-                      onChanged: (_) => setState(() => _error = null),
-                      decoration: pillDecoration(
-                        hint: 'Password',
-                        prefix: Icon(Icons.lock_outline_rounded,
-                            size: 20, color: c.inkMuted),
-                        suffix: IconButton(
-                          icon: Icon(
-                            _obscurePw
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            size: 20,
-                            color: c.inkMuted,
-                          ),
-                          onPressed: () =>
-                              setState(() => _obscurePw = !_obscurePw),
-                        ),
-                      ),
-                    ),
-                  ] else ...[
                     TextField(
                       controller: _phoneCtrl,
                       enabled: !_codeSent,
@@ -3122,7 +3034,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                       ),
-                  ],
 
                   if (_error != null)
                     Padding(
@@ -3165,9 +3076,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   PressScale(
                     onTap: busy
                         ? null
-                        : (_useAdminEmail
-                            ? _submitAdminEmail
-                            : (_codeSent ? _verifyOtp : _sendOtp)),
+                        : (_codeSent ? _verifyOtp : _sendOtp),
                     child: Container(
                       height: 54,
                       decoration: BoxDecoration(
@@ -3224,15 +3133,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ],
                                 )
                               : Row(
-                                  key: ValueKey('$_useAdminEmail-$_codeSent'),
+                                  key: ValueKey('btn-$_codeSent'),
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      _useAdminEmail
-                                          ? 'Log in'
-                                          : (_codeSent
-                                              ? 'Verify & continue'
-                                              : 'Send OTP'),
+                                      _codeSent
+                                          ? 'Verify & continue'
+                                          : 'Send OTP',
                                       style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w700,
@@ -3249,7 +3156,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
 
-                  if (!_useAdminEmail && _codeSent) ...[
+                  if (_codeSent) ...[
                     const SizedBox(height: 10),
                     Wrap(
                       alignment: WrapAlignment.spaceBetween,

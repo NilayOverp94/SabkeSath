@@ -140,17 +140,6 @@ String friendlyErrorMessage(
   return fallback;
 }
 
-/// Format UTR with gentle 4-4-4 readability grouping.
-String formatUtr(String raw) {
-  final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
-  final buf = StringBuffer();
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && i % 4 == 0) buf.write(' ');
-    buf.write(digits[i]);
-  }
-  return buf.toString();
-}
-
 /// Sanitize a cell before writing CSV to prevent Excel formula injection.
 String sanitizeCsvCell(String? value) {
   final v = (value ?? '').replaceAll('\r', ' ').replaceAll('\n', ' ');
