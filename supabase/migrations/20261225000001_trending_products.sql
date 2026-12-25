@@ -27,7 +27,14 @@ as $$
   where oi.product_id is not null
     and p.in_stock = true
     and p.is_archived = false
-    and o.status in ('verified', 'packed', 'out_for_delivery', 'delivered')
+    and o.status in (
+      'verified_queued',
+      'slot_locked',
+      'ordered_on_platform',
+      'out_for_delivery',
+      'delivered',
+      'rolled_over'
+    )
     and o.created_at >= now() - make_interval(days => greatest(1, least(p_days, 90)))
   group by oi.product_id
   order by order_count desc, total_qty desc
