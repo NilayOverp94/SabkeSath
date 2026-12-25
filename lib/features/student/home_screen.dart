@@ -429,7 +429,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                           child: Text(
                             slot.minPoolPaise > 0
-                                ? 'Min ${formatRupees(slot.minPoolPaise)} · Online'
+                                ? '${formatRupees(slot.minPoolPaise)} hostel pool · Online'
                                 : 'No min · Shop run',
                             style: TextStyle(
                               fontSize: 10,
@@ -455,7 +455,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           final s = upcoming[i];
                           final selected = s.id == slot.id;
                           final capTag = s.minPoolPaise > 0
-                              ? 'Min ${formatRupees(s.minPoolPaise)}'
+                              ? '${formatRupees(s.minPoolPaise)} pool'
                               : 'No min';
                           return PressScale(
                             onTap: () {
@@ -520,8 +520,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           Expanded(
                             child: Text(
                               slot.isUnlocked
-                                  ? 'Online slot unlocked (${formatRupees(slot.verifiedTotalPaise)} pooled)'
-                                  : 'Online order slot · ${formatRupees(slot.verifiedTotalPaise)} / ${formatRupees(slot.minPoolPaise)} pooled (${formatRupees(slot.remainingPaise)} to go)',
+                                  ? 'Hostel pool unlocked (${formatRupees(slot.verifiedTotalPaise)} combined) — order any amount!'
+                                  : 'Combined hostel pool: ${formatRupees(slot.verifiedTotalPaise)} / ${formatRupees(slot.minPoolPaise)} (${formatRupees(slot.remainingPaise)} left · order any amount)',
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
