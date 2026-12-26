@@ -131,6 +131,7 @@ class SupabaseRepository {
       convenienceFeePaise: row['convenience_fee_paise'] as int? ?? 0,
       roomDeliveryFeePaise: row['room_delivery_fee_paise'] as int? ?? 0,
       adminWhatsappPhone: row['admin_whatsapp_phone'] as String?,
+      seasonTheme: (row['season_theme'] as String?) ?? 'auto',
     );
   }
 
@@ -662,6 +663,13 @@ class SupabaseRepository {
         .eq('id', 1);
   }
 
+  Future<void> adminUpdateSeasonTheme(String themeId) async {
+    await _client
+        .from('app_settings')
+        .update({'season_theme': themeId})
+        .eq('id', 1);
+  }
+
   Future<void> adminSetWhatsappVerified(String userId, bool verified) async {
     await _client.rpc('admin_set_whatsapp_verified', params: {
       'p_user_id': userId,
@@ -745,8 +753,9 @@ class SupabaseRepository {
   RealtimeChannel subscribeToLiveUpdates({
     required void Function() onSlotsChanged,
     required void Function() onOrdersChanged,
+    void Function()? onSettingsChanged,
   }) {
-    return _client
+    final channel = _client
         .channel('sabkesath-live')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
@@ -759,8 +768,16 @@ class SupabaseRepository {
           schema: 'public',
           table: 'orders',
           callback: (_) => onOrdersChanged(),
-        )
-        .subscribe();
+        );
+    if (onSettingsChanged != null) {
+      channel.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'app_settings',
+        callback: (_) => onSettingsChanged(),
+      );
+    }
+    return channel.subscribe();
   }
 
   UserProfile _mapProfile(Map<String, dynamic> r) => UserProfile(

@@ -176,12 +176,19 @@ class SabkeController extends Notifier<SabkeState> {
   static const _referralPrefKey = 'sabkesath_applied_referral_v1';
 
   Future<void> setSeasonTheme(SeasonTheme theme) async {
-    state = state.copyWith(seasonTheme: theme);
+    state = state.copyWith(
+      seasonTheme: theme,
+      settings: state.settings.copyWith(seasonTheme: theme.id),
+    );
     try {
       final prefs =
           ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
       await prefs.setString(_seasonThemePrefKey, theme.id);
     } catch (_) {}
+    final repo = _repo;
+    if (repo != null && state.profile?.isAdmin == true) {
+      await repo.adminUpdateSeasonTheme(theme.id);
+    }
   }
 
   List<String> getSavedPhones() {
@@ -615,6 +622,9 @@ class SabkeController extends Notifier<SabkeState> {
 
     state = state.copyWith(
       settings: settings ?? state.settings,
+      seasonTheme: settings != null
+          ? SeasonTheme.fromId(settings.seasonTheme)
+          : state.seasonTheme,
       slots: nextSlots,
       activeSlotId: activeSlot.id,
       products: (products != null && products.isNotEmpty) ? products : state.products,
@@ -724,6 +734,9 @@ class SabkeController extends Notifier<SabkeState> {
 
     state = state.copyWith(
       settings: settings ?? state.settings,
+      seasonTheme: settings != null
+          ? SeasonTheme.fromId(settings.seasonTheme)
+          : state.seasonTheme,
       slots: nextSlots,
       activeSlotId: activeSlot.id,
       products: (products != null && products.isNotEmpty) ? products : state.products,
@@ -758,6 +771,20 @@ class SabkeController extends Notifier<SabkeState> {
           if (!ref.mounted) return;
           state = state.copyWith(orders: refreshed);
           await _notifyNewPendingOrders(refreshed, prevById);
+        } catch (_) {}
+      },
+      onSettingsChanged: () async {
+        try {
+          final refreshed = await repo.fetchSettings();
+          if (!ref.mounted) return;
+          final nextSeason = SeasonTheme.fromId(refreshed.seasonTheme);
+          state = state.copyWith(
+            settings: refreshed,
+            seasonTheme: nextSeason,
+          );
+          final prefs = ref.read(sharedPrefsProvider) ??
+              await SharedPreferences.getInstance();
+          await prefs.setString(_seasonThemePrefKey, nextSeason.id);
         } catch (_) {}
       },
     );

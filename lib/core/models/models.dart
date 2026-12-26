@@ -164,6 +164,7 @@ class AppSettings {
     this.convenienceFeePaise = 0,
     this.roomDeliveryFeePaise = 0,
     this.adminWhatsappPhone,
+    this.seasonTheme = 'auto',
   });
 
   final String appName;
@@ -173,6 +174,7 @@ class AppSettings {
   final int convenienceFeePaise;
   final int roomDeliveryFeePaise;
   final String? adminWhatsappPhone;
+  final String seasonTheme;
 
   AppSettings copyWith({
     String? appName,
@@ -182,6 +184,7 @@ class AppSettings {
     int? convenienceFeePaise,
     int? roomDeliveryFeePaise,
     String? adminWhatsappPhone,
+    String? seasonTheme,
   }) {
     return AppSettings(
       appName: appName ?? this.appName,
@@ -191,6 +194,7 @@ class AppSettings {
       convenienceFeePaise: convenienceFeePaise ?? this.convenienceFeePaise,
       roomDeliveryFeePaise: roomDeliveryFeePaise ?? this.roomDeliveryFeePaise,
       adminWhatsappPhone: adminWhatsappPhone ?? this.adminWhatsappPhone,
+      seasonTheme: seasonTheme ?? this.seasonTheme,
     );
   }
 }

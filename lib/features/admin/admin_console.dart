@@ -3157,7 +3157,32 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                           ),
                           selected: state.seasonTheme == theme,
                           selectedColor: c.brandSoft,
-                          onSelected: (_) => ctrl.setSeasonTheme(theme),
+                          onSelected: (_) async {
+                            try {
+                              await ctrl.setSeasonTheme(theme);
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Theme set to ${theme.label} for everyone!',
+                                  ),
+                                ),
+                              );
+                            } catch (e) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    friendlyErrorMessage(
+                                      e,
+                                      fallback:
+                                          'Could not update global theme. Run the latest SQL migration first.',
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                          },
                         ),
                     ],
                   ),

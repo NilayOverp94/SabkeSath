@@ -177,7 +177,12 @@ class _AtmosphericHeaderState extends State<AtmosphericHeader>
           ),
           // Main header content
           Padding(
-            padding: EdgeInsets.fromLTRB(16, topPad + 10, 16, 22),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              topPad < 12 ? 14 : topPad + 10,
+              16,
+              22,
+            ),
             child: widget.child,
           ),
           // Soft curved porcelain lip blending smoothly into the Home canvas
