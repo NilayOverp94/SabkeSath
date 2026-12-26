@@ -327,9 +327,13 @@ class SabkeController extends Notifier<SabkeState> {
   SupabaseRepository? _repo;
   RealtimeChannel? _liveChannel;
   StreamSubscription<AuthState>? _authSub;
+  Timer? _adminPollTimer;
+  final Set<String> _notifiedAdminOrderIds = <String>{};
   bool _loadingLive = false;
 
   void _disposeLiveChannel() {
+    _adminPollTimer?.cancel();
+    _adminPollTimer = null;
     final ch = _liveChannel;
     _liveChannel = null;
     if (ch == null) return;
@@ -339,6 +343,26 @@ class SabkeController extends Notifier<SabkeState> {
         Supabase.instance.client.removeChannel(ch);
       }
     } catch (_) {}
+  }
+
+  Future<void> _notifyNewPendingOrders(
+    List<OrderRecord> refreshed,
+    Map<String, OrderRecord> prevById,
+  ) async {
+    final me = state.profile;
+    if (me == null) return;
+    for (final order in refreshed) {
+      final prev = prevById[order.id];
+      if (me.isAdmin &&
+          order.status == OrderStatus.pendingVerification &&
+          _notifiedAdminOrderIds.add(order.id)) {
+        await NotificationService.instance.notifyAdminNewOrder(order);
+      } else if (prev != null &&
+          prev.status != order.status &&
+          order.userId == me.id) {
+        await NotificationService.instance.notifyOrderStatusChanged(order);
+      }
+    }
   }
 
   SupabaseRepository? get repo => _repo;
@@ -692,6 +716,15 @@ class SabkeController extends Notifier<SabkeState> {
     );
 
     _disposeLiveChannel();
+    // Seed known pending orders on fresh load so we don't spam old notifications,
+    // then alert on every genuinely new customer order arriving live or via poll.
+    if (profile.isAdmin && orders != null) {
+      for (final o in orders) {
+        if (o.status == OrderStatus.pendingVerification) {
+          _notifiedAdminOrderIds.add(o.id);
+        }
+      }
+    }
     _liveChannel = repo.subscribeToLiveUpdates(
       onSlotsChanged: () async {
         try {
@@ -707,25 +740,23 @@ class SabkeController extends Notifier<SabkeState> {
           final refreshed = await repo.fetchOrders();
           if (!ref.mounted) return;
           state = state.copyWith(orders: refreshed);
-
-          // Fire crisp OS notifications on live status changes or new admin orders.
-          final me = state.profile;
-          if (me == null) return;
-          for (final order in refreshed) {
-            final prev = prevById[order.id];
-            if (me.isAdmin &&
-                prev == null &&
-                order.status == OrderStatus.pendingVerification) {
-              await NotificationService.instance.notifyAdminNewOrder(order);
-            } else if (prev != null &&
-                prev.status != order.status &&
-                order.userId == me.id) {
-              await NotificationService.instance.notifyOrderStatusChanged(order);
-            }
-          }
+          await _notifyNewPendingOrders(refreshed, prevById);
         } catch (_) {}
       },
     );
+    // Lightweight foreground fallback poll for admins in case Realtime drops
+    if (profile.isAdmin) {
+      _adminPollTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
+        if (!ref.mounted || state.profile?.isAdmin != true) return;
+        try {
+          final prevById = {for (final o in state.orders) o.id: o};
+          final refreshed = await repo.fetchOrders();
+          if (!ref.mounted) return;
+          state = state.copyWith(orders: refreshed);
+          await _notifyNewPendingOrders(refreshed, prevById);
+        } catch (_) {}
+      });
+    }
     if (state.notificationsEnabled) {
       unawaited(NotificationService.instance.requestPermission());
     }
@@ -1173,6 +1204,7 @@ class SabkeController extends Notifier<SabkeState> {
 
   Future<void> signOut() async {
     _disposeLiveChannel();
+    _notifiedAdminOrderIds.clear();
     await _saveCachedProfile(null);
     await _repo?.signOut();
     state = state.copyWith(

@@ -208,8 +208,6 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                             ? _OrderTrackerCard(
                                 order: filtered[i],
                                 productMap: byId,
-                                onReorder: () =>
-                                    _handleReorder(context, filtered[i]),
                               )
                             : _PastOrderCard(
                                 order: filtered[i],
@@ -797,11 +795,9 @@ class _OrderTrackerCard extends ConsumerWidget {
   const _OrderTrackerCard({
     required this.order,
     required this.productMap,
-    this.onReorder,
   });
   final OrderRecord order;
   final Map<String, Product> productMap;
-  final VoidCallback? onReorder;
 
   static const _steps = [
     (OrderStatus.pendingVerification, 'UPI check'),
@@ -1109,16 +1105,6 @@ class _OrderTrackerCard extends ConsumerWidget {
                   },
                 ),
               ],
-            ),
-          ],
-          if (onReorder != null && order.items.any((i) => !i.isCustom)) ...[
-            const SizedBox(height: 10),
-            SabkeButton(
-              label: 'Order Again',
-              icon: Icons.replay_rounded,
-              variant: SabkeButtonVariant.secondary,
-              height: 40,
-              onPressed: onReorder,
             ),
           ],
         ],
@@ -1700,6 +1686,59 @@ class ProfileScreen extends ConsumerWidget {
                     'Sign Out',
                     iconColor: c.danger,
                     onTap: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) {
+                          final dc = ctx.colors;
+                          return AlertDialog(
+                            backgroundColor: dc.surface,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            title: Text(
+                              'Sign out?',
+                              style: ctx.text.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            content: Text(
+                              'Are you sure you want to log out of SabkeSath?',
+                              style: ctx.text.bodyMedium?.copyWith(
+                                color: dc.inkSecondary,
+                              ),
+                            ),
+                            actionsPadding:
+                                const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(false),
+                                child: Text(
+                                  'Cancel',
+                                  style: TextStyle(
+                                    color: dc.inkSecondary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: dc.danger,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: () => Navigator.of(ctx).pop(true),
+                                child: const Text(
+                                  'Sign Out',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                      if (confirmed != true) return;
                       await ref.read(sabkeProvider.notifier).signOut();
                       if (context.mounted) context.go('/login');
                     },
