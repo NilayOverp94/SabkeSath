@@ -2932,7 +2932,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          s.code,
+                          formatIstTime(s.dropAt),
                           style: SabkeTheme.mono(
                             context,
                             fontSize: 12,
@@ -2952,7 +2952,10 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(slot.label, style: context.text.titleMedium),
+                        Text(
+                          '${formatIstTime(slot.dropAt)} Drop',
+                          style: context.text.titleMedium,
+                        ),
                         Text(
                           'Locks ${formatIstTime(slot.cutoffAt)} · Min ${formatRupees(slot.minPoolPaise)} · ${slot.status.name.toUpperCase()}',
                           style: context.text.bodySmall,

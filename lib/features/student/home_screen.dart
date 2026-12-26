@@ -492,6 +492,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
+                    if (upcoming.isEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: c.canvas,
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: c.border),
+                        ),
+                        child: Text(
+                          'No upcoming drops scheduled right now.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: c.inkMuted,
+                          ),
+                        ),
+                      )
+                    else
                     SizedBox(
                       height: 58,
                       child: ListView.separated(

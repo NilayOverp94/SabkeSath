@@ -68,8 +68,22 @@ class SabkeState {
   final SeasonTheme seasonTheme;
   final int seqCounter;
 
-  DeliverySlot get activeSlot =>
-      slots.firstWhere((s) => s.id == activeSlotId, orElse: () => slots.first);
+  DeliverySlot get activeSlot {
+    if (slots.isEmpty) {
+      final now = DateTime.now().toUtc();
+      return DeliverySlot(
+        id: '',
+        code: '—',
+        label: 'No drop scheduled',
+        dropAt: now,
+        cutoffAt: now,
+        minPoolPaise: 0,
+        status: SlotStatus.scheduled,
+      );
+    }
+    return slots.firstWhere((s) => s.id == activeSlotId,
+        orElse: () => slots.first);
+  }
 
   List<CartItem> get cartItems {
     final map = {for (final p in products) p.id: p};
@@ -522,8 +536,8 @@ class SabkeController extends Notifier<SabkeState> {
           appName: AppConfig.appName,
           defaultMinPoolPaise: 19900,
         ),
-        slots: slots,
-        activeSlotId: activeSlot.id,
+        slots: const [],
+        activeSlotId: '',
         products: List<Product>.from(kSeedProducts),
         cart: savedCart,
         customItems: savedCustom,
@@ -614,11 +628,13 @@ class SabkeController extends Notifier<SabkeState> {
     final products = await productsFuture;
     final trendingIds = await trendingFuture;
 
-    final nextSlots = (slots != null && slots.isNotEmpty) ? slots : state.slots;
-    final activeSlot = nextSlots.firstWhere(
-      (s) => s.status == SlotStatus.open,
-      orElse: () => nextSlots.first,
-    );
+    final nextSlots = slots ?? state.slots;
+    final activeSlot = nextSlots.isEmpty
+        ? null
+        : nextSlots.firstWhere(
+            (s) => s.status == SlotStatus.open,
+            orElse: () => nextSlots.first,
+          );
 
     state = state.copyWith(
       settings: settings ?? state.settings,
@@ -626,7 +642,7 @@ class SabkeController extends Notifier<SabkeState> {
           ? SeasonTheme.fromId(settings.seasonTheme)
           : state.seasonTheme,
       slots: nextSlots,
-      activeSlotId: activeSlot.id,
+      activeSlotId: activeSlot?.id ?? '',
       products: (products != null && products.isNotEmpty) ? products : state.products,
       trendingProductIds: trendingIds,
     );
@@ -719,14 +735,16 @@ class SabkeController extends Notifier<SabkeState> {
     final orders = await ordersFuture;
     final trendingIds = await trendingFuture;
 
-    final nextSlots = (slots != null && slots.isNotEmpty) ? slots : state.slots;
-    final activeSlot = nextSlots.firstWhere(
-      (s) => s.status == SlotStatus.open,
-      orElse: () => nextSlots.first,
-    );
+    final nextSlots = slots ?? state.slots;
+    final activeSlot = nextSlots.isEmpty
+        ? null
+        : nextSlots.firstWhere(
+            (s) => s.status == SlotStatus.open,
+            orElse: () => nextSlots.first,
+          );
 
     Set<String> checklist = state.buyChecklistKeys;
-    if (profile.isAdmin && nextSlots.isNotEmpty) {
+    if (profile.isAdmin && activeSlot != null) {
       try {
         checklist = await repo.fetchAdminBuyChecklist(activeSlot.id);
       } catch (_) {}
@@ -738,7 +756,7 @@ class SabkeController extends Notifier<SabkeState> {
           ? SeasonTheme.fromId(settings.seasonTheme)
           : state.seasonTheme,
       slots: nextSlots,
-      activeSlotId: activeSlot.id,
+      activeSlotId: activeSlot?.id ?? '',
       products: (products != null && products.isNotEmpty) ? products : state.products,
       orders: orders ?? state.orders,
       trendingProductIds: trendingIds,
@@ -759,8 +777,18 @@ class SabkeController extends Notifier<SabkeState> {
       onSlotsChanged: () async {
         try {
           final refreshed = await repo.fetchUpcomingSlots();
-          if (ref.mounted && refreshed.isNotEmpty) {
-            state = state.copyWith(slots: refreshed);
+          if (ref.mounted) {
+            final nextActive = refreshed.isEmpty
+                ? ''
+                : (refreshed.any((s) => s.id == state.activeSlotId)
+                    ? state.activeSlotId
+                    : refreshed
+                        .firstWhere(
+                          (s) => s.status == SlotStatus.open,
+                          orElse: () => refreshed.first,
+                        )
+                        .id);
+            state = state.copyWith(slots: refreshed, activeSlotId: nextActive);
           }
         } catch (_) {}
       },
