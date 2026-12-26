@@ -745,55 +745,38 @@ class _CyclingSearchHintState extends State<CyclingSearchHint>
   Widget build(BuildContext context) {
     final reduced = AppMotion.reduced(context);
     final text = widget.hints[_idx % widget.hints.length];
-    final height = (widget.style.fontSize ?? 13.5) * 1.45;
-    return SizedBox(
-      height: height,
-      child: ClipRect(
-        child: AnimatedSwitcher(
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 280),
-          switchInCurve: AppMotion.easeOutExpo,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, anim) {
-            if (reduced) return child;
-            final isEntering = child.key == ValueKey(_idx);
-            return FadeTransition(
-              opacity: isEntering
-                  ? CurvedAnimation(
-                      parent: anim,
-                      curve: const Interval(0.35, 1.0, curve: Curves.easeOut),
-                    )
-                  : CurvedAnimation(
-                      parent: anim,
-                      curve: const Interval(0.0, 0.35, curve: Curves.easeIn),
-                    ),
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin:
-                      isEntering ? const Offset(0, 0.45) : const Offset(0, -0.45),
-                  end: Offset.zero,
-                ).animate(anim),
-                child: child,
-              ),
-            );
-          },
-          layoutBuilder: (currentChild, previousChildren) => Stack(
-            alignment: Alignment.centerLeft,
-            fit: StackFit.expand,
-            children: [
-              ...previousChildren,
-              ?currentChild,
-            ],
-          ),
-          child: Align(
-            key: ValueKey(_idx),
-            alignment: Alignment.centerLeft,
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: widget.style,
+    return ClipRect(
+      child: AnimatedSwitcher(
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 360),
+        switchInCurve: AppMotion.easeOutExpo,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, anim) {
+          if (reduced) return child;
+          final isEntering = child.key == ValueKey(_idx);
+          return FadeTransition(
+            opacity: anim,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: isEntering ? const Offset(0, 0.7) : const Offset(0, -0.7),
+                end: Offset.zero,
+              ).animate(anim),
+              child: child,
             ),
-          ),
+          );
+        },
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            ...previousChildren,
+            ?currentChild,
+          ],
+        ),
+        child: Text(
+          text,
+          key: ValueKey(_idx),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: widget.style,
         ),
       ),
     );

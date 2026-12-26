@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -191,15 +190,6 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                                     : 'No past orders yet.'),
                             style: context.text.bodySmall,
                           ),
-                          if (_tab == 0) ...[
-                            const SizedBox(height: 14),
-                            SabkeButton(
-                              label: 'Browse Next Drop →',
-                              expand: false,
-                              height: 42,
-                              onPressed: () => context.go('/home'),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -209,7 +199,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                     onRefresh: () =>
                         ref.read(sabkeProvider.notifier).refreshLiveData(),
                     child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 108),
                       itemCount: filtered.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, i) => StaggerReveal(
@@ -229,8 +219,6 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                                   filtered[i],
                                   byId,
                                   () => _handleReorder(context, filtered[i]),
-                                  adminWhatsappPhone:
-                                      state.settings.adminWhatsappPhone,
                                 ),
                               ),
                       ),
@@ -247,9 +235,8 @@ void _showOrderDetailsSheet(
   BuildContext context,
   OrderRecord order,
   Map<String, Product> productMap,
-  VoidCallback onReorder, {
-  String? adminWhatsappPhone,
-}) {
+  VoidCallback onReorder,
+) {
   final c = context.colors;
   final (bg, fg, dot) = orderStatusColors(context, order.status);
   showModalBottomSheet<void>(
@@ -423,11 +410,7 @@ void _showOrderDetailsSheet(
                   icon: Icons.help_outline_rounded,
                   variant: SabkeButtonVariant.secondary,
                   height: 42,
-                  onPressed: () => _showHelpSheet(
-                    ctx,
-                    orderCode: order.orderCode,
-                    adminWhatsappPhone: adminWhatsappPhone,
-                  ),
+                  onPressed: () => _showHelpSheet(ctx, orderCode: order.orderCode),
                 ),
                 SizedBox(height: MediaQuery.of(ctx).padding.bottom),
               ],
@@ -1139,27 +1122,10 @@ class ProfileScreen extends ConsumerWidget {
     final state = ref.watch(sabkeProvider);
     final profile = state.profile;
 
-    final waPhone = (state.settings.adminWhatsappPhone ?? '')
-        .replaceAll(RegExp(r'\D'), '');
     final contactCard = SabkeCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       child: Column(
         children: [
-          if (waPhone.length >= 10) ...[
-            _tile(
-              context,
-              Icons.chat_rounded,
-              'Chat on WhatsApp',
-              subtitle: 'Fastest reply for order or drop help',
-              iconColor: c.brand,
-              onTap: () => _openAdminWhatsapp(
-                context,
-                waPhone,
-                message: 'Hi! I need help with SabkeSath.',
-              ),
-            ),
-            const Divider(height: 1),
-          ],
           _emailTile(context, 'nilayraj713@gmail.com'),
           const Divider(height: 1),
           _emailTile(context, 'somyamoonat22@gmail.com'),
@@ -1362,14 +1328,11 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
 
-          // Dynamic estimated savings badge based on real completed/active orders
+          // Dynamic estimated savings badge based on actual order sizes
           Builder(builder: (context) {
             final myOrders = state.orders
                 .where((o) =>
-                    o.userId == profile.id &&
-                    o.status != OrderStatus.rejected &&
-                    o.status != OrderStatus.cancelledRefundPending &&
-                    o.status != OrderStatus.refunded)
+                    o.userId == profile.id && o.status != OrderStatus.rejected)
                 .toList();
             if (myOrders.isEmpty) return const SizedBox.shrink();
             final totalSaved = myOrders.fold<int>(
@@ -2021,39 +1984,8 @@ void _showEditPendingOrderSheet(
   );
 }
 
-void _openAdminWhatsapp(
-  BuildContext context,
-  String rawPhone, {
-  required String message,
-}) async {
-  final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
-  final e164 = digits.length == 10 ? '91$digits' : digits;
-  final uri = Uri.parse(
-    'https://wa.me/$e164?text=${Uri.encodeComponent(message)}',
-  );
-  try {
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open WhatsApp right now.')),
-      );
-    }
-  } catch (_) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open WhatsApp right now.')),
-      );
-    }
-  }
-}
-
-void _showHelpSheet(
-  BuildContext context, {
-  String? orderCode,
-  String? adminWhatsappPhone,
-}) {
+void _showHelpSheet(BuildContext context, {String? orderCode}) {
   final c = context.colors;
-  final waDigits = (adminWhatsappPhone ?? '').replaceAll(RegExp(r'\D'), '');
   showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -2085,20 +2017,6 @@ void _showHelpSheet(
             'Need to cancel before the slot locks, or missed a room drop? Share your order code with the hostel drop admin.',
             style: ctx.text.bodySmall?.copyWith(height: 1.45),
           ),
-          if (waDigits.length >= 10) ...[
-            const SizedBox(height: 14),
-            SabkeButton(
-              label: 'Chat on WhatsApp',
-              icon: Icons.chat_rounded,
-              onPressed: () {
-                final msg = orderCode != null
-                    ? 'Hi! I need help with my SabkeSath order $orderCode.'
-                    : 'Hi! I need help with SabkeSath.';
-                Navigator.pop(ctx);
-                _openAdminWhatsapp(context, waDigits, message: msg);
-              },
-            ),
-          ],
           if (orderCode != null) ...[
             const SizedBox(height: 14),
             Container(
@@ -2660,41 +2578,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _showSavedNumberPopup(List<String> savedPhones) {
     final c = context.colors;
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.42),
-      builder: (ctx) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-        child: Container(
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border.all(color: c.border, width: 1),
-          ),
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(ctx).padding.bottom + 20,
-          ),
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: c.borderStrong,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
               Row(
                 children: [
                   Icon(Icons.phone_android_rounded, size: 20, color: c.brand),
@@ -3012,30 +2907,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: Column(
                         key: ValueKey('otp-$_codeSent'),
                         children: [
-                          _codeSent
-                              ? Text(
-                                  'Enter 6-digit OTP',
-                                  textAlign: TextAlign.center,
-                                  style: context.text.headlineMedium?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.6,
-                                  ),
-                                )
-                              : Wrap(
-                                  alignment: WrapAlignment.center,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    Text(
-                                      'Welcome to ',
-                                      style: context.text.headlineMedium
-                                          ?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.6,
-                                      ),
-                                    ),
-                                    const SabkeWordmark(fontSize: 25),
-                                  ],
-                                ),
+                          Text(
+                            _codeSent
+                                ? 'Enter 6-digit OTP'
+                                : 'Welcome to SabkeSath',
+                            textAlign: TextAlign.center,
+                            style: context.text.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
                           const SizedBox(height: 6),
                           Text(
                             _codeSent

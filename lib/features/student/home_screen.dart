@@ -103,7 +103,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       color: c.brand,
       onRefresh: () => ref.read(sabkeProvider.notifier).refreshLiveData(),
       child: ListView(
-        padding: EdgeInsets.only(bottom: state.cartCount > 0 ? 220 : 120),
+        padding: EdgeInsets.only(bottom: state.cartCount > 0 ? 210 : 102),
         children: [
           // Dynamic Time-of-Day + Seasonal Atmosphere Header
           AtmosphericHeader(
@@ -190,7 +190,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             const SizedBox(height: 2),
                             Text(
                               state.profile != null
-                                  ? '${formatTitleCase(state.profile!.hostelBlock)} · Room ${state.profile!.roomNumber}'
+                                  ? '${state.profile!.hostelBlock} · Room ${state.profile!.roomNumber}'
                                   : state.settings.appName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -1122,7 +1122,7 @@ class _HomeFavoriteCard extends ConsumerWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: AppMotion.easeOutExpo,
-          width: 144,
+          width: 132,
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: c.surface,
@@ -1178,20 +1178,15 @@ class _HomeFavoriteCard extends ConsumerWidget {
                 Text(
                   formatRupees(product.mrpPaise),
                   style: SabkeTheme.mono(context,
-                      fontSize: 13, fontWeight: FontWeight.w800),
+                      fontSize: 13.5, fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    formatVariantLabel(product.variantLabel),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      fontSize: 9.8,
-                      fontWeight: FontWeight.w600,
-                      color: c.inkMuted,
-                    ),
+                const Spacer(),
+                Text(
+                  product.variantLabel,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: c.inkMuted,
                   ),
                 ),
               ],

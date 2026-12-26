@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import '../utils/formatters.dart';
 
 enum UserRole { student, admin }
 
@@ -119,7 +118,7 @@ class UserProfile {
 
   bool get isAdmin => role == UserRole.admin;
   bool get isPhoneVerified => phoneVerified || whatsappVerified;
-  String get roomTag => '${formatTitleCase(hostelBlock)} · Room $roomNumber';
+  String get roomTag => '$hostelBlock-$roomNumber';
 
   /// Short deterministic verification code for Tap-to-Verify on WhatsApp.
   String get whatsappVerifyCode {
@@ -543,7 +542,7 @@ class OrderRecord {
   final String? notes;
   final String? originalSlotLabel;
 
-  String get roomTag => '${formatTitleCase(block)} · Room $room';
+  String get roomTag => '$block-$room';
   bool get isActive => switch (status) {
         OrderStatus.pendingVerification ||
         OrderStatus.verifiedQueued ||

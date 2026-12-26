@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../motion/app_motion.dart';
 import '../state/app_state.dart';
 import '../theme/app_tokens.dart';
-import '../widgets/sabke_widgets.dart';
 import '../../features/admin/admin_console.dart';
 import '../../features/student/catalog_screen.dart';
 import '../../features/student/checkout_screen.dart';
@@ -210,7 +209,7 @@ class _SplashScreen extends StatelessWidget {
               fit: BoxFit.contain,
             ),
             const SizedBox(height: 14),
-            const SabkeWordmark(fontSize: 22),
+            Text('SabkeSath', style: context.text.titleMedium),
             const SizedBox(height: 16),
             SizedBox(
               width: 110,

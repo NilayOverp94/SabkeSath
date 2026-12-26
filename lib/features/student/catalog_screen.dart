@@ -473,14 +473,14 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                         16,
                         4,
                         16,
-                        state.cartCount > 0 ? 220 : 120,
+                        state.cartCount > 0 ? 210 : 102,
                       ),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                        childAspectRatio: 0.72,
+                        crossAxisSpacing: 11,
+                        mainAxisSpacing: 11,
+                        childAspectRatio: 0.61,
                       ),
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
@@ -647,7 +647,7 @@ class _ProductTile extends ConsumerWidget {
                 children: [
                   ProductArtwork(
                     product: product,
-                    size: 106,
+                    size: 124,
                     expandWidth: true,
                     radius: 13,
                   ),
@@ -664,7 +664,7 @@ class _ProductTile extends ConsumerWidget {
                             color: const Color(0xFFE5E7EB), width: 0.8),
                       ),
                       child: Text(
-                        formatVariantLabel(product.variantLabel),
+                        product.variantLabel,
                         style: const TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,

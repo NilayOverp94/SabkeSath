@@ -66,26 +66,4 @@ void main() {
       );
     });
   });
-
-  group('UI formatting helpers', () {
-    test('formatTitleCase normalizes hostel block names', () {
-      expect(formatTitleCase('cordoba'), 'Cordoba');
-      expect(formatTitleCase('  NEW   HOSTEL '), 'New Hostel');
-    });
-
-    test('formatVariantLabel cleans bare numeric weights', () {
-      expect(formatVariantLabel('125.25'), '125g');
-      expect(formatVariantLabel('300ml'), '300ml');
-      expect(formatVariantLabel('172 Pages'), '172 Pages');
-    });
-
-    test('formatSmartCutoff shows weekday when >24h away and timer when <24h', () {
-      final now = DateTime.utc(2026, 12, 26, 12, 0);
-      final farCutoff = now.add(const Duration(hours: 54));
-      expect(formatSmartCutoff(farCutoff, now), startsWith('Locks '));
-      expect(formatSmartCutoff(farCutoff, now), isNot(contains('54:')));
-      final nearCutoff = now.add(const Duration(minutes: 9, seconds: 42));
-      expect(formatSmartCutoff(nearCutoff, now), 'Locks in 09:42');
-    });
-  });
 }

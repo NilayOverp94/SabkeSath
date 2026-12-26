@@ -29,7 +29,6 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   final _qrBoundaryKey = GlobalKey();
   final _notesCtrl = TextEditingController();
-  final _utrCtrl = TextEditingController();
 
   OosPreference _oosPref = OosPreference.swapSimilar;
   CheckoutIntent? _intent;
@@ -53,7 +52,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   void dispose() {
     _ticker?.cancel();
     _notesCtrl.dispose();
-    _utrCtrl.dispose();
     super.dispose();
   }
 
@@ -114,27 +112,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (bytes == null || !mounted) return;
       final msg = await saveQrBytes(bytes, intent.orderCode);
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
-            content: Text(msg),
-          ),
-        );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg)),
+      );
       if (kIsWeb) {
         _showWebLongPressModal(bytes);
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
-            content: Text(friendlyErrorMessage(e, fallback: 'Could not save QR right now.')),
-          ),
-        );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not save QR right now.'))),
+      );
     } finally {
       if (mounted) setState(() => _savingQr = false);
     }
@@ -196,18 +184,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       _error = null;
     });
     try {
-      final typedUtr = _utrCtrl.text.replaceAll(RegExp(r'\D'), '');
-      if (typedUtr.isNotEmpty && typedUtr.length != 12) {
-        setState(() => _error = 'Enter all 12 digits of your UTR, or leave it blank.');
-        return;
-      }
       final nowMs = DateTime.now().millisecondsSinceEpoch.toString();
       final autoRef = nowMs.length >= 12
           ? nowMs.substring(nowMs.length - 12)
           : nowMs.padLeft(12, '0');
       final order = await ref.read(sabkeProvider.notifier).submitOrderAsync(
             intent: intent,
-            rawUtr: typedUtr.length == 12 ? typedUtr : autoRef,
+            rawUtr: autoRef,
             oosPreference: _oosPref,
             screenshotBytes: _screenshotBytes,
             notes: _notesCtrl.text,
@@ -276,50 +259,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   ? _buildPaymentStage(state)
                   : _buildReviewStage(state)),
         ),
-        bottomNavigationBar: _buildStickyBottomBar(state),
-      ),
-    );
-  }
-
-  Widget? _buildStickyBottomBar(SabkeState state) {
-    if (_submittedOrder != null || state.cartCount == 0) return null;
-    final c = context.colors;
-    final bottomPad = MediaQuery.of(context).padding.bottom;
-    final isPayStage = _intent != null;
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPad + 12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border(top: BorderSide(color: c.border, width: 1)),
-        boxShadow: c.floatingShadow,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SabkeButton(
-            label: isPayStage
-                ? (_submitting ? 'Submitting Order…' : 'I Have Paid — Submit Order')
-                : (state.profile == null
-                    ? 'Sign in to Pay · ${formatRupees(state.cartSubtotalPaise)}'
-                    : 'Generate UPI QR · ${formatRupees(state.cartSubtotalPaise)}'),
-            icon: isPayStage
-                ? Icons.check_rounded
-                : (state.profile == null
-                    ? Icons.login_rounded
-                    : Icons.qr_code_rounded),
-            onPressed: _submitting
-                ? null
-                : (isPayStage ? _submitOrder : _lockAndProceed),
-          ),
-          if (!isPayStage) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Prepaid only · Exact UPI details shown at the payment step',
-              style: context.text.bodySmall?.copyWith(fontSize: 11),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -382,7 +321,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
-                  'Saving ~${formatRupees(estimateFeesSavedPaise(state.cartSubtotalPaise))} on this drop — ₹0 delivery, handling & small-cart fees.',
+                  'Saving ~₹40 on this drop — ₹0 delivery, handling & small-cart fees.',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -415,12 +354,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   children: [
                     Text(
                       state.profile != null
-                          ? '${formatTitleCase(state.profile!.hostelBlock)} · Floor ${state.profile!.floorNumber} · Room ${state.profile!.roomNumber}'
+                          ? '${state.profile!.hostelBlock} · Floor ${state.profile!.floorNumber} · Room ${state.profile!.roomNumber}'
                           : 'Sign in at next step to set your hostel room',
                       style: context.text.titleSmall,
                     ),
                     Text(
-                      '${state.activeSlot.label} · ${formatSmartCutoff(state.activeSlot.cutoffAt, _now)}',
+                      '${state.activeSlot.label} · Locks at ${formatIstTime(state.activeSlot.cutoffAt)}',
                       style: context.text.bodySmall,
                     ),
                   ],
@@ -505,7 +444,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 146,
+            height: 128,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: pairings.length,
@@ -560,16 +499,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        formatVariantLabel(p.variantLabel),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: c.inkMuted,
                         ),
                       ),
                       const Spacer(),
@@ -634,7 +563,24 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           const SizedBox(height: 12),
           Text(_error!, style: TextStyle(color: c.danger, fontSize: 13)),
         ],
-        const SizedBox(height: 20),
+
+        const SizedBox(height: 18),
+        SabkeButton(
+          label: state.profile == null
+              ? 'Sign in to Pay · ${formatRupees(state.cartSubtotalPaise)}'
+              : 'Generate UPI QR · ${formatRupees(state.cartSubtotalPaise)}',
+          icon: state.profile == null
+              ? Icons.login_rounded
+              : Icons.qr_code_rounded,
+          onPressed: _lockAndProceed,
+        ),
+        const SizedBox(height: 8),
+        Center(
+          child: Text(
+            'Prepaid only · Exact UPI details shown at the payment step',
+            style: context.text.bodySmall?.copyWith(fontSize: 11.5),
+          ),
+        ),
       ],
     );
   }
@@ -691,17 +637,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     bg: c.surfaceSunken,
                     fg: c.ink,
                   ),
-                  Flexible(
-                    child: Text(
-                      formatSmartCutoff(intent.cutoffAt, _now),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: SabkeTheme.mono(
-                        context,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: isUrgent ? c.amber : c.inkSecondary,
-                      ),
+                  FlipText(
+                    text: formatCountdown(rem),
+                    style: SabkeTheme.mono(
+                      context,
+                      fontSize: 14,
+                      color: isUrgent ? c.amber : c.inkSecondary,
                     ),
                   ),
                 ],
@@ -884,21 +825,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _utrCtrl,
-                keyboardType: TextInputType.number,
-                maxLength: 12,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                onChanged: (_) => setState(() => _error = null),
-                style: SabkeTheme.mono(context, fontSize: 13.5, fontWeight: FontWeight.w700),
-                decoration: const InputDecoration(
-                  counterText: '',
-                  labelText: '12-digit UTR / Ref ID (optional)',
-                  hintText: 'Helps verify your payment faster',
-                  prefixIcon: Icon(Icons.tag_rounded, size: 18),
-                ),
-              ),
-              const SizedBox(height: 10),
               PressScale(
                 onTap: _pickScreenshot,
                 child: Container(
@@ -1012,7 +938,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
           ),
         ],
-        const SizedBox(height: 20),
+
+        const SizedBox(height: 18),
+        SabkeButton(
+          label: 'I Have Paid — Submit Order',
+          icon: Icons.check_rounded,
+          onPressed: _submitOrder,
+        ),
       ],
     );
   }
@@ -1062,7 +994,7 @@ class _CartLineRow extends StatelessWidget {
               children: [
                 Text(item.product.name, style: context.text.titleSmall),
                 Text(
-                  '${formatVariantLabel(item.product.variantLabel)} · ${formatRupees(item.product.mrpPaise)}',
+                  '${item.product.variantLabel} · ${formatRupees(item.product.mrpPaise)}',
                   style: context.text.bodySmall,
                 ),
               ],

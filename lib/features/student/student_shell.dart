@@ -118,19 +118,6 @@ class _StudentShellState extends ConsumerState<StudentShell> {
         body: Stack(
           children: [
             navigationShell,
-            // Pinned opaque/translucent status-bar backdrop so scrolled cards
-            // never bleed behind the clock, signal, or battery indicators.
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: MediaQuery.of(context).padding.top,
-              child: IgnorePointer(
-                child: ColoredBox(
-                  color: c.canvas.withValues(alpha: 0.92),
-                ),
-              ),
-            ),
             // BigBasket-style unlock strip + floating emerald Cart Pill
             Positioned(
               left: 16,

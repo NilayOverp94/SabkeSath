@@ -101,10 +101,9 @@ class SabkeTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        elevation: 6,
-        backgroundColor: c.isDark ? const Color(0xFF1F2937) : const Color(0xFF111827),
-        contentTextStyle: const TextStyle(
-          color: Colors.white,
+        backgroundColor: c.ink,
+        contentTextStyle: TextStyle(
+          color: c.surface,
           fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
