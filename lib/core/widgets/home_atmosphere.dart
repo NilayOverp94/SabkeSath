@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
-import '../motion/app_motion.dart';
 import '../theme/app_tokens.dart';
 
 /// Admin-selectable seasonal atmosphere for the SabkeSath Home header.
@@ -129,7 +128,6 @@ class _AtmosphericHeaderState extends State<AtmosphericHeader>
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final reduced = AppMotion.reduced(context);
     final effective = resolveEffectiveSeason(widget.season);
     final mood = currentIstMood();
     final darkSky = AtmosphericHeader.isDarkSky(context, widget.season);
@@ -157,31 +155,24 @@ class _AtmosphericHeaderState extends State<AtmosphericHeader>
               ),
             ),
           ),
-          // Crisp 60fps ambient particle canvas (tuned for high light-mode contrast)
+          // Crisp 60fps ambient particle canvas (always runs so OEM battery saver
+          // or "remove animations" flags don't freeze snow/rain/festive themes).
           Positioned.fill(
             child: IgnorePointer(
-              child: reduced
-                  ? CustomPaint(
-                      painter: _AtmospherePainter(
-                        particles: _particles,
-                        progress: 0.25,
-                        season: effective,
-                        mood: mood,
-                        darkSky: darkSky,
-                      ),
-                    )
-                  : AnimatedBuilder(
-                      animation: _ctrl,
-                      builder: (_, _) => CustomPaint(
-                        painter: _AtmospherePainter(
-                          particles: _particles,
-                          progress: _ctrl.value,
-                          season: effective,
-                          mood: mood,
-                          darkSky: darkSky,
-                        ),
-                      ),
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _ctrl,
+                  builder: (_, _) => CustomPaint(
+                    painter: _AtmospherePainter(
+                      particles: _particles,
+                      progress: _ctrl.value,
+                      season: effective,
+                      mood: mood,
+                      darkSky: darkSky,
                     ),
+                  ),
+                ),
+              ),
             ),
           ),
           // Main header content with comfortable breathing room on web/mobile

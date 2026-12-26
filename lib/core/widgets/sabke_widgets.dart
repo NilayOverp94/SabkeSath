@@ -592,55 +592,63 @@ class MorphingCartStepper extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: expanded
-          ? Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    onRemove();
-                  },
-                  child: SizedBox(
-                    width: size - 4,
-                    height: size,
-                    child: const Icon(
-                      Icons.remove_rounded,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: FlipText(
-                      text: '$qty',
-                      style: SabkeTheme.mono(
-                        context,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              child: SizedBox(
+                width: expandedWidth - 4,
+                height: size,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onRemove();
+                      },
+                      child: SizedBox(
+                        width: size - 4,
+                        height: size,
+                        child: const Icon(
+                          Icons.remove_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    onAdd();
-                  },
-                  child: SizedBox(
-                    width: size - 4,
-                    height: size,
-                    child: const Icon(
-                      Icons.add_rounded,
-                      size: 16,
-                      color: Colors.white,
+                    Expanded(
+                      child: Center(
+                        child: FlipText(
+                          text: '$qty',
+                          style: SabkeTheme.mono(
+                            context,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        onAdd();
+                      },
+                      child: SizedBox(
+                        width: size - 4,
+                        height: size,
+                        child: const Icon(
+                          Icons.add_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             )
           : GestureDetector(
               behavior: HitTestBehavior.opaque,

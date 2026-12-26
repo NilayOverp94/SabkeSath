@@ -21,7 +21,7 @@ class FlyToCartScope extends InheritedWidget {
   }) launch;
 
   static FlyToCartScope? of(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<FlyToCartScope>();
+    return context.getInheritedWidgetOfExactType<FlyToCartScope>();
   }
 
   @override
@@ -69,7 +69,14 @@ class _FlyToCartHostState extends State<FlyToCartHost> {
 
     final hostBox = _hostKey.currentContext?.findRenderObject() as RenderBox?;
     final fromBox = fromContext.findRenderObject() as RenderBox?;
-    if (hostBox == null || fromBox == null || !fromBox.hasSize) return;
+    if (hostBox == null ||
+        fromBox == null ||
+        !hostBox.attached ||
+        !fromBox.attached ||
+        !hostBox.hasSize ||
+        !fromBox.hasSize) {
+      return;
+    }
 
     final startGlobal =
         fromBox.localToGlobal(fromBox.size.center(Offset.zero));
@@ -77,7 +84,7 @@ class _FlyToCartHostState extends State<FlyToCartHost> {
 
     final targetBox =
         widget.targetKey.currentContext?.findRenderObject() as RenderBox?;
-    final end = targetBox != null && targetBox.hasSize
+    final end = targetBox != null && targetBox.attached && targetBox.hasSize
         ? hostBox.globalToLocal(
             targetBox.localToGlobal(targetBox.size.center(Offset.zero)),
           )
@@ -189,66 +196,70 @@ class _FlyingArcTokenState extends State<_FlyingArcToken>
     final lift = math.max(90.0, (p2.dy - p0.dy).abs() * 0.35);
     final p1 = Offset((p0.dx + p2.dx) * 0.5, math.min(p0.dy, p2.dy) - lift);
 
-    return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _curved,
-        builder: (_, child) {
-          final t = _curved.value;
-          final u = 1 - t;
-          final pos = Offset(
-            u * u * p0.dx + 2 * u * t * p1.dx + t * t * p2.dx,
-            u * u * p0.dy + 2 * u * t * p1.dy + t * t * p2.dy,
-          );
-          final scale = t < 0.28
-              ? 0.85 + (t / 0.28) * 0.32
-              : 1.17 - ((t - 0.28) / 0.72) * 0.72;
-          final opacity = t > 0.82 ? ((1 - t) / 0.18).clamp(0.0, 1.0) : 1.0;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _curved,
+          builder: (_, child) {
+            final t = _curved.value;
+            final u = 1 - t;
+            final pos = Offset(
+              u * u * p0.dx + 2 * u * t * p1.dx + t * t * p2.dx,
+              u * u * p0.dy + 2 * u * t * p1.dy + t * t * p2.dy,
+            );
+            final scale = t < 0.28
+                ? 0.85 + (t / 0.28) * 0.32
+                : 1.17 - ((t - 0.28) / 0.72) * 0.72;
+            final opacity = t > 0.82 ? ((1 - t) / 0.18).clamp(0.0, 1.0) : 1.0;
 
-          return Positioned(
-            left: pos.dx - 21,
-            top: pos.dy - 21,
-            child: Opacity(
-              opacity: opacity,
-              child: Transform.rotate(
-                angle: t * 0.45,
-                child: Transform.scale(scale: scale, child: child),
+            return Align(
+              alignment: Alignment.topLeft,
+              child: Transform.translate(
+                offset: Offset(pos.dx - 21, pos.dy - 21),
+                child: Opacity(
+                  opacity: opacity,
+                  child: Transform.rotate(
+                    angle: t * 0.45,
+                    child: Transform.scale(scale: scale, child: child),
+                  ),
+                ),
               ),
+            );
+          },
+          child: Container(
+            width: 42,
+            height: 42,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: c.brand, width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: c.brand.withValues(alpha: 0.28),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-          );
-        },
-        child: Container(
-          width: 42,
-          height: 42,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: c.brand, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: c.brand.withValues(alpha: 0.28),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: ClipOval(
-            child: widget.item.imageUrl != null
-                ? CachedNetworkImage(
-                    imageUrl: widget.item.imageUrl!,
-                    memCacheWidth: 96,
-                    fit: BoxFit.contain,
-                    errorWidget: (_, _, _) => Icon(
+            child: ClipOval(
+              child: widget.item.imageUrl != null
+                  ? CachedNetworkImage(
+                      imageUrl: widget.item.imageUrl!,
+                      memCacheWidth: 96,
+                      fit: BoxFit.contain,
+                      errorWidget: (_, _, _) => Icon(
+                        Icons.shopping_bag_rounded,
+                        size: 18,
+                        color: c.brand,
+                      ),
+                    )
+                  : Icon(
                       Icons.shopping_bag_rounded,
                       size: 18,
                       color: c.brand,
                     ),
-                  )
-                : Icon(
-                    Icons.shopping_bag_rounded,
-                    size: 18,
-                    color: c.brand,
-                  ),
+            ),
           ),
         ),
       ),

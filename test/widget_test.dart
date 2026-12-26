@@ -2,8 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabkesath/core/data/seed_catalog.dart';
+import 'package:sabkesath/core/motion/fly_to_cart.dart';
 import 'package:sabkesath/core/theme/app_theme.dart';
 import 'package:sabkesath/core/utils/semantic_search.dart';
+import 'package:sabkesath/core/widgets/home_atmosphere.dart';
+import 'package:sabkesath/core/widgets/sabke_widgets.dart';
 import 'package:sabkesath/features/student/orders_and_profile.dart';
 import 'package:sabkesath/main.dart';
 
@@ -77,5 +80,79 @@ void main() {
     final under30 = SemanticCatalogSearch.filter(kSeedProducts, 'under 30');
     expect(under30.isNotEmpty, isTrue);
     expect(under30.every((p) => p.mrpPaise <= 3000), isTrue);
+  });
+
+  testWidgets('FlyToCartHost + MorphingCartStepper launch without ParentData crash or overflow', (tester) async {
+    final targetKey = GlobalKey();
+    int qty = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SabkeTheme.light(),
+        home: Scaffold(
+          body: FlyToCartHost(
+            targetKey: targetKey,
+            child: Stack(
+              children: [
+                Positioned(
+                  top: 120,
+                  left: 120,
+                  child: StatefulBuilder(
+                    builder: (context, setState) => Builder(
+                      builder: (btnCtx) => MorphingCartStepper(
+                        qty: qty,
+                        size: 34,
+                        expandedWidth: 92,
+                        onAdd: () {
+                          FlyToCartScope.of(context)?.launch(
+                            fromContext: btnCtx,
+                            product: kSeedProducts.first,
+                          );
+                          setState(() => qty += 1);
+                        },
+                        onRemove: () => setState(() => qty = (qty - 1).clamp(0, 9)),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 20,
+                  right: 20,
+                  child: SizedBox(key: targetKey, width: 120, height: 48),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(qty, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AtmosphericHeader keeps animating even when disableAnimations is true', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SabkeTheme.light(),
+        home: const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: Scaffold(
+            body: AtmosphericHeader(
+              season: SeasonTheme.winterSnow,
+              child: SizedBox(height: 120, child: Text('Header')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byType(RepaintBoundary), findsWidgets);
+    expect(find.byType(AnimatedBuilder), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 }
