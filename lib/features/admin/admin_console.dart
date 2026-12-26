@@ -14,6 +14,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/platform_export.dart';
+import '../../core/widgets/home_atmosphere.dart';
 import '../../core/widgets/sabke_widgets.dart';
 
 class AdminConsoleScreen extends ConsumerStatefulWidget {
@@ -3115,6 +3116,50 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                     label: 'Protected in Supabase Secrets',
                     bg: c.brandSoft,
                     fg: c.brand,
+                  ),
+                ],
+              ),
+              const Divider(height: 18),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('SEASONAL HEADER THEME', style: context.text.labelSmall),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Changes the live animated Home header atmosphere.',
+                    style: TextStyle(fontSize: 11.5, color: c.inkSecondary),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final theme in SeasonTheme.values)
+                        ChoiceChip(
+                          avatar: Icon(
+                            theme.icon,
+                            size: 15,
+                            color: state.seasonTheme == theme
+                                ? c.brand
+                                : c.inkSecondary,
+                          ),
+                          label: Text(
+                            theme.label,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: state.seasonTheme == theme
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: state.seasonTheme == theme
+                                  ? c.brand
+                                  : c.ink,
+                            ),
+                          ),
+                          selected: state.seasonTheme == theme,
+                          selectedColor: c.brandSoft,
+                          onSelected: (_) => ctrl.setSeasonTheme(theme),
+                        ),
+                    ],
                   ),
                 ],
               ),

@@ -12,7 +12,7 @@ class AppConfig {
   );
 
   /// Semantic version matched against GitHub Releases for in-app update banner.
-  static const String appVersion = '1.20.0';
+  static const String appVersion = '1.21.0';
 
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',

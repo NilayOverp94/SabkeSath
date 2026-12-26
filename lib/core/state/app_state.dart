@@ -15,6 +15,7 @@ import '../services/analytics_service.dart';
 import '../services/notification_service.dart';
 import '../services/supabase_repository.dart';
 import '../utils/formatters.dart';
+import '../widgets/home_atmosphere.dart';
 
 const _uuid = Uuid();
 
@@ -35,6 +36,7 @@ class SabkeState {
     this.trendingProductIds = const [],
     this.notificationsEnabled = true,
     this.funNudgesEnabled = true,
+    this.seasonTheme = SeasonTheme.auto,
     this.profile,
     this.isOnboarded = false,
     this.isInitializing = false,
@@ -63,6 +65,7 @@ class SabkeState {
   final List<String> trendingProductIds;
   final bool notificationsEnabled;
   final bool funNudgesEnabled;
+  final SeasonTheme seasonTheme;
   final int seqCounter;
 
   DeliverySlot get activeSlot =>
@@ -118,6 +121,7 @@ class SabkeState {
     List<String>? trendingProductIds,
     bool? notificationsEnabled,
     bool? funNudgesEnabled,
+    SeasonTheme? seasonTheme,
     int? seqCounter,
   }) {
     return SabkeState(
@@ -143,6 +147,7 @@ class SabkeState {
       trendingProductIds: trendingProductIds ?? this.trendingProductIds,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       funNudgesEnabled: funNudgesEnabled ?? this.funNudgesEnabled,
+      seasonTheme: seasonTheme ?? this.seasonTheme,
       seqCounter: seqCounter ?? this.seqCounter,
     );
   }
@@ -166,8 +171,18 @@ class SabkeController extends Notifier<SabkeState> {
   static const _customCartPrefKey = 'sabkesath_custom_cart_v1';
   static const _notifPrefKey = 'sabkesath_notifications_v1';
   static const _funNudgesPrefKey = 'sabkesath_fun_nudges_v1';
+  static const _seasonThemePrefKey = 'sabkesath_season_theme_v1';
   static const _savedPhonesPrefKey = 'sabkesath_saved_phones_v1';
   static const _referralPrefKey = 'sabkesath_applied_referral_v1';
+
+  Future<void> setSeasonTheme(SeasonTheme theme) async {
+    state = state.copyWith(seasonTheme: theme);
+    try {
+      final prefs =
+          ref.read(sharedPrefsProvider) ?? await SharedPreferences.getInstance();
+      await prefs.setString(_seasonThemePrefKey, theme.id);
+    } catch (_) {}
+  }
 
   List<String> getSavedPhones() {
     try {
@@ -439,6 +454,7 @@ class SabkeController extends Notifier<SabkeState> {
     final savedCustom = _readCachedCustomItems(prefs);
     final savedNotifs = prefs?.getBool(_notifPrefKey) ?? true;
     final savedFunNudges = prefs?.getBool(_funNudgesPrefKey) ?? true;
+    final savedSeason = SeasonTheme.fromId(prefs?.getString(_seasonThemePrefKey));
     NotificationService.instance.enabled = savedNotifs;
     NotificationService.instance.funNudgesEnabled = savedFunNudges;
     unawaited(NotificationService.instance.syncFunCravingNudges());
@@ -511,6 +527,7 @@ class SabkeController extends Notifier<SabkeState> {
         recentlyViewedIds: savedRecent,
         notificationsEnabled: savedNotifs,
         funNudgesEnabled: savedFunNudges,
+        seasonTheme: savedSeason,
         seqCounter: 1,
       );
     }

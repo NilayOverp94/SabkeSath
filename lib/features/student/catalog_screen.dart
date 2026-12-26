@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/data/seed_catalog.dart';
 import '../../core/models/models.dart';
 import '../../core/motion/app_motion.dart';
+import '../../core/motion/fly_to_cart.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
@@ -735,12 +736,20 @@ class _ProductTile extends ConsumerWidget {
                   ),
                   const Spacer(),
                   if (canOrder)
-                    MorphingCartStepper(
-                      qty: qty,
-                      size: 34,
-                      expandedWidth: 92,
-                      onAdd: () => ctrl.increment(product.id),
-                      onRemove: () => ctrl.decrement(product.id),
+                    Builder(
+                      builder: (btnCtx) => MorphingCartStepper(
+                        qty: qty,
+                        size: 34,
+                        expandedWidth: 92,
+                        onAdd: () {
+                          FlyToCartScope.of(context)?.launch(
+                            fromContext: btnCtx,
+                            product: product,
+                          );
+                          ctrl.increment(product.id);
+                        },
+                        onRemove: () => ctrl.decrement(product.id),
+                      ),
                     ),
                 ],
               ),

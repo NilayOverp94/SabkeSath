@@ -4,13 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/motion/app_motion.dart';
+import '../../core/motion/fly_to_cart.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/sabke_widgets.dart';
 
-class StudentShell extends ConsumerWidget {
+class StudentShell extends ConsumerStatefulWidget {
   const StudentShell({
     super.key,
     required this.navigationShell,
@@ -19,7 +20,16 @@ class StudentShell extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StudentShell> createState() => _StudentShellState();
+}
+
+class _StudentShellState extends ConsumerState<StudentShell> {
+  final _cartPillKey = GlobalKey();
+  int _arrivalTick = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final navigationShell = widget.navigationShell;
     final c = context.colors;
     final state = ref.watch(sabkeProvider);
     final idx = navigationShell.currentIndex.clamp(0, 2);
@@ -96,7 +106,14 @@ class StudentShell extends ConsumerWidget {
       },
       child: ResponsiveFrame(
       maxWidth: 480,
-      child: Scaffold(
+      child: FlyToCartHost(
+        targetKey: _cartPillKey,
+        onArrive: () {
+          if (!mounted) return;
+          HapticFeedback.lightImpact();
+          setState(() => _arrivalTick++);
+        },
+        child: Scaffold(
         backgroundColor: c.canvas,
         body: Stack(
           children: [
@@ -213,11 +230,12 @@ class StudentShell extends ConsumerWidget {
                           );
                         }),
                         PopOnChange(
-                          trigger: state.cartCount,
-                          peakScale: 1.045,
+                          trigger: state.cartCount + _arrivalTick * 1000,
+                          peakScale: 1.055,
                           child: PressScale(
                             onTap: () => context.push('/checkout'),
                             child: Container(
+                              key: _cartPillKey,
                               height: 58,
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 13),
@@ -457,6 +475,7 @@ class StudentShell extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
     ),
     );

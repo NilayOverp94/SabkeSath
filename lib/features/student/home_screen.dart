@@ -7,11 +7,13 @@ import '../../core/config/app_config.dart';
 import '../../core/data/seed_catalog.dart';
 import '../../core/models/models.dart';
 import '../../core/motion/app_motion.dart';
+import '../../core/motion/fly_to_cart.dart';
 import '../../core/services/update_checker.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/widgets/home_atmosphere.dart';
 import '../../core/widgets/sabke_widgets.dart';
 import 'product_detail_sheet.dart';
 
@@ -90,177 +92,296 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .where((p) => p.isAvailableForSlot(slot))
         .toList();
 
-    return SafeArea(
-      child: RefreshIndicator(
-        color: c.brand,
-        onRefresh: () => ref.read(sabkeProvider.notifier).refreshLiveData(),
-        child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          12,
-          16,
-          state.cartCount > 0 ? 210 : 102,
-        ),
+    final darkSky = AtmosphericHeader.isDarkSky(context, state.seasonTheme);
+    final (seasonLabel, seasonIcon) =
+        AtmosphericHeader.badgeFor(state.seasonTheme);
+    final headerInk = darkSky ? Colors.white : c.ink;
+    final headerEyebrow =
+        darkSky ? const Color(0xFF4ADE80) : c.brand;
+
+    return RefreshIndicator(
+      color: c.brand,
+      onRefresh: () => ref.read(sabkeProvider.notifier).refreshLiveData(),
+      child: ListView(
+        padding: EdgeInsets.only(bottom: state.cartCount > 0 ? 210 : 102),
         children: [
-          // Top delivery address & utility header
-          StaggerReveal(
-            index: 0,
-            child: Row(
+          // Dynamic Time-of-Day + Seasonal Atmosphere Header
+          AtmosphericHeader(
+            season: state.seasonTheme,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                StaggerReveal(
+                  index: 0,
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          Text(
-                            'DROP TO ROOM',
-                            style: context.text.labelSmall?.copyWith(
-                              fontSize: 9.5,
-                              color: c.brand,
-                              letterSpacing: 0.7,
-                            ),
-                          ),
-                          if (AppConfig.isDemoMode) ...[
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 5, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: c.amberSoft,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                'DEMO',
-                                style: TextStyle(
-                                  fontSize: 8.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: c.amber,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  'DROP TO ROOM',
+                                  style: context.text.labelSmall?.copyWith(
+                                    fontSize: 9.5,
+                                    color: headerEyebrow,
+                                    letterSpacing: 0.7,
+                                  ),
                                 ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: darkSky
+                                        ? Colors.white.withValues(alpha: 0.14)
+                                        : Colors.white.withValues(alpha: 0.78),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: darkSky
+                                          ? Colors.white.withValues(alpha: 0.2)
+                                          : c.brand.withValues(alpha: 0.18),
+                                      width: 0.8,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        seasonIcon,
+                                        size: 10.5,
+                                        color: darkSky ? Colors.white : c.brand,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        seasonLabel,
+                                        style: TextStyle(
+                                          fontSize: 9.2,
+                                          fontWeight: FontWeight.w800,
+                                          color: darkSky ? Colors.white : c.brand,
+                                          letterSpacing: 0.1,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (AppConfig.isDemoMode)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 5, vertical: 1),
+                                    decoration: BoxDecoration(
+                                      color: c.amberSoft,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      'DEMO',
+                                      style: TextStyle(
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: c.amber,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              state.profile != null
+                                  ? '${state.profile!.hostelBlock} · Room ${state.profile!.roomNumber}'
+                                  : state.settings.appName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.titleMedium?.copyWith(
+                                height: 1.15,
+                                color: headerInk,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ],
-                        ],
+                        ),
                       ),
-                      const SizedBox(height: 1),
-                      Text(
-                        state.profile != null
-                            ? '${state.profile!.hostelBlock} · Room ${state.profile!.roomNumber}'
-                            : state.settings.appName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.text.titleMedium?.copyWith(height: 1.15),
+                      const SizedBox(width: 8),
+                      if (state.profile == null) ...[
+                        PressScale(
+                          onTap: () => context.push('/login'),
+                          child: Container(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: darkSky
+                                  ? Colors.white.withValues(alpha: 0.15)
+                                  : c.surface,
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(
+                                color: darkSky
+                                    ? Colors.white.withValues(alpha: 0.28)
+                                    : c.borderStrong,
+                                width: 1,
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                'Sign in',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: headerInk,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ] else if (state.profile?.isAdmin == true) ...[
+                        PressScale(
+                          onTap: () => ref
+                              .read(sabkeProvider.notifier)
+                              .setAdminViewMode(true),
+                          child: Container(
+                            height: 38,
+                            padding: const EdgeInsets.symmetric(horizontal: 11),
+                            decoration: BoxDecoration(
+                              color: darkSky ? Colors.white : c.ink,
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.shield_outlined,
+                                  size: 15,
+                                  color: darkSky
+                                      ? const Color(0xFF111827)
+                                      : c.surface,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Admin',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: darkSky
+                                        ? const Color(0xFF111827)
+                                        : c.surface,
+                                  ),
+                                ),
+                                if (state.pendingVerifyCount > 0) ...[
+                                  const SizedBox(width: 5),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 5, vertical: 1),
+                                    decoration: BoxDecoration(
+                                      color: c.amberFill,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      '${state.pendingVerifyCount}',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      PressScale(
+                        onTap: () => context.push('/profile'),
+                        child: Tooltip(
+                          message: 'Profile & Settings',
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: darkSky
+                                  ? Colors.white.withValues(alpha: 0.16)
+                                  : c.surface,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: darkSky
+                                    ? Colors.white.withValues(alpha: 0.25)
+                                    : c.border,
+                                width: 1,
+                              ),
+                              boxShadow: c.cardShadow,
+                            ),
+                            child: Center(
+                              child: state.profile != null &&
+                                      state.profile!.fullName.trim().isNotEmpty
+                                  ? Text(
+                                      state.profile!.fullName
+                                          .trim()[0]
+                                          .toUpperCase(),
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: headerEyebrow,
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.person_outline_rounded,
+                                      size: 20,
+                                      color: headerInk,
+                                    ),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                if (state.profile == null) ...[
-                  PressScale(
-                    onTap: () => context.push('/login'),
+
+                const SizedBox(height: 14),
+
+                // Instant quick-commerce search trigger pill tucked cleanly inside the sky
+                StaggerReveal(
+                  index: 1,
+                  child: PressScale(
+                    scale: 0.985,
+                    onTap: () => context.go('/catalog'),
                     child: Container(
-                      height: 36,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
                         color: c.surface,
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(color: c.borderStrong, width: 1),
-                      ),
-                      child: Center(
-                        child: Text(
-                          'Sign in',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.ink,
-                          ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: darkSky
+                              ? Colors.white.withValues(alpha: 0.22)
+                              : c.border,
+                          width: 1,
                         ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ] else if (state.profile?.isAdmin == true) ...[
-                  PressScale(
-                    onTap: () => ref
-                        .read(sabkeProvider.notifier)
-                        .setAdminViewMode(true),
-                    child: Container(
-                      height: 38,
-                      padding: const EdgeInsets.symmetric(horizontal: 11),
-                      decoration: BoxDecoration(
-                        color: c.ink,
-                        borderRadius: BorderRadius.circular(11),
+                        boxShadow: c.floatingShadow,
                       ),
                       child: Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.shield_outlined,
-                              size: 15, color: c.surface),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Admin',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: c.surface,
+                          Icon(Icons.search_rounded, size: 20, color: c.inkMuted),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: CyclingSearchHint(
+                              hints: const [
+                                'Search "spicy chips"...',
+                                'Search "midnight maggi"...',
+                                'Search "cold coffee"...',
+                                'Search "under ₹30"...',
+                                'Search "all nighter"...',
+                              ],
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                                color: c.inkMuted,
+                              ),
                             ),
                           ),
-                          if (state.pendingVerifyCount > 0) ...[
-                            const SizedBox(width: 5),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 5, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: c.amberFill,
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                              child: Text(
-                                '${state.pendingVerifyCount}',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                PressScale(
-                  onTap: () => context.push('/profile'),
-                  child: Tooltip(
-                    message: 'Profile & Settings',
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: c.surface,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: c.border, width: 1),
-                        boxShadow: c.cardShadow,
-                      ),
-                      child: Center(
-                        child: state.profile != null &&
-                                state.profile!.fullName.trim().isNotEmpty
-                            ? Text(
-                                state.profile!.fullName
-                                    .trim()[0]
-                                    .toUpperCase(),
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: c.brand,
-                                ),
-                              )
-                            : Icon(
-                                Icons.person_outline_rounded,
-                                size: 20,
-                                color: c.ink,
-                              ),
                       ),
                     ),
                   ),
@@ -269,96 +390,63 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
 
-          const SizedBox(height: 14),
-
-          if (_update != null && !_dismissedUpdate) ...[
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-              decoration: BoxDecoration(
-                color: c.brandSoft,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: c.brand.withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.system_update_rounded, size: 20, color: c.brand),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_update != null && !_dismissedUpdate) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 13, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: c.brandSoft,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: c.brand.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
                       children: [
-                        Text(
-                          'Update available · ${_update!.tagName}',
-                          style: context.text.titleSmall?.copyWith(color: c.brand),
-                        ),
-                        Text(
-                          'Tap to download latest APK',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: c.brand.withValues(alpha: 0.85),
+                        Icon(Icons.system_update_rounded,
+                            size: 20, color: c.brand),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Update available · ${_update!.tagName}',
+                                style: context.text.titleSmall
+                                    ?.copyWith(color: c.brand),
+                              ),
+                              Text(
+                                'Tap to download latest APK',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: c.brand.withValues(alpha: 0.85),
+                                ),
+                              ),
+                            ],
                           ),
+                        ),
+                        TextButton(
+                          onPressed: () => launchUrl(
+                            Uri.parse(_update!.downloadUrl),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                          child: const Text('Update'),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(Icons.close_rounded,
+                              size: 17, color: c.brand),
+                          onPressed: () =>
+                              setState(() => _dismissedUpdate = true),
                         ),
                       ],
                     ),
                   ),
-                  TextButton(
-                    onPressed: () => launchUrl(
-                      Uri.parse(_update!.downloadUrl),
-                      mode: LaunchMode.externalApplication,
-                    ),
-                    child: const Text('Update'),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.close_rounded, size: 17, color: c.brand),
-                    onPressed: () => setState(() => _dismissedUpdate = true),
-                  ),
                 ],
-              ),
-            ),
-          ],
-
-          // Instant quick-commerce search trigger pill
-          StaggerReveal(
-            index: 1,
-            child: PressScale(
-              scale: 0.985,
-              onTap: () => context.go('/catalog'),
-              child: Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: c.border, width: 1),
-                  boxShadow: c.cardShadow,
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.search_rounded, size: 20, color: c.inkMuted),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: CyclingSearchHint(
-                        hints: const [
-                          'Search "spicy chips"...',
-                          'Search "midnight maggi"...',
-                          'Search "cold coffee"...',
-                          'Search "under ₹30"...',
-                          'Search "all nighter"...',
-                        ],
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                          color: c.inkMuted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
 
           const SizedBox(height: 14),
 
@@ -686,6 +774,71 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
 
+          // Blinkit-style Bestsellers 2x2 Product Collage Grid
+          Builder(builder: (context) {
+            final collageCats = kCategories
+                .map((cat) {
+                  final items = state.products
+                      .where((p) =>
+                          p.categorySlug == cat.slug && p.isAvailableForSlot(slot))
+                      .toList();
+                  return (cat.slug, cat.shortLabel, items);
+                })
+                .where((entry) => entry.$3.isNotEmpty)
+                .toList();
+            if (collageCats.isEmpty) return const SizedBox.shrink();
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Text('Bestsellers', style: context.text.titleMedium),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () => context.go('/catalog'),
+                      child: Text(
+                        'See all',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: c.brand,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 11),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final cols = constraints.maxWidth < 330 ? 2 : 3;
+                    final spacing = 10.0;
+                    final cardW =
+                        (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                    return Wrap(
+                      spacing: spacing,
+                      runSpacing: 12,
+                      children: [
+                        for (final (slug, label, items) in collageCats.take(6))
+                          SizedBox(
+                            width: cardW,
+                            child: _CategoryCollageCard(
+                              slug: slug,
+                              label: label,
+                              products: items,
+                              onTap: () =>
+                                  context.go('/catalog?cat=$slug'),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            );
+          }),
+
           // Trending in your hostel — strictly backed by real verified/delivered orders.
           // Stays completely hidden when there are no real orders yet.
           Builder(builder: (context) {
@@ -816,9 +969,134 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ],
-
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Blinkit-inspired 2×2 real product photo collage tile with floating `+N more` pill.
+class _CategoryCollageCard extends StatelessWidget {
+  const _CategoryCollageCard({
+    required this.slug,
+    required this.label,
+    required this.products,
+    required this.onTap,
+  });
+
+  final String slug;
+  final String label;
+  final List<Product> products;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final shown = products.take(4).toList();
+    final extra = products.length - shown.length;
+
+    return PressScale(
+      scale: 0.95,
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: c.border, width: 1),
+                  boxShadow: c.cardShadow,
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: _miniTile(context, shown, 0)),
+                        const SizedBox(width: 4),
+                        Expanded(child: _miniTile(context, shown, 1)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Expanded(child: _miniTile(context, shown, 2)),
+                        const SizedBox(width: 4),
+                        Expanded(child: _miniTile(context, shown, 3)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (extra > 0)
+                Positioned(
+                  bottom: -8,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: c.borderStrong, width: 0.8),
+                      boxShadow: c.cardShadow,
+                    ),
+                    child: Text(
+                      '+$extra more',
+                      style: TextStyle(
+                        fontSize: 9.2,
+                        fontWeight: FontWeight.w800,
+                        color: c.inkSecondary,
+                        letterSpacing: -0.1,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: c.ink,
+              letterSpacing: -0.1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniTile(BuildContext context, List<Product> shown, int idx) {
+    final c = context.colors;
+    return AspectRatio(
+      aspectRatio: 1,
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.isDark ? c.surfaceSunken : const Color(0xFFF6F7F9),
+          borderRadius: BorderRadius.circular(10),
         ),
+        clipBehavior: Clip.antiAlias,
+        child: idx < shown.length
+            ? ProductArtwork(
+                product: shown[idx],
+                size: 46,
+                expandWidth: true,
+                radius: 10,
+              )
+            : const SizedBox.shrink(),
       ),
     );
   }
@@ -865,12 +1143,20 @@ class _HomeFavoriteCard extends ConsumerWidget {
                 Positioned(
                   bottom: 5,
                   right: 5,
-                  child: MorphingCartStepper(
-                    qty: qty,
-                    size: 32,
-                    expandedWidth: 88,
-                    onAdd: () => ctrl.increment(product.id),
-                    onRemove: () => ctrl.decrement(product.id),
+                  child: Builder(
+                    builder: (btnCtx) => MorphingCartStepper(
+                      qty: qty,
+                      size: 32,
+                      expandedWidth: 88,
+                      onAdd: () {
+                        FlyToCartScope.of(context)?.launch(
+                          fromContext: btnCtx,
+                          product: product,
+                        );
+                        ctrl.increment(product.id);
+                      },
+                      onRemove: () => ctrl.decrement(product.id),
+                    ),
                   ),
                 ),
               ],
