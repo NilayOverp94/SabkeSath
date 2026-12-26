@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Get SabkeSath — Android App &amp; Web App</title>
+  <meta name="description" content="Order hostel snacks, drinks, and daily essentials at exact MRP for scheduled room drops. Download the Android APK or open the Web App on iPhone." />
+  <meta name="theme-color" content="#0C831F" />
+  <meta property="og:title" content="SabkeSath — Hostel Essentials at Exact MRP" />
+  <meta property="og:description" content="Zero delivery or small-cart fees. Scheduled room drops. Android APK + iPhone Web App." />
+  <meta property="og:image" content="https://nilayoverp94.github.io/SabkeSath/icons/Icon-512.png" />
+  <meta property="og:url" content="https://nilayoverp94.github.io/SabkeSath/get.html" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <style>
+    :root {
+      --canvas: #F4F5F7;
+      --surface: #FFFFFF;
+      --surface-soft: #F9FAFB;
+      --ink: #111827;
+      --ink-secondary: #4B5563;
+      --ink-muted: #6B7280;
+      --brand: #0C831F;
+      --brand-dark: #096818;
+      --brand-soft: #E8F5EA;
+      --border: #E5E7EB;
+      --shadow: 0 4px 18px rgba(17, 24, 39, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --canvas: #0B0E11;
+        --surface: #14191F;
+        --surface-soft: #1B222A;
+        --ink: #F3F4F6;
+        --ink-secondary: #CBD5E1;
+        --ink-muted: #94A3B8;
+        --brand: #18A330;
+        --brand-dark: #148A28;
+        --brand-soft: rgba(24, 163, 48, 0.16);
+        --border: #252E38;
+        --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--canvas);
+      color: var(--ink);
+      line-height: 1.5;
+      padding: 28px 16px 48px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .hero {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .logo {
+      width: 72px;
+      height: 72px;
+      object-fit: contain;
+      margin: 0 auto 12px;
+      display: block;
+    }
+    .wordmark {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 0;
+    }
+    .wordmark span { color: var(--brand); }
+    .tagline {
+      margin: 6px 0 14px;
+      font-size: 15.5px;
+      color: var(--ink-secondary);
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+    .pill {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--brand);
+      background: var(--brand-soft);
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+    .cards {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      transition: border-color 0.2s ease;
+    }
+    .card.primary {
+      border-color: var(--brand);
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--brand);
+      background: var(--brand-soft);
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      display: none;
+    }
+    .card.primary .badge {
+      display: inline-block;
+    }
+    .card-sub {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      margin: 0 0 14px;
+    }
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--brand);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover { background: var(--brand-dark); }
+    .btn-secondary {
+      background: var(--surface-soft);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--brand); }
+    .note {
+      margin: 10px 0 0;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+    .steps {
+      margin: 12px 0 0;
+      padding: 10px 12px 10px 26px;
+      background: var(--surface-soft);
+      border-radius: 12px;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+    .steps li { margin-bottom: 4px; }
+    .steps li:last-child { margin-bottom: 0; }
+    .meta {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--ink-muted);
+      text-align: center;
+    }
+    .qr-card {
+      display: none;
+      align-items: center;
+      gap: 16px;
+    }
+    .qr-card.visible {
+      display: flex;
+    }
+    .qr-card img {
+      width: 96px;
+      height: 96px;
+      border-radius: 10px;
+      background: #FFFFFF;
+      padding: 6px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .slots {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      text-align: center;
+    }
+    .slots-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+    .slots-times {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .slots-note {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 3px;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 22px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.7;
+    }
+    .footer a {
+      color: var(--brand);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .footer a:hover { text-decoration: underline; }
+    @media (max-width: 400px) {
+      .qr-card.visible { flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <img class="logo" src="icons/logo_splash.png" alt="SabkeSath logo" />
+      <h1 class="wordmark">Sabke<span>Sath</span></h1>
+      <p class="tagline">Hostel essentials at <strong>exact printed MRP</strong>. Zero extra fees.</p>
+      <div class="pills">
+        <span class="pill">₹0 Delivery Fee</span>
+        <span class="pill">No Small-Cart Charge</span>
+        <span class="pill">Room Drop</span>
+      </div>
+    </header>
+
+    <section class="cards" id="cards">
+      <article class="card" id="android-card">
+        <div class="card-head">
+          <h2 class="card-title">Android App (APK)</h2>
+          <span class="badge">Recommended</span>
+        </div>
+        <p class="card-sub">Fastest experience with live order tracking, notifications &amp; automatic update checks.</p>
+        <a
+          class="btn btn-primary"
+          id="apk-btn"
+          href="https://github.com/NilayOverp94/SabkeSath/releases/download/v1.22/SabkeSath.v1.22.apk"
+          rel="noopener"
+        >Download Latest APK</a>
+        <div class="meta" id="apk-meta">Latest release · Direct from GitHub · ~21.5 MB</div>
+        <p class="note">
+          First-time install tip: if Android shows a warning for apps outside Play Store, tap <strong>More details → Install anyway</strong> (only needed once).
+        </p>
+      </article>
+
+      <article class="card" id="web-card">
+        <div class="card-head">
+          <h2 class="card-title">iPhone &amp; Web App</h2>
+          <span class="badge">Recommended</span>
+        </div>
+        <p class="card-sub">Zero install required — works smoothly on iPhone Safari, Android Chrome, and laptops.</p>
+        <a class="btn btn-secondary" id="web-btn" href="./">Open Web App</a>
+        <ol class="steps">
+          <li>Open in <strong>Safari</strong> (iPhone) or <strong>Chrome</strong>.</li>
+          <li>Tap the <strong>Share</strong> icon (or menu <strong>⋮</strong>).</li>
+          <li>Choose <strong>Add to Home Screen</strong> for an app icon.</li>
+        </ol>
+      </article>
+
+      <article class="card qr-card" id="qr-card">
+        <img src="icons/qr_get.png" alt="QR code to open SabkeSath on your phone" />
+        <div>
+          <h2 class="card-title" style="margin-bottom:4px;">Open on your phone</h2>
+          <p class="card-sub" style="margin:0;">Scan with your phone camera to grab the Android APK or pin the Web App.</p>
+        </div>
+      </article>
+    </section>
+
+    <div class="slots">
+      <div class="slots-label">Typical Hostel Drop Slots (IST)</div>
+      <div class="slots-times">6 PM · 7 PM · 9 PM · 11:30 PM</div>
+      <div class="slots-note">Check the app for live open slots before ordering.</div>
+    </div>
+
+    <footer class="footer">
+      <div>
+        <a href="https://github.com/NilayOverp94/SabkeSath/releases/latest" rel="noopener">All Releases</a>
+        ·
+        <a href="privacy.html">Privacy Policy</a>
+      </div>
+      <div>
+        Need help?
+        <a href="mailto:nilayraj713@gmail.com">nilayraj713@gmail.com</a>
+        ·
+        <a href="mailto:somyamoonat22@gmail.com">somyamoonat22@gmail.com</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var ua = navigator.userAgent || "";
+      var isAndroid = /Android/i.test(ua);
+      var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+      var cards = document.getElementById("cards");
+      var androidCard = document.getElementById("android-card");
+      var webCard = document.getElementById("web-card");
+      var qrCard = document.getElementById("qr-card");
+      var apkBtn = document.getElementById("apk-btn");
+      var webBtn = document.getElementById("web-btn");
+      var apkMeta = document.getElementById("apk-meta");
+
+      if (isIOS) {
+        webCard.classList.add("primary");
+        webBtn.className = "btn btn-primary";
+        apkBtn.className = "btn btn-secondary";
+        cards.insertBefore(webCard, androidCard);
+      } else if (isAndroid) {
+        androidCard.classList.add("primary");
+      } else {
+        webCard.classList.add("primary");
+        qrCard.classList.add("visible");
+      }
+
+      // Dynamically point the Android button to the newest GitHub Release APK
+      fetch("https://api.github.com/repos/NilayOverp94/SabkeSath/releases/latest")
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (data) {
+          if (!data || !Array.isArray(data.assets)) return;
+          var apk = data.assets.find(function (a) {
+            return typeof a.name === "string" && a.name.toLowerCase().endsWith(".apk");
+          });
+          if (!apk || !apk.browser_download_url) return;
+          apkBtn.href = apk.browser_download_url;
+          var tag = data.tag_name ? " (" + data.tag_name + ")" : "";
+          apkBtn.textContent = "Download Latest APK" + tag;
+          var mb = apk.size ? (apk.size / (1024 * 1024)).toFixed(1) + " MB" : "";
+          var parts = ["Direct from GitHub"];
+          if (data.tag_name) parts.unshift(data.tag_name);
+          if (mb) parts.push(mb);
+          apkMeta.textContent = parts.join(" · ");
+        })
+        .catch(function () {
+          // Keep the static fallback URL silently.
+        });
+    })();
+  </script>
+</body>
+</html>
