@@ -26,6 +26,36 @@ class AdminConsoleScreen extends ConsumerStatefulWidget {
 
 class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
   int _tab = 0;
+  bool _refreshing = false;
+
+  Future<void> _manualRefresh() async {
+    if (_refreshing) return;
+    HapticFeedback.lightImpact();
+    setState(() => _refreshing = true);
+    try {
+      await ref.read(sabkeProvider.notifier).refreshLiveData();
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  Widget _brandLogo({double size = 34}) {
+    final c = context.colors;
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: c.isDark ? const Color(0xFF1A222B) : const Color(0xFFF3F6F4),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: c.border, width: 1),
+      ),
+      child: Image.asset(
+        'assets/logo_mark.png',
+        fit: BoxFit.contain,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,9 +72,7 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
 
     final isDesktop = MediaQuery.of(context).size.width >= 900;
     final bodyView = AnimatedSwitcher(
-      duration: AppMotion.reduced(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 240),
       switchInCurve: AppMotion.easeOutExpo,
       child: switch (_tab) {
         0 => _OverviewTab(
@@ -62,9 +90,8 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
         backgroundColor: c.canvas,
         body: Row(
           children: [
-            // Full-width Admin Web Desktop Sidebar Cockpit (O)
             Container(
-              width: 240,
+              width: 246,
               decoration: BoxDecoration(
                 color: c.surface,
                 border: Border(right: BorderSide(color: c.border)),
@@ -74,31 +101,51 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+                      padding: const EdgeInsets.fromLTRB(18, 18, 14, 14),
                       child: Row(
                         children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: c.ink,
-                              borderRadius: BorderRadius.circular(11),
-                            ),
-                            child: Center(
-                              child: Icon(Icons.shield_outlined,
-                                  size: 18, color: c.surface),
-                            ),
-                          ),
+                          _brandLogo(size: 38),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('SabkeSath',
-                                    style: context.text.titleMedium),
-                                Text('Desktop Admin',
-                                    style: context.text.bodySmall),
+                                Text(
+                                  'SabkeSath',
+                                  style: context.text.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  'Admin Cockpit',
+                                  style: context.text.bodySmall?.copyWith(
+                                    fontSize: 11.5,
+                                    color: c.brand,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ],
+                            ),
+                          ),
+                          PressScale(
+                            onTap: _manualRefresh,
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: c.surfaceSunken,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: _refreshing
+                                  ? Padding(
+                                      padding: const EdgeInsets.all(8),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: c.brand,
+                                      ),
+                                    )
+                                  : Icon(Icons.refresh_rounded,
+                                      size: 17, color: c.ink),
                             ),
                           ),
                         ],
@@ -111,8 +158,13 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 3),
                         child: PressScale(
-                          onTap: () => setState(() => _tab = i),
-                          child: Container(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _tab = i);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: AppMotion.easeOutExpo,
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 11),
                             decoration: BoxDecoration(
@@ -120,14 +172,18 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
                                   ? c.brandSoft
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: _tab == i
+                                    ? c.brand.withValues(alpha: 0.22)
+                                    : Colors.transparent,
+                              ),
                             ),
                             child: Row(
                               children: [
                                 Icon(
                                   _tab == i ? tabs[i].$1 : tabs[i].$2,
                                   size: 20,
-                                  color:
-                                      _tab == i ? c.brand : c.inkSecondary,
+                                  color: _tab == i ? c.brand : c.inkSecondary,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -138,25 +194,28 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
                                       fontWeight: _tab == i
                                           ? FontWeight.w800
                                           : FontWeight.w600,
-                                      color:
-                                          _tab == i ? c.brand : c.ink,
+                                      color: _tab == i ? c.brand : c.ink,
                                     ),
                                   ),
                                 ),
                                 if (tabs[i].$4 > 0)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 7, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: c.amberFill,
-                                      borderRadius: BorderRadius.circular(99),
-                                    ),
-                                    child: Text(
-                                      '${tabs[i].$4}',
-                                      style: const TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.white,
+                                  PopOnChange(
+                                    trigger: tabs[i].$4,
+                                    peakScale: 1.18,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: c.amberFill,
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        '${tabs[i].$4}',
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -215,6 +274,8 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
       );
     }
 
+    final navBottom = MediaQuery.of(context).padding.bottom + 10;
+
     return ResponsiveFrame(
       maxWidth: _tab == 3 ? 920 : 540,
       child: Scaffold(
@@ -223,7 +284,7 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
           automaticallyImplyLeading: false,
           backgroundColor: c.surface,
           surfaceTintColor: Colors.transparent,
-          toolbarHeight: 62,
+          toolbarHeight: 64,
           titleSpacing: 16,
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
@@ -231,18 +292,7 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
           ),
           title: Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: c.ink,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Center(
-                  child: Icon(Icons.shield_outlined,
-                      size: 18, color: c.surface),
-                ),
-              ),
+              _brandLogo(size: 36),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -252,25 +302,61 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
                       'Admin Console',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.text.titleMedium?.copyWith(height: 1.1),
+                      style: context.text.titleMedium?.copyWith(
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                    Text(
-                      state.settings.appName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.bodySmall?.copyWith(fontSize: 11),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        BreathingDot(color: c.brand, size: 5.5, active: true),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            state.settings.appName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.bodySmall?.copyWith(
+                              fontSize: 11,
+                              color: c.brand,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              // Instant Admin <-> Shop mode toggle
+              const SizedBox(width: 6),
               _ModeTogglePill(
                 onSelectShop: () {
                   HapticFeedback.selectionClick();
                   ref.read(sabkeProvider.notifier).setAdminViewMode(false);
                   context.go('/home');
                 },
+              ),
+              const SizedBox(width: 6),
+              PressScale(
+                onTap: _manualRefresh,
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: c.surfaceSunken,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: _refreshing
+                      ? Padding(
+                          padding: const EdgeInsets.all(9),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: c.brand,
+                          ),
+                        )
+                      : Icon(Icons.refresh_rounded, size: 17, color: c.ink),
+                ),
               ),
               const SizedBox(width: 6),
               PressScale(
@@ -294,61 +380,120 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
             ],
           ),
         ),
-        body: bodyView,
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: c.surface,
-            border: Border(top: BorderSide(color: c.border)),
-            boxShadow: c.isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 16,
-                      offset: const Offset(0, -4),
-                    ),
-                  ],
-          ),
-          child: SafeArea(
-            top: false,
-            child: SizedBox(
-              height: 66,
-              child: Row(
+        body: Stack(
+          children: [
+            bodyView,
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: navBottom,
+              child: _AdminFloatingNavCapsule(
+                tabs: tabs,
+                currentIndex: _tab,
+                onSelect: (i) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _tab = i);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AdminFloatingNavCapsule extends StatelessWidget {
+  const _AdminFloatingNavCapsule({
+    required this.tabs,
+    required this.currentIndex,
+    required this.onSelect,
+  });
+
+  final List<(IconData, IconData, String, int)> tabs;
+  final int currentIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: c.isDark ? c.borderStrong : const Color(0xFFE5E9EC),
+          width: 1,
+        ),
+        boxShadow: c.isDark
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ]
+            : [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.09),
+                  blurRadius: 22,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tabWidth = constraints.maxWidth / tabs.length;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 280),
+                curve: AppMotion.easeOutExpo,
+                left: currentIndex * tabWidth,
+                top: 0,
+                bottom: 0,
+                width: tabWidth,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: c.brandSoft,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              Row(
                 children: [
                   for (var i = 0; i < tabs.length; i++)
                     Expanded(
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setState(() => _tab = i);
-                        },
+                        onTap: () => onSelect(i),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              curve: AppMotion.easeOutExpo,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: i == _tab
-                                    ? c.brandSoft
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Icon(
-                                    i == _tab ? tabs[i].$1 : tabs[i].$2,
-                                    size: 21,
-                                    color: i == _tab ? c.brand : c.inkMuted,
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                AnimatedScale(
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: AppMotion.easeOutExpo,
+                                  scale: i == currentIndex ? 1.08 : 1.0,
+                                  child: Icon(
+                                    i == currentIndex ? tabs[i].$1 : tabs[i].$2,
+                                    size: 20,
+                                    color: i == currentIndex
+                                        ? c.brand
+                                        : c.inkMuted,
                                   ),
-                                  if (tabs[i].$4 > 0)
-                                    Positioned(
-                                      right: -9,
-                                      top: -5,
+                                ),
+                                if (tabs[i].$4 > 0)
+                                  Positioned(
+                                    right: -10,
+                                    top: -5,
+                                    child: PopOnChange(
+                                      trigger: tabs[i].$4,
+                                      peakScale: 1.25,
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 5, vertical: 1),
@@ -356,29 +501,35 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
                                           color: c.amberFill,
                                           borderRadius:
                                               BorderRadius.circular(99),
+                                          border: Border.all(
+                                            color: c.surface,
+                                            width: 1.5,
+                                          ),
                                         ),
                                         child: Text(
                                           '${tabs[i].$4}',
                                           style: const TextStyle(
-                                            fontSize: 9.5,
+                                            fontSize: 9,
                                             fontWeight: FontWeight.w800,
                                             color: Colors.white,
                                           ),
                                         ),
                                       ),
                                     ),
-                                ],
-                              ),
+                                  ),
+                              ],
                             ),
-                            const SizedBox(height: 3),
+                            const SizedBox(height: 2),
                             Text(
                               tabs[i].$3,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: i == _tab
+                                fontSize: 10.2,
+                                fontWeight: i == currentIndex
                                     ? FontWeight.w800
                                     : FontWeight.w600,
-                                color: i == _tab ? c.ink : c.inkMuted,
+                                color: i == currentIndex ? c.brand : c.inkMuted,
                               ),
                             ),
                           ],
@@ -387,9 +538,9 @@ class _AdminConsoleScreenState extends ConsumerState<AdminConsoleScreen> {
                     ),
                 ],
               ),
-            ),
-          ),
-        ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -405,50 +556,35 @@ class _ModeTogglePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      height: 34,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: c.surfaceSunken,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: c.border, width: 1),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: c.ink,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              'Admin',
+    return PressScale(
+      scale: 0.94,
+      onTap: onSelectShop,
+      child: Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: c.brandSoft,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: c.brand.withValues(alpha: 0.25),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.storefront_rounded, size: 14, color: c.brand),
+            const SizedBox(width: 4),
+            Text(
+              'Shop',
               style: TextStyle(
                 fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: c.surface,
+                fontWeight: FontWeight.w800,
+                color: c.brand,
               ),
             ),
-          ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onSelectShop,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              alignment: Alignment.center,
-              child: Text(
-                'Shop',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: c.inkSecondary,
-                ),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -930,224 +1066,283 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
       };
     }).toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
-        // Slot Switcher Chips
-        SizedBox(
-          height: 36,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (final s in state.slots)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: PressScale(
-                    onTap: () => ctrl.selectSlot(s.id),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 13),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: s.id == slot.id ? c.ink : c.surface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: s.id == slot.id ? c.ink : c.border,
+    return RefreshIndicator(
+      color: c.brand,
+      onRefresh: ctrl.refreshLiveData,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          MediaQuery.of(context).size.width >= 900 ? 36 : 108,
+        ),
+        children: [
+          // Live IST Slot Switcher Chips (synced with Home!)
+          SizedBox(
+            height: 38,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final s in state.slots)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: PressScale(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        ctrl.selectSlot(s.id);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        curve: AppMotion.easeOutExpo,
+                        padding: const EdgeInsets.symmetric(horizontal: 13),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: s.id == slot.id ? c.ink : c.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: s.id == slot.id ? c.ink : c.border,
+                          ),
+                          boxShadow: s.id == slot.id ? c.cardShadow : null,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6.5,
+                              height: 6.5,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: s.status == SlotStatus.open
+                                    ? const Color(0xFF22C55E)
+                                    : (s.id == slot.id
+                                        ? c.surface.withValues(alpha: 0.45)
+                                        : c.inkMuted.withValues(alpha: 0.45)),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              formatIstTime(s.dropAt),
+                              style: SabkeTheme.mono(
+                                context,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: s.id == slot.id ? c.surface : c.ink,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            s.code,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: s.id == slot.id ? c.surface : c.ink,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            s.status.name.toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: s.id == slot.id
-                                  ? c.surface.withValues(alpha: 0.72)
-                                  : (s.status == SlotStatus.open
-                                      ? c.brand
-                                      : c.inkMuted),
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                   ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // Bold Dark Hero Cockpit Card with subtle emerald glow
+          StaggerReveal(
+            index: 0,
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    c.heroSurface,
+                    Color.alphaBlend(
+                      c.brand.withValues(alpha: 0.22),
+                      c.heroSurface,
+                    ),
+                  ],
                 ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        // Bold Dark Hero Cockpit Card
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: c.heroSurface,
-            borderRadius: BorderRadius.circular(SabkeRadii.hero),
-            boxShadow: c.floatingShadow,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+                borderRadius: BorderRadius.circular(SabkeRadii.hero),
+                boxShadow: c.floatingShadow,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  StatusPill(
-                    label: slot.status.name.toUpperCase(),
-                    bg: slot.status == SlotStatus.open
-                        ? const Color(0xFF22C55E).withValues(alpha: 0.2)
-                        : Colors.white.withValues(alpha: 0.14),
-                    fg: slot.status == SlotStatus.open
-                        ? const Color(0xFF4ADE80)
-                        : Colors.white,
-                    dotColor: slot.status == SlotStatus.open
-                        ? const Color(0xFF22C55E)
-                        : const Color(0xFF9CA3AF),
-                    pulse: slot.status == SlotStatus.open,
+                  Row(
+                    children: [
+                      StatusPill(
+                        label: slot.status.name.toUpperCase(),
+                        bg: slot.status == SlotStatus.open
+                            ? const Color(0xFF22C55E).withValues(alpha: 0.2)
+                            : Colors.white.withValues(alpha: 0.14),
+                        fg: slot.status == SlotStatus.open
+                            ? const Color(0xFF4ADE80)
+                            : Colors.white,
+                        dotColor: slot.status == SlotStatus.open
+                            ? const Color(0xFF22C55E)
+                            : const Color(0xFF9CA3AF),
+                        pulse: slot.status == SlotStatus.open,
+                      ),
+                      const Spacer(),
+                      FlipText(
+                        text: isClosed
+                            ? 'Cutoff passed'
+                            : formatCountdown(remaining),
+                        style: SabkeTheme.mono(
+                          context,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: isClosed ? c.heroMuted : Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
-                  const Spacer(),
-                  FlipText(
-                    text: isClosed ? 'Cutoff passed' : formatCountdown(remaining),
-                    style: SabkeTheme.mono(
-                      context,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: isClosed ? c.heroMuted : Colors.white,
+                  const SizedBox(height: 10),
+                  Text(
+                    '${formatIstTime(slot.dropAt)} Drop',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: c.heroInk,
+                      letterSpacing: -0.6,
                     ),
                   ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Locks ${formatIstTime(slot.cutoffAt)} · ${slot.isOnlineSlot ? 'Online pool' : 'Shop run'}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: c.heroMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SlotProgressBar(slot: slot, onDark: true),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                slot.label,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: c.heroInk,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 12),
-              SlotProgressBar(slot: slot, onDark: true),
-            ],
+            ),
           ),
-        ),
 
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
 
-        // 2x2 Live KPI Grid (always rich & informative!)
-        Row(
-          children: [
-            Expanded(
-              child: _KpiCard(
-                label: 'VERIFIED POOL',
-                value: formatRupees(slot.verifiedTotalPaise),
-                sub: '${slot.verifiedOrderCount} order(s)',
-                accent: c.brand,
-              ),
+          // 2x2 Animated Live KPI Grid
+          StaggerReveal(
+            index: 1,
+            child: Row(
+              children: [
+                Expanded(
+                  child: _KpiCard(
+                    label: 'VERIFIED POOL',
+                    icon: Icons.verified_rounded,
+                    value: formatRupees(slot.verifiedTotalPaise),
+                    animatedRupees: slot.verifiedTotalPaise,
+                    sub: '${slot.verifiedOrderCount} order(s)',
+                    accent: c.brand,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _KpiCard(
+                    label: 'PENDING UPI',
+                    icon: Icons.hourglass_top_rounded,
+                    value: '${pending.length}',
+                    animatedInt: pending.length,
+                    sub: pending.isEmpty
+                        ? 'Queue clear'
+                        : formatRupees(slot.pendingTotalPaise),
+                    accent: pending.isEmpty ? c.inkSecondary : c.amber,
+                    highlightBorder: pending.isNotEmpty,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _KpiCard(
-                label: 'PENDING UPI',
-                value: '${pending.length}',
-                sub: pending.isEmpty
-                    ? 'Queue clear'
-                    : formatRupees(slot.pendingTotalPaise),
-                accent: pending.isEmpty ? c.inkSecondary : c.amber,
-                highlightBorder: pending.isNotEmpty,
-              ),
+          ),
+          const SizedBox(height: 10),
+          StaggerReveal(
+            index: 2,
+            child: Row(
+              children: [
+                Expanded(
+                  child: _KpiCard(
+                    label: 'ROOMS DROPPED',
+                    icon: Icons.door_front_door_outlined,
+                    value: '$deliveredInSlot / ${slotVerifiedOrders.length}',
+                    sub: '${slotVerifiedOrders.length - deliveredInSlot} remaining',
+                    accent: c.ink,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _KpiCard(
+                    label: 'REFUNDS OWED',
+                    icon: Icons.currency_rupee_rounded,
+                    value: formatRupees(totalRefundDuePaise),
+                    animatedRupees: totalRefundDuePaise,
+                    sub: totalRefundDuePaise == 0
+                        ? 'All settled'
+                        : 'Action needed',
+                    accent: totalRefundDuePaise > 0 ? c.danger : c.inkSecondary,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _KpiCard(
-                label: 'ROOMS DROPPED',
-                value: '$deliveredInSlot / ${slotVerifiedOrders.length}',
-                sub: '${slotVerifiedOrders.length - deliveredInSlot} remaining',
-                accent: c.ink,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _KpiCard(
-                label: 'REFUNDS OWED',
-                value: formatRupees(totalRefundDuePaise),
-                sub: totalRefundDuePaise == 0 ? 'All settled' : 'Action needed',
-                accent: totalRefundDuePaise > 0 ? c.danger : c.inkSecondary,
-              ),
-            ),
-          ],
-        ),
+          ),
 
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
 
-        // Quick 1-tap founder action strip
-        SizedBox(
-          height: 38,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              _quickChip(
-                context,
-                Icons.checklist_rounded,
-                'Buy List',
-                () => widget.onJumpToTab(1),
-              ),
-              _quickChip(
-                context,
-                Icons.elevator_outlined,
-                'Lift Drop',
-                () => widget.onJumpToTab(2),
-              ),
-              _quickChip(
-                context,
-                slot.status == SlotStatus.open
-                    ? Icons.lock_outline_rounded
-                    : Icons.lock_open_rounded,
-                slot.status == SlotStatus.open ? 'Lock Slot' : 'Reopen',
-                () => ctrl.adminSetSlotStatus(
-                  slot.id,
+          // Quick 1-tap founder action strip
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _quickChip(
+                  context,
+                  Icons.checklist_rounded,
+                  'Buy List',
+                  () => widget.onJumpToTab(1),
+                ),
+                _quickChip(
+                  context,
+                  Icons.elevator_outlined,
+                  'Lift Drop',
+                  () => widget.onJumpToTab(2),
+                ),
+                _quickChip(
+                  context,
                   slot.status == SlotStatus.open
-                      ? SlotStatus.locked
-                      : SlotStatus.open,
+                      ? Icons.lock_outline_rounded
+                      : Icons.lock_open_rounded,
+                  slot.status == SlotStatus.open ? 'Lock Slot' : 'Reopen',
+                  () => ctrl.adminSetSlotStatus(
+                    slot.id,
+                    slot.status == SlotStatus.open
+                        ? SlotStatus.locked
+                        : SlotStatus.open,
+                  ),
                 ),
-              ),
-              _quickChip(
-                context,
-                Icons.file_download_outlined,
-                'Export CSV',
-                _exportCsv,
-              ),
-            ],
+                _quickChip(
+                  context,
+                  Icons.refresh_rounded,
+                  'Refresh',
+                  ctrl.refreshLiveData,
+                ),
+                _quickChip(
+                  context,
+                  Icons.file_download_outlined,
+                  'Export CSV',
+                  _exportCsv,
+                ),
+              ],
+            ),
           ),
-        ),
 
-        const SizedBox(height: 18),
+          const SizedBox(height: 18),
 
-        // Pending UPI Queue section
-        Row(
-          children: [
-            Text('Payment verification', style: context.text.titleMedium),
-            const Spacer(),
-            if (pending.isNotEmpty)
-              StatusPill(
-                label: '${pending.length} waiting',
-                bg: c.amberSoft,
+          // Pending UPI Queue section
+          Row(
+            children: [
+              Text('Payment verification', style: context.text.titleMedium),
+              const Spacer(),
+              if (pending.isNotEmpty)
+                StatusPill(
+                  label: '${pending.length} waiting',
+                  bg: c.amberSoft,
                 fg: c.amber,
                 dotColor: c.amberFill,
                 pulse: true,
@@ -1447,7 +1642,8 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
             ),
             const SizedBox(height: 8),
           ],
-      ],
+        ],
+      ),
     );
   }
 
@@ -1497,6 +1693,9 @@ class _KpiCard extends StatelessWidget {
     required this.value,
     required this.sub,
     required this.accent,
+    this.icon,
+    this.animatedRupees,
+    this.animatedInt,
     this.highlightBorder = false,
   });
 
@@ -1504,31 +1703,88 @@ class _KpiCard extends StatelessWidget {
   final String value;
   final String sub;
   final Color accent;
+  final IconData? icon;
+  final int? animatedRupees;
+  final int? animatedInt;
   final bool highlightBorder;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return SabkeCard(
-      padding: const EdgeInsets.all(13),
-      borderColor: highlightBorder ? accent.withValues(alpha: 0.45) : c.border,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: context.text.labelSmall?.copyWith(fontSize: 9.5)),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            style: SabkeTheme.mono(
-              context,
-              fontSize: 21,
-              fontWeight: FontWeight.w800,
-              color: accent,
+    return PopOnChange(
+      trigger: value,
+      peakScale: 1.035,
+      child: SabkeCard(
+        padding: const EdgeInsets.all(13),
+        borderColor: highlightBorder ? accent.withValues(alpha: 0.45) : c.border,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.labelSmall?.copyWith(fontSize: 9.5),
+                  ),
+                ),
+                if (icon != null)
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Icon(icon, size: 13, color: accent),
+                  ),
+              ],
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(sub, style: context.text.bodySmall?.copyWith(fontSize: 11.5)),
-        ],
+            const SizedBox(height: 6),
+            if (animatedRupees != null)
+              RollingInt(
+                value: animatedRupees!,
+                duration: const Duration(milliseconds: 420),
+                builder: (_, v) => Text(
+                  formatRupees(v),
+                  style: SabkeTheme.mono(
+                    context,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
+                ),
+              )
+            else if (animatedInt != null)
+              RollingInt(
+                value: animatedInt!,
+                duration: const Duration(milliseconds: 300),
+                builder: (_, v) => Text(
+                  '$v',
+                  style: SabkeTheme.mono(
+                    context,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
+                ),
+              )
+            else
+              Text(
+                value,
+                style: SabkeTheme.mono(
+                  context,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: accent,
+                ),
+              ),
+            const SizedBox(height: 2),
+            Text(sub, style: context.text.bodySmall?.copyWith(fontSize: 11.5)),
+          ],
+        ),
       ),
     );
   }
@@ -1564,64 +1820,88 @@ class _BuyListTab extends ConsumerWidget {
 
     final checkedCount = list.where((e) => e.isChecked).length;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-      children: [
-        SabkeCard(
-          padding: const EdgeInsets.all(15),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    return RefreshIndicator(
+      color: c.brand,
+      onRefresh: ctrl.refreshLiveData,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          MediaQuery.of(context).size.width >= 900 ? 36 : 108,
+        ),
+        children: [
+          StaggerReveal(
+            index: 0,
+            child: SabkeCard(
+              padding: const EdgeInsets.all(15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Master Buy List',
-                            style: context.text.titleMedium),
-                        Text(
-                          '$checkedCount of ${list.length} SKUs picked on Zepto/Blinkit',
-                          style: context.text.bodySmall,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Master Buy List · ${formatIstTime(state.activeSlot.dropAt)}',
+                              style: context.text.titleMedium,
+                            ),
+                            Text(
+                              '$checkedCount of ${list.length} SKUs picked',
+                              style: context.text.bodySmall,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      CopyPill(
+                        label: 'Copy All',
+                        valueToCopy: list
+                            .map((i) =>
+                                '${i.totalQty}x ${i.name} ${i.variantLabel} (${formatRupees(i.unitPricePaise)})')
+                            .join('\n'),
+                      ),
+                    ],
                   ),
-                  CopyPill(
-                    label: 'Copy All',
-                    valueToCopy: list
-                        .map((i) =>
-                            '${i.totalQty}x ${i.name} ${i.variantLabel} (${formatRupees(i.unitPricePaise)})')
-                        .join('\n'),
+                  if (list.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(
+                          end: list.isEmpty ? 0 : checkedCount / list.length,
+                        ),
+                        duration: const Duration(milliseconds: 360),
+                        curve: AppMotion.easeOutExpo,
+                        builder: (_, v, _) => LinearProgressIndicator(
+                          value: v,
+                          minHeight: 7,
+                          backgroundColor: c.surfaceSunken,
+                          color: c.brand,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (list.isEmpty)
+            SabkeCard(
+              padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 16),
+              child: Column(
+                children: [
+                  Icon(Icons.checklist_rounded, size: 32, color: c.inkMuted),
+                  const SizedBox(height: 8),
+                  Text(
+                    'No verified orders for ${formatIstTime(state.activeSlot.dropAt)} yet.',
+                    style: context.text.bodySmall,
                   ),
                 ],
               ),
-              if (list.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    value: list.isEmpty ? 0 : checkedCount / list.length,
-                    minHeight: 7,
-                    backgroundColor: c.surfaceSunken,
-                    color: c.brand,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (list.isEmpty)
-          SabkeCard(
-            padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 16),
-            child: Center(
-              child: Text(
-                'No verified orders in ${state.activeSlot.code} yet.',
-                style: context.text.bodySmall,
-              ),
-            ),
-          )
+            )
         else
           for (var i = 0; i < list.length; i++) ...[
             PressScale(
@@ -1767,7 +2047,8 @@ class _BuyListTab extends ConsumerWidget {
                   );
                 },
         ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -1805,50 +2086,91 @@ class _LiftDropTab extends ConsumerWidget {
     final deliveredCount =
         dropOrders.where((o) => o.status == OrderStatus.delivered).length;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-      children: [
-        SabkeCard(
-          padding: const EdgeInsets.all(15),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Lift Delivery Checklist',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.titleMedium,
-                    ),
-                    Text(
-                      'Sorted ascending by Hostel & Floor',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.bodySmall,
+    return RefreshIndicator(
+      color: c.brand,
+      onRefresh: ctrl.refreshLiveData,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          MediaQuery.of(context).size.width >= 900 ? 36 : 108,
+        ),
+        children: [
+          StaggerReveal(
+            index: 0,
+            child: SabkeCard(
+              padding: const EdgeInsets.all(15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Lift Delivery Checklist',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.titleMedium,
+                            ),
+                            Text(
+                              'Sorted ascending by Hostel & Floor',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      StatusPill(
+                        label: '$deliveredCount / ${dropOrders.length} dropped',
+                        bg: c.brandSoft,
+                        fg: c.brand,
+                      ),
+                    ],
+                  ),
+                  if (dropOrders.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(
+                          end: deliveredCount / dropOrders.length,
+                        ),
+                        duration: const Duration(milliseconds: 360),
+                        curve: AppMotion.easeOutExpo,
+                        builder: (_, v, _) => LinearProgressIndicator(
+                          value: v,
+                          minHeight: 7,
+                          backgroundColor: c.surfaceSunken,
+                          color: c.brand,
+                        ),
+                      ),
                     ),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(width: 8),
-              StatusPill(
-                label: '$deliveredCount / ${dropOrders.length} dropped',
-                bg: c.brandSoft,
-                fg: c.brand,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (dropOrders.isEmpty)
-          SabkeCard(
-            padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 16),
-            child: Center(
-              child: Text('No verified rooms ready for delivery yet.',
-                  style: context.text.bodySmall),
             ),
-          )
+          ),
+          const SizedBox(height: 12),
+          if (dropOrders.isEmpty)
+            SabkeCard(
+              padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 16),
+              child: Column(
+                children: [
+                  Icon(Icons.elevator_outlined, size: 32, color: c.inkMuted),
+                  const SizedBox(height: 8),
+                  Text(
+                    'No verified rooms ready for delivery yet.',
+                    style: context.text.bodySmall,
+                  ),
+                ],
+              ),
+            )
         else ...[
           for (var i = 0; i < dropOrders.length; i++) ...[
             if (i == 0 ||
@@ -1915,7 +2237,8 @@ class _LiftDropTab extends ConsumerWidget {
             const SizedBox(height: 8),
           ],
         ],
-      ],
+        ],
+      ),
     );
   }
 }
@@ -2209,7 +2532,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                         controller: labelCtrl,
                         decoration: const InputDecoration(
                           labelText: 'Display label',
-                          hintText: '8:00 PM Drop',
+                          hintText: '9:00 PM Drop',
                         ),
                       ),
                     ),
@@ -2219,7 +2542,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                         controller: codeCtrl,
                         decoration: const InputDecoration(
                           labelText: 'Short code',
-                          hintText: '8PM',
+                          hintText: '9PM',
                         ),
                       ),
                     ),
@@ -2808,9 +3131,17 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
             o.items.any((i) => i.status == ItemFulfillmentStatus.oosRefundPending))
         .toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
-      children: [
+    return RefreshIndicator(
+      color: c.brand,
+      onRefresh: ctrl.refreshLiveData,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          MediaQuery.of(context).size.width >= 900 ? 36 : 108,
+        ),
+        children: [
         if (pendingRefunds.isNotEmpty) ...[
           Row(
             children: [
@@ -3134,33 +3465,15 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                   ),
                   const SizedBox(height: 8),
                   Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       for (final theme in SeasonTheme.values)
-                        ChoiceChip(
-                          avatar: Icon(
-                            theme.icon,
-                            size: 15,
-                            color: state.seasonTheme == theme
-                                ? c.brand
-                                : c.inkSecondary,
-                          ),
-                          label: Text(
-                            theme.label,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: state.seasonTheme == theme
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                              color: state.seasonTheme == theme
-                                  ? c.brand
-                                  : c.ink,
-                            ),
-                          ),
+                        _SeasonThemeSwatch(
+                          theme: theme,
                           selected: state.seasonTheme == theme,
-                          selectedColor: c.brandSoft,
-                          onSelected: (_) async {
+                          onTap: () async {
+                            HapticFeedback.selectionClick();
                             try {
                               await ctrl.setSeasonTheme(theme);
                               if (!context.mounted) return;
@@ -3398,7 +3711,81 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
             ],
           ),
         ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SeasonThemeSwatch extends StatelessWidget {
+  const _SeasonThemeSwatch({
+    required this.theme,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final SeasonTheme theme;
+  final bool selected;
+  final VoidCallback onTap;
+
+  Color _previewColor() => switch (theme) {
+        SeasonTheme.winterSnow => const Color(0xFF5FA8DC),
+        SeasonTheme.monsoonRain => const Color(0xFF5B829D),
+        SeasonTheme.examNight => const Color(0xFF1E293B),
+        SeasonTheme.festiveGlow => const Color(0xFFEA580C),
+        SeasonTheme.matchNight => const Color(0xFF0C831F),
+        SeasonTheme.summerBreeze => const Color(0xFFF59E0B),
+        SeasonTheme.auto => const Color(0xFF18A330),
+        SeasonTheme.none => const Color(0xFF9CA3AF),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final swatch = _previewColor();
+    return PressScale(
+      scale: 0.94,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: AppMotion.easeOutExpo,
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? c.brandSoft : c.surfaceSunken,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? c.brand : c.border,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: swatch,
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Icon(theme.icon, size: 13, color: Colors.white),
+            ),
+            const SizedBox(width: 7),
+            Text(
+              theme.label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? c.brand : c.ink,
+              ),
+            ),
+            if (selected) ...[
+              const SizedBox(width: 5),
+              Icon(Icons.check_circle_rounded, size: 14, color: c.brand),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
