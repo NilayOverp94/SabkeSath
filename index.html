@@ -41,25 +41,10 @@
       z-index: 9999;
       transition: opacity 260ms cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .boot-mark {
-      width: 56px;
-      height: 56px;
-      border-radius: 17px;
-      background: #0C831F;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #FFFFFF;
-      font-weight: 800;
-      font-size: 26px;
-      letter-spacing: -0.04em;
-      box-shadow: 0 12px 24px rgba(12, 131, 31, 0.24);
-    }
-    .boot-word {
-      font-size: 20px;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      color: #111827;
+    .boot-logo {
+      width: 112px;
+      height: 112px;
+      object-fit: contain;
     }
     .boot-bar {
       width: 112px;
@@ -83,8 +68,7 @@
 </head>
 <body>
   <div id="boot-splash" aria-label="Loading SabkeSath">
-    <div class="boot-mark">S</div>
-    <div class="boot-word">SabkeSath</div>
+    <img class="boot-logo" src="icons/logo_splash.png" alt="SabkeSath" />
     <div class="boot-bar"><div class="boot-bar-inner"></div></div>
   </div>
   <script>
