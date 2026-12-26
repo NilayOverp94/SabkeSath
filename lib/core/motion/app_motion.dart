@@ -8,7 +8,8 @@ import 'package:go_router/go_router.dart';
 /// SabkeSath Framer-quality spring & deceleration physics toolkit.
 ///
 /// Every transition, press, toggle, counter, and list collapse shares these
-/// tuned physics and automatically respects `MediaQuery.disableAnimations`.
+/// tuned physics. Always runs smoothly across Android/iOS/Web devices so OEM
+/// battery-saver or "remove animations" flags don't strip core app feedback.
 class AppMotion {
   const AppMotion._();
 
@@ -41,8 +42,9 @@ class AppMotion {
   static const Duration medium = Duration(milliseconds: 280);
   static const Duration slow = Duration(milliseconds: 460);
 
-  static bool reduced(BuildContext context) =>
-      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  /// Keep interactive motion (fly-to-cart, morphing steppers, pops, transitions)
+  /// enabled consistently across all devices regardless of OS animation flags.
+  static bool reduced(BuildContext context) => false;
 
   /// Smooth directional slide+fade page transition for GoRouter routes.
   static CustomTransitionPage<void> page({

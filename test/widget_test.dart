@@ -88,38 +88,41 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: SabkeTheme.light(),
-        home: Scaffold(
-          body: FlyToCartHost(
-            targetKey: targetKey,
-            child: Stack(
-              children: [
-                Positioned(
-                  top: 120,
-                  left: 120,
-                  child: StatefulBuilder(
-                    builder: (context, setState) => Builder(
-                      builder: (btnCtx) => MorphingCartStepper(
-                        qty: qty,
-                        size: 34,
-                        expandedWidth: 92,
-                        onAdd: () {
-                          FlyToCartScope.of(context)?.launch(
-                            fromContext: btnCtx,
-                            product: kSeedProducts.first,
-                          );
-                          setState(() => qty += 1);
-                        },
-                        onRemove: () => setState(() => qty = (qty - 1).clamp(0, 9)),
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Scaffold(
+            body: FlyToCartHost(
+              targetKey: targetKey,
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: 120,
+                    left: 120,
+                    child: StatefulBuilder(
+                      builder: (context, setState) => Builder(
+                        builder: (btnCtx) => MorphingCartStepper(
+                          qty: qty,
+                          size: 34,
+                          expandedWidth: 92,
+                          onAdd: () {
+                            FlyToCartScope.of(context)?.launch(
+                              fromContext: btnCtx,
+                              product: kSeedProducts.first,
+                            );
+                            setState(() => qty += 1);
+                          },
+                          onRemove: () => setState(() => qty = (qty - 1).clamp(0, 9)),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Positioned(
-                  bottom: 20,
-                  right: 20,
-                  child: SizedBox(key: targetKey, width: 120, height: 48),
-                ),
-              ],
+                  Positioned(
+                    bottom: 20,
+                    right: 20,
+                    child: SizedBox(key: targetKey, width: 120, height: 48),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -128,6 +131,8 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.add_rounded));
     await tester.pump();
+    // Even with OS disableAnimations=true, the flying arc token still animates!
+    expect(find.byType(Transform), findsWidgets);
     await tester.pump(const Duration(milliseconds: 120));
     await tester.pump(const Duration(milliseconds: 260));
     await tester.pump(const Duration(milliseconds: 400));
