@@ -2840,39 +2840,59 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   StaggerReveal(
                     index: 0,
                     child: Center(
-                      child: Container(
-                        width: 68,
-                        height: 68,
-                        decoration: BoxDecoration(
-                          color: c.brand,
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: [
-                            BoxShadow(
-                              color: c.brand.withValues(alpha: 0.22),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: AnimatedSwitcher(
-                            duration: reduced
-                                ? Duration.zero
-                                : const Duration(milliseconds: 200),
-                            child: busy
-                                ? const _ThreeDotScanner(
-                                    key: ValueKey('scan'),
+                      child: AnimatedSwitcher(
+                        duration: reduced
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        child: busy
+                            ? Container(
+                                key: const ValueKey('scan'),
+                                width: 72,
+                                height: 72,
+                                decoration: BoxDecoration(
+                                  color: c.brand,
+                                  borderRadius: BorderRadius.circular(22),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: c.brand.withValues(alpha: 0.22),
+                                      blurRadius: 20,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
+                                ),
+                                child: const Center(child: _ThreeDotScanner()),
+                              )
+                            : (_codeSent
+                                ? Container(
+                                    key: const ValueKey('sms'),
+                                    width: 72,
+                                    height: 72,
+                                    decoration: BoxDecoration(
+                                      color: c.brand,
+                                      borderRadius: BorderRadius.circular(22),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: c.brand.withValues(alpha: 0.22),
+                                          blurRadius: 20,
+                                          offset: const Offset(0, 8),
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.sms_outlined,
+                                        color: Colors.white,
+                                        size: 31,
+                                      ),
+                                    ),
                                   )
-                                : Icon(
-                                    _codeSent
-                                        ? Icons.sms_outlined
-                                        : Icons.shopping_bag_rounded,
-                                    key: ValueKey(_codeSent),
-                                    color: Colors.white,
-                                    size: 31,
-                                  ),
-                          ),
-                        ),
+                                : Image.asset(
+                                    'assets/logo_mark.png',
+                                    key: const ValueKey('brand-mark'),
+                                    width: 86,
+                                    height: 86,
+                                    fit: BoxFit.contain,
+                                  )),
                       ),
                     ),
                   ),
@@ -3343,7 +3363,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 /// Three-square looping scanning pulse inspired by CRED 1014960105.
 /// Renders static squares when reduced motion is enabled.
 class _ThreeDotScanner extends StatefulWidget {
-  const _ThreeDotScanner({super.key});
+  const _ThreeDotScanner();
 
   @override
   State<_ThreeDotScanner> createState() => _ThreeDotScannerState();
