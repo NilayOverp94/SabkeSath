@@ -38,11 +38,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }).catchError((_) {});
   }
 
-  Product? _representativeFor(List<Product> products, String slug) {
-    final matching = products.where((p) => p.categorySlug == slug).toList();
-    return matching.isEmpty ? null : matching.first;
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -52,22 +47,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final myActiveOrders = state.orders
         .where((o) => o.userId == state.profile?.id && o.isActive)
         .toList();
-
-    // Curated "Popular in Hostel" merchandising shelf
-    const featuredSkus = [
-      'LAYS-MM-48G',
-      'MAGI-MS-70G',
-      'COKE-CAN-300ML',
-      'OREO-VN-120G',
-      'REDB-ORG-250ML',
-      'CDBY-SK-60G',
-      'KURK-MM-75G',
-      'MDEW-PET-750ML',
-    ];
-    final favorites = [
-      for (final sku in featuredSkus)
-        ...state.products.where((p) => p.skuCode == sku && p.isAvailableForSlot(slot)),
-    ];
 
     final byId = {for (final p in state.products) p.id: p};
 
@@ -659,121 +638,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
 
-          const SizedBox(height: 18),
-
-          // Blinkit-style horizontally scrollable icon-top category strip (no orphan grid slots)
-          StaggerReveal(
-            index: 4,
-            child: Row(
-              children: [
-                Text('Shop by category', style: context.text.titleMedium),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          StaggerReveal(
-            index: 5,
-            child: Container(
-              height: 92,
-              decoration: BoxDecoration(
-                color: c.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: c.border, width: 1),
-                boxShadow: c.cardShadow,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                itemCount: kCategories.length + 1,
-                itemBuilder: (context, i) {
-                  final isAll = i == 0;
-                  final cat = isAll ? null : kCategories[i - 1];
-                  final rep =
-                      isAll ? null : _representativeFor(state.products, cat!.slug);
-                  final label = isAll ? 'All' : cat!.shortLabel;
-                  return PressScale(
-                    scale: 0.94,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      context.go(isAll ? '/catalog' : '/catalog?cat=${cat!.slug}');
-                    },
-                    child: Container(
-                      width: 76,
-                      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-                      decoration: BoxDecoration(
-                        color: isAll
-                            ? c.brandSoft.withValues(alpha: 0.7)
-                            : Colors.transparent,
-                        borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(14)),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: isAll
-                                  ? c.brand.withValues(alpha: 0.14)
-                                  : c.canvas,
-                              borderRadius: BorderRadius.circular(13),
-                              border: Border.all(
-                                color: isAll
-                                    ? c.brand.withValues(alpha: 0.25)
-                                    : c.border,
-                                width: 0.9,
-                              ),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: isAll
-                                ? Icon(
-                                    Icons.shopping_basket_rounded,
-                                    size: 22,
-                                    color: c.brand,
-                                  )
-                                : (rep != null
-                                    ? ProductArtwork(
-                                        product: rep,
-                                        size: 44,
-                                        radius: 12,
-                                      )
-                                    : const SizedBox.shrink()),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              letterSpacing: -0.1,
-                              fontWeight:
-                                  isAll ? FontWeight.w800 : FontWeight.w600,
-                              color: isAll ? c.brand : c.inkSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 7),
-                          Container(
-                            height: 3,
-                            width: isAll ? 42 : 0,
-                            decoration: BoxDecoration(
-                              color: c.brand,
-                              borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(3)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-
           // Blinkit-style Bestsellers 2x2 Product Collage Grid
           Builder(builder: (context) {
             final collageCats = kCategories
@@ -791,7 +655,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 22),
+                const SizedBox(height: 18),
                 Row(
                   children: [
                     Text('Bestsellers', style: context.text.titleMedium),
@@ -887,41 +751,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             );
           }),
-
-          // Popular right now merchandising strip
-          if (favorites.isNotEmpty) ...[
-            const SizedBox(height: 22),
-            Row(
-              children: [
-                Text('Hostel favorites', style: context.text.titleMedium),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () => context.go('/catalog'),
-                  child: Text(
-                    'See all',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: c.brand,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 11),
-            SizedBox(
-              height: 196,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: favorites.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 10),
-                itemBuilder: (context, i) {
-                  final p = favorites[i];
-                  return _HomeFavoriteCard(product: p);
-                },
-              ),
-            ),
-          ],
 
           // Order Again strip (Blinkit-style personalized reorder!)
           if (buyAgain.isNotEmpty) ...[

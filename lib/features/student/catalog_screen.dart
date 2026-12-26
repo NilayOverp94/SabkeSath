@@ -480,7 +480,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                         crossAxisCount: 2,
                         crossAxisSpacing: 11,
                         mainAxisSpacing: 11,
-                        childAspectRatio: 0.61,
+                        mainAxisExtent: 248,
                       ),
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
@@ -647,7 +647,7 @@ class _ProductTile extends ConsumerWidget {
                 children: [
                   ProductArtwork(
                     product: product,
-                    size: 124,
+                    size: 130,
                     expandWidth: true,
                     radius: 13,
                   ),
@@ -703,7 +703,7 @@ class _ProductTile extends ConsumerWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
                 product.brand.toUpperCase(),
                 maxLines: 1,
