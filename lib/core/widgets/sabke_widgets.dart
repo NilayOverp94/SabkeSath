@@ -432,7 +432,7 @@ class ProductArtwork extends StatelessWidget {
         height: size,
         padding: EdgeInsets.all(expandWidth ? 8 : 5),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: c.isDark ? const Color(0xFFEAECEF) : Colors.white,
           borderRadius: br,
           border: Border.all(
             color: c.isDark ? c.border : const Color(0xFFF0F1F3),
@@ -656,6 +656,45 @@ class MorphingCartStepper extends StatelessWidget {
                 ),
               ),
             ),
+    );
+  }
+}
+
+/// High-contrast `SabkeSath` wordmark: `"Sabke"` renders `#FFFFFF` in Dark Mode
+/// (`#111827` in Light Mode) while `"Sath"` stays crisp emerald `#22C55E`.
+class SabkeWordmark extends StatelessWidget {
+  const SabkeWordmark({
+    super.key,
+    this.fontSize = 24,
+    this.forceDark = false,
+  });
+
+  final double fontSize;
+  final bool forceDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = forceDark || context.colors.isDark;
+    return RichText(
+      textAlign: TextAlign.center,
+      text: TextSpan(
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.6,
+          height: 1.1,
+        ),
+        children: [
+          TextSpan(
+            text: 'Sabke',
+            style: TextStyle(color: isDark ? Colors.white : const Color(0xFF111827)),
+          ),
+          TextSpan(
+            text: 'Sath',
+            style: TextStyle(color: isDark ? const Color(0xFF22C55E) : const Color(0xFF0C831F)),
+          ),
+        ],
+      ),
     );
   }
 }

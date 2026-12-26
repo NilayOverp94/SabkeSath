@@ -31,6 +31,52 @@ String formatCountdown(Duration d) {
   return '$mins:$secs';
 }
 
+/// Smart cutoff label:
+/// - If >24 hours away: human-readable `"Locks Mon, 5:50 PM"` (no ugly `"54:01:03"`).
+/// - If <=24 hours away: live `"Locks in 02:14:09"` or `"Locks in 09:42"`.
+String formatSmartCutoff(DateTime cutoffAt, DateTime now) {
+  final rem = cutoffAt.difference(now);
+  if (rem.isNegative) return 'Locked';
+  if (rem.inHours >= 24) {
+    final ist = cutoffAt.toUtc().add(const Duration(hours: 5, minutes: 30));
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final dow = days[ist.weekday - 1];
+    return 'Locks $dow, ${formatIstTime(cutoffAt)}';
+  }
+  return 'Locks in ${formatCountdown(rem)}';
+}
+
+/// Normalizes user-entered hostel block names like `"cordoba"` -> `"Cordoba"`.
+String formatTitleCase(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return trimmed;
+  return trimmed
+      .split(RegExp(r'\s+'))
+      .map((w) => w.isEmpty
+          ? w
+          : '${w[0].toUpperCase()}${w.length > 1 ? w.substring(1).toLowerCase() : ''}')
+      .join(' ');
+}
+
+/// Sanitizes catalog pack sizes so bare numeric strings like `"125.25"` render
+/// cleanly with units (`"125g"`).
+String formatVariantLabel(String raw) {
+  final t = raw.trim();
+  if (t.isEmpty) return t;
+  final numOnly = RegExp(r'^(\d+(?:\.\d+)?)$').firstMatch(t);
+  if (numOnly != null) {
+    final val = double.tryParse(numOnly.group(1)!);
+    if (val != null) return '${val.round()}g';
+  }
+  // Fix truncated-looking spacing or extra decimals like "125.0g"
+  final decUnit = RegExp(r'^(\d+)\.\d+\s*(g|gm|ml|kg|l|pc|pcs)$', caseSensitive: false)
+      .firstMatch(t);
+  if (decUnit != null) {
+    return '${decUnit.group(1)}${decUnit.group(2)!.toLowerCase()}';
+  }
+  return t;
+}
+
 /// Format a cooldown duration in seconds as `MM:SS` (e.g. `120` → `02:00`).
 String formatCooldown(int seconds) {
   final clamped = seconds < 0 ? 0 : seconds;

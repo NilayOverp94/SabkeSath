@@ -30,7 +30,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     // Resting state: phone field + Send OTP pill (Google auth hidden for now, no password!)
-    expect(find.text('Welcome to SabkeSath'), findsOneWidget);
+    expect(find.text('Welcome to '), findsOneWidget);
     expect(find.text('Send OTP'), findsOneWidget);
     expect(find.text('Continue with Google'), findsNothing);
 
