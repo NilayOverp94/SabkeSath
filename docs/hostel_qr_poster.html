@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SabkeSath — Hostel Drop QR Poster</title>
+  <title>SabkeSath — Printable Hostel QR Poster</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -18,7 +18,7 @@
       min-height: 842px;
       background: #FFFFFF;
       border-radius: 28px;
-      padding: 48px 44px;
+      padding: 46px 44px 38px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -26,17 +26,17 @@
       box-shadow: 0 20px 60px rgba(0,0,0,0.08);
     }
     .logo {
-      width: 72px; height: 72px; border-radius: 22px;
-      background: #0C831F; color: #FFFFFF;
-      font-size: 38px; font-weight: 800;
-      display: grid; place-items: center;
-      margin-bottom: 18px;
+      width: 78px;
+      height: 78px;
+      object-fit: contain;
+      margin-bottom: 12px;
     }
     h1 { font-size: 46px; letter-spacing: -1.4px; color: #111827; font-weight: 900; }
+    h1 span { color: #0C831F; }
     .sub {
-      font-size: 20px; color: #4B5563; margin-top: 10px; line-height: 1.4; max-width: 440px;
+      font-size: 19px; color: #4B5563; margin-top: 10px; line-height: 1.4; max-width: 450px;
     }
-    .pill-row { display: flex; gap: 10px; margin: 28px 0 32px; flex-wrap: wrap; justify-content: center; }
+    .pill-row { display: flex; gap: 10px; margin: 26px 0 28px; flex-wrap: wrap; justify-content: center; }
     .pill {
       background: #E8F5EA; color: #0C831F; font-weight: 800; font-size: 14px;
       padding: 9px 16px; border-radius: 999px;
@@ -44,58 +44,65 @@
     .qr-box {
       border: 3px solid #111827;
       border-radius: 24px;
-      padding: 22px;
+      padding: 20px;
       background: #FFFFFF;
       margin-bottom: 16px;
     }
-    .qr-box img { width: 250px; height: 250px; display: block; }
-    .scan-label { font-size: 18px; font-weight: 800; color: #111827; margin-bottom: 6px; }
-    .url { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 14px; color: #6B7280; }
+    .qr-box img { width: 256px; height: 256px; display: block; }
+    .scan-label { font-size: 19px; font-weight: 800; color: #111827; margin-bottom: 6px; }
+    .url { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 13px; color: #6B7280; }
     .slots {
       width: 100%;
-      margin-top: 34px;
-      background: #111827;
+      margin-top: 30px;
+      background: #0C831F;
       color: #FFFFFF;
       border-radius: 20px;
-      padding: 22px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
+      padding: 20px 18px;
     }
-    .slot strong { display: block; font-size: 22px; font-weight: 800; }
-    .slot span { font-size: 12px; color: #9CA3AF; font-weight: 600; }
-    .foot { margin-top: auto; padding-top: 26px; font-size: 14px; color: #6B7280; font-weight: 600; }
+    .slots-head {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0.85;
+      margin-bottom: 8px;
+    }
+    .slots-times {
+      font-size: 23px;
+      font-weight: 900;
+      letter-spacing: -0.4px;
+    }
+    .foot { margin-top: auto; padding-top: 22px; font-size: 13.5px; color: #6B7280; font-weight: 600; }
     @media print {
       body { background: #FFFFFF; padding: 0; }
-      .poster { box-shadow: none; border-radius: 0; width: 100%; }
+      .poster { box-shadow: none; border-radius: 0; width: 100%; min-height: 100vh; }
     }
   </style>
 </head>
 <body>
   <div class="poster">
-    <div class="logo">S</div>
-    <h1>SabkeSath</h1>
-    <p class="sub">Stop paying ₹30–₹50 delivery &amp; small-cart fees on Zepto/Blinkit. Pool hostel orders together at <strong>exact MRP</strong>.</p>
+    <img class="logo" src="../web/icons/logo_splash.png" alt="SabkeSath logo" />
+    <h1>Sabke<span>Sath</span></h1>
+    <p class="sub">Stop paying ₹30–₹50 delivery &amp; small-cart fees. Pool hostel orders together at <strong>exact MRP</strong>.</p>
 
     <div class="pill-row">
       <div class="pill">Exact Printed MRP</div>
       <div class="pill">₹0 Delivery Fee</div>
-      <div class="pill">Room Drop via Lift</div>
+      <div class="pill">Room Drop</div>
     </div>
 
     <div class="qr-box">
-      <img src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=https://nilayoverp94.github.io/SabkeSath/" alt="SabkeSath QR Code" />
+      <img src="../web/icons/qr_get.png" alt="Scan to get SabkeSath" />
     </div>
-    <div class="scan-label">Scan to Order Instantly (iPhone &amp; Android)</div>
-    <div class="url">nilayoverp94.github.io/SabkeSath · No App Store needed</div>
+    <div class="scan-label">Scan to Get App (Android &amp; iPhone)</div>
+    <div class="url">nilayoverp94.github.io/SabkeSath/get.html</div>
 
     <div class="slots">
-      <div class="slot"><strong>3:00 PM</strong><span>Locks 2:50 PM</span></div>
-      <div class="slot"><strong>8:00 PM</strong><span>Locks 7:50 PM</span></div>
-      <div class="slot"><strong>12:00 AM</strong><span>Locks 11:50 PM</span></div>
+      <div class="slots-head">Scheduled Drop Slots (IST)</div>
+      <div class="slots-times">6 PM · 7 PM · 9 PM · 11:30 PM</div>
     </div>
 
-    <div class="foot">Android APK also available inside the repo Releases page · Zero fees, forever honest.</div>
+    <div class="foot">Direct Android APK + instant iPhone Web App · Zero fees, always exact MRP.</div>
   </div>
 </body>
 </html>
