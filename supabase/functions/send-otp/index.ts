@@ -153,6 +153,7 @@ Deno.serve(async (req) => {
         headers: {
           "Content-Type": "application/json",
           "X-API-Key": gatewayKey,
+          "ngrok-skip-browser-warning": "1",
         },
         body: JSON.stringify({
           phone_number: `+91${phone}`,
