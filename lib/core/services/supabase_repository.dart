@@ -143,7 +143,7 @@ class SupabaseRepository {
         .gte('drop_at', cutoff)
         .neq('status', 'cancelled')
         .order('drop_at', ascending: true)
-        .limit(24);
+        .limit(32);
     final slots = (rows as List)
         .map((r) => _mapSlot(r as Map<String, dynamic>))
         .toList();
@@ -718,6 +718,44 @@ class SupabaseRepository {
         .from('app_settings')
         .update({'season_theme': themeId})
         .eq('id', 1);
+  }
+
+  /// Reads explicit Working / Non-Working day presets for the upcoming days.
+  /// Returns a map of `'YYYY-MM-DD' -> 'working' | 'non_working'`.
+  Future<Map<String, String>> fetchDaySchedules({int days = 7}) async {
+    final today = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+    final start =
+        '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    final endDt = today.add(Duration(days: days));
+    final end =
+        '${endDt.year.toString().padLeft(4, '0')}-${endDt.month.toString().padLeft(2, '0')}-${endDt.day.toString().padLeft(2, '0')}';
+    try {
+      final rows = await _client
+          .from('day_schedules')
+          .select('schedule_date, preset')
+          .gte('schedule_date', start)
+          .lte('schedule_date', end);
+      return {
+        for (final r in (rows as List))
+          if (r is Map && r['schedule_date'] != null && r['preset'] != null)
+            r['schedule_date'].toString(): r['preset'].toString(),
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Applies either `'working'` or `'non_working'` preset slots for one IST date.
+  Future<void> adminApplyDayPreset({
+    required DateTime istDate,
+    required String preset,
+  }) async {
+    final dateStr =
+        '${istDate.year.toString().padLeft(4, '0')}-${istDate.month.toString().padLeft(2, '0')}-${istDate.day.toString().padLeft(2, '0')}';
+    await _client.rpc('admin_apply_day_preset', params: {
+      'p_date': dateStr,
+      'p_preset': preset,
+    });
   }
 
   Future<void> adminSetWhatsappVerified(String userId, bool verified) async {

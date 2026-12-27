@@ -37,6 +37,7 @@ class SabkeState {
     this.notificationsEnabled = true,
     this.funNudgesEnabled = true,
     this.seasonTheme = SeasonTheme.auto,
+    this.dayPresets = const {},
     this.profile,
     this.isOnboarded = false,
     this.isInitializing = false,
@@ -66,6 +67,7 @@ class SabkeState {
   final bool notificationsEnabled;
   final bool funNudgesEnabled;
   final SeasonTheme seasonTheme;
+  final Map<String, String> dayPresets;
   final int seqCounter;
 
   DeliverySlot get activeSlot {
@@ -136,6 +138,7 @@ class SabkeState {
     bool? notificationsEnabled,
     bool? funNudgesEnabled,
     SeasonTheme? seasonTheme,
+    Map<String, String>? dayPresets,
     int? seqCounter,
   }) {
     return SabkeState(
@@ -162,6 +165,7 @@ class SabkeState {
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       funNudgesEnabled: funNudgesEnabled ?? this.funNudgesEnabled,
       seasonTheme: seasonTheme ?? this.seasonTheme,
+      dayPresets: dayPresets ?? this.dayPresets,
       seqCounter: seqCounter ?? this.seqCounter,
     );
   }
@@ -728,12 +732,14 @@ class SabkeController extends Notifier<SabkeState> {
     final productsFuture = repo.fetchProducts().then<List<Product>?>((v) => v).catchError((_) => null);
     final ordersFuture = repo.fetchOrders().then<List<OrderRecord>?>((v) => v).catchError((_) => null);
     final trendingFuture = repo.fetchTrendingProductIds().catchError((_) => const <String>[]);
+    final schedulesFuture = repo.fetchDaySchedules(days: 7).catchError((_) => const <String, String>{});
 
     final settings = await settingsFuture;
     final slots = await slotsFuture;
     final products = await productsFuture;
     final orders = await ordersFuture;
     final trendingIds = await trendingFuture;
+    final dayPresets = await schedulesFuture;
 
     final nextSlots = _sortSlots(slots ?? state.slots);
     final activeSlot = nextSlots.isEmpty
@@ -760,6 +766,7 @@ class SabkeController extends Notifier<SabkeState> {
       products: (products != null && products.isNotEmpty) ? products : state.products,
       orders: orders ?? state.orders,
       trendingProductIds: trendingIds,
+      dayPresets: dayPresets.isNotEmpty ? dayPresets : state.dayPresets,
       buyChecklistKeys: checklist,
     );
 
@@ -1767,6 +1774,92 @@ class SabkeController extends Notifier<SabkeState> {
     state = state.copyWith(orders: nextOrders);
     if (accept) unawaited(AnalyticsService.instance.track('accept_swap'));
     await _repo?.adminResolveItemSwap(itemId: itemId, accept: accept);
+  }
+
+  String presetKeyForDate(DateTime istDate) =>
+      '${istDate.year.toString().padLeft(4, '0')}-${istDate.month.toString().padLeft(2, '0')}-${istDate.day.toString().padLeft(2, '0')}';
+
+  /// Effective preset for an IST date (`working` or `non_working`).
+  /// Defaults to Mon–Fri = `working`, Sat–Sun = `non_working`.
+  String presetForIstDate(DateTime istDate) {
+    final saved = state.dayPresets[presetKeyForDate(istDate)];
+    if (saved == 'working' || saved == 'non_working') return saved!;
+    return (istDate.weekday == DateTime.saturday ||
+            istDate.weekday == DateTime.sunday)
+        ? 'non_working'
+        : 'working';
+  }
+
+  /// Applies the `working` (4 slots) or `non_working` (5 slots) preset to one IST day.
+  Future<void> adminSetDayPreset(DateTime istDate, String preset) async {
+    final dateOnly = DateTime(istDate.year, istDate.month, istDate.day);
+    final key = presetKeyForDate(dateOnly);
+    final repo = _repo;
+    if (repo != null) {
+      await repo.adminApplyDayPreset(istDate: dateOnly, preset: preset);
+      final refreshed = _sortSlots(await repo.fetchUpcomingSlots());
+      final nextPresets = Map<String, String>.from(state.dayPresets)
+        ..[key] = preset;
+      final nextActive = refreshed.isEmpty
+          ? ''
+          : (refreshed.any((s) => s.id == state.activeSlotId)
+              ? state.activeSlotId
+              : refreshed
+                  .firstWhere(
+                    (s) => s.status == SlotStatus.open,
+                    orElse: () => refreshed.first,
+                  )
+                  .id);
+      state = state.copyWith(
+        dayPresets: nextPresets,
+        slots: refreshed,
+        activeSlotId: nextActive,
+      );
+      return;
+    }
+
+    // Demo/offline fallback: materialize exact preset slots locally for that day.
+    final specs = preset == 'working'
+        ? const [
+            (18, 0, 10, 0),
+            (19, 0, 10, 0),
+            (21, 0, 15, 20000),
+            (23, 30, 15, 20000),
+          ]
+        : const [
+            (12, 0, 10, 0),
+            (15, 0, 10, 0),
+            (18, 0, 10, 0),
+            (21, 30, 15, 20000),
+            (23, 30, 15, 20000),
+          ];
+    final kept = state.slots.where((s) {
+      final ist = s.dropAt.toUtc().add(const Duration(hours: 5, minutes: 30));
+      return !(ist.year == dateOnly.year &&
+          ist.month == dateOnly.month &&
+          ist.day == dateOnly.day);
+    }).toList();
+    final nowUtc = DateTime.now().toUtc();
+    final generated = specs.map((sp) {
+      final drop = istToUtc(dateOnly.year, dateOnly.month, dateOnly.day, sp.$1, sp.$2);
+      final cutoff = drop.subtract(Duration(minutes: sp.$3));
+      return DeliverySlot(
+        id: _uuid.v4(),
+        code: slotCodeFromIst(sp.$1, sp.$2),
+        label: slotLabelFromIst(sp.$1, sp.$2),
+        dropAt: drop,
+        cutoffAt: cutoff,
+        minPoolPaise: sp.$4,
+        status: nowUtc.isAfter(cutoff) ? SlotStatus.locked : SlotStatus.open,
+      );
+    }).toList();
+    final nextPresets = Map<String, String>.from(state.dayPresets)..[key] = preset;
+    final nextSlots = _sortSlots([...kept, ...generated]);
+    state = state.copyWith(
+      dayPresets: nextPresets,
+      slots: nextSlots,
+      activeSlotId: nextSlots.first.id,
+    );
   }
 
   Future<void> adminAddExtraSlot({

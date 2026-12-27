@@ -3236,6 +3236,8 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
           ],
           const SizedBox(height: 12),
         ],
+        const _FiveDayPresetCalendar(),
+        const SizedBox(height: 16),
         Row(
           children: [
             Text('SLOT & CHECKOUT CONTROLS', style: context.text.labelSmall),
@@ -3915,6 +3917,279 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
         ),
         ],
       ),
+    );
+  }
+}
+
+class _FiveDayPresetCalendar extends ConsumerStatefulWidget {
+  const _FiveDayPresetCalendar();
+
+  @override
+  ConsumerState<_FiveDayPresetCalendar> createState() =>
+      _FiveDayPresetCalendarState();
+}
+
+class _FiveDayPresetCalendarState
+    extends ConsumerState<_FiveDayPresetCalendar> {
+  String? _busyDateKey;
+
+  static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    ref.watch(sabkeProvider.select((s) => s.dayPresets));
+    final ctrl = ref.read(sabkeProvider.notifier);
+    final istNow = nowIst();
+    final today = DateTime(istNow.year, istNow.month, istNow.day);
+    final days = List.generate(5, (i) => today.add(Duration(days: i)));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('5-DAY SCHEDULE', style: context.text.labelSmall),
+            const Spacer(),
+            Text(
+              'Tap any day to switch preset',
+              style: TextStyle(fontSize: 11, color: c.inkMuted),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SabkeCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  for (var i = 0; i < days.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 7),
+                    Expanded(
+                      child: Builder(
+                        builder: (context) {
+                          final d = days[i];
+                          final key = ctrl.presetKeyForDate(d);
+                          final preset = ctrl.presetForIstDate(d);
+                          final isWorking = preset == 'working';
+                          final busy = _busyDateKey == key;
+                          final accent = isWorking ? c.brand : c.amber;
+                          final soft = isWorking ? c.brandSoft : c.amberSoft;
+                          final topLabel = i == 0
+                              ? 'Today'
+                              : (i == 1 ? 'Tmrw' : _weekdays[d.weekday - 1]);
+
+                          return PressScale(
+                            scale: 0.94,
+                            onTap: busy
+                                ? null
+                                : () async {
+                                    HapticFeedback.selectionClick();
+                                    final nextPreset =
+                                        isWorking ? 'non_working' : 'working';
+                                    setState(() => _busyDateKey = key);
+                                    try {
+                                      await ctrl.adminSetDayPreset(
+                                          d, nextPreset);
+                                      if (!context.mounted) return;
+                                      final nice =
+                                          '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          behavior: SnackBarBehavior.floating,
+                                          margin: const EdgeInsets.fromLTRB(
+                                              16, 0, 16, 86),
+                                          content: Text(
+                                            nextPreset == 'working'
+                                                ? '$nice → Working Day (6, 7, 9, 11:30 PM)'
+                                                : '$nice → Non-Working Day (12, 3, 6, 9:30, 11:30 PM)',
+                                          ),
+                                        ),
+                                      );
+                                    } catch (e) {
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          behavior: SnackBarBehavior.floating,
+                                          margin: const EdgeInsets.fromLTRB(
+                                              16, 0, 16, 86),
+                                          content: Text(
+                                            friendlyErrorMessage(
+                                              e,
+                                              fallback:
+                                                  'Run the day presets SQL migration first.',
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    } finally {
+                                      if (mounted) {
+                                        setState(() => _busyDateKey = null);
+                                      }
+                                    }
+                                  },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: AppMotion.easeOutExpo,
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: 10, horizontal: 4),
+                              decoration: BoxDecoration(
+                                color: soft,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: accent.withValues(alpha: 0.45),
+                                  width: 1.3,
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    topLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: accent,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${d.day}',
+                                    style: SabkeTheme.mono(
+                                      context,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      color: c.ink,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  if (busy)
+                                    SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: accent,
+                                      ),
+                                    )
+                                  else
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: accent,
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        isWorking ? 'Work' : 'Off',
+                                        style: const TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: c.surfaceSunken,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                            color: c.brand.withValues(alpha: 0.25)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'WORKING (4)',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: c.brand,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '6 PM (5:50) · 7 PM (6:50)\n9 PM (8:45) · 11:30 (11:15)',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              height: 1.45,
+                              fontWeight: FontWeight.w600,
+                              color: c.inkSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: c.surfaceSunken,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                            color: c.amber.withValues(alpha: 0.25)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'NON-WORKING (5)',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: c.amber,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '12 PM (11:50) · 3 PM (2:50)\n6 PM (5:50) · 9:30 (9:15) · 11:30 (11:15)',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              height: 1.45,
+                              fontWeight: FontWeight.w600,
+                              color: c.inkSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
