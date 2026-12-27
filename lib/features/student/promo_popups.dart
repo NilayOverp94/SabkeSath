@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/config/promo_config.dart';
 import '../../core/motion/app_motion.dart';
+import '../../core/router/app_router.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
@@ -789,4 +791,311 @@ class _CokeBubblesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CokeBubblesPainter old) => old.progress != progress;
+}
+
+// ============================================================================
+// FREE COKE UNLOCKED POPUP — Clean, real-app celebration (zero AI clutter)
+// ============================================================================
+
+/// Watches cart subtotal globally and shows the Free Coca-Cola unlock popup
+/// whenever a user's cart action crosses from < ₹200 to >= ₹200.
+class FreeCokeUnlockWatcher extends ConsumerStatefulWidget {
+  const FreeCokeUnlockWatcher({super.key, required this.child});
+  final Widget child;
+
+  @override
+  ConsumerState<FreeCokeUnlockWatcher> createState() =>
+      _FreeCokeUnlockWatcherState();
+}
+
+class _FreeCokeUnlockWatcherState extends ConsumerState<FreeCokeUnlockWatcher> {
+  Timer? _delayTimer;
+  bool _dialogOpen = false;
+
+  @override
+  void dispose() {
+    _delayTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<SabkeState>(sabkeProvider, (prev, next) {
+      if (prev == null || prev.isInitializing || next.isInitializing) return;
+      if (next.profile?.isAdmin == true && next.isAdminViewMode) return;
+      final cartChanged =
+          prev.cart != next.cart || prev.customItems != next.customItems;
+      if (!cartChanged) return;
+
+      final crossedUp = prev.cartSubtotalPaise < PromoConfig.freeCokeMinPaise &&
+          next.cartSubtotalPaise >= PromoConfig.freeCokeMinPaise;
+      if (!crossedUp || _dialogOpen) return;
+
+      _delayTimer?.cancel();
+      _delayTimer = Timer(const Duration(milliseconds: 220), () {
+        if (!mounted || _dialogOpen) return;
+        final navCtx = rootNavigatorKey.currentContext;
+        if (navCtx == null || !navCtx.mounted) return;
+        final latest = ref.read(sabkeProvider);
+        if (latest.cartSubtotalPaise < PromoConfig.freeCokeMinPaise) return;
+
+        _dialogOpen = true;
+        final cokeUrl = PromoConfig.resolveCokeImageUrl(latest.products);
+        showFreeCokeUnlockedPopup(navCtx, cokeUrl: cokeUrl).whenComplete(() {
+          _dialogOpen = false;
+        });
+      });
+    });
+
+    return widget.child;
+  }
+}
+
+/// Crisp, native-feeling reward popup shown when a cart hits ₹200+.
+/// Pure surface, real Coca-Cola studio photo, zero neon/emoji/AI clutter.
+Future<void> showFreeCokeUnlockedPopup(
+  BuildContext context, {
+  String? cokeUrl,
+}) {
+  HapticFeedback.mediumImpact();
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Free Coca-Cola unlocked',
+    barrierColor: Colors.black.withValues(alpha: 0.50),
+    transitionDuration: const Duration(milliseconds: 280),
+    transitionBuilder: (_, anim, _, child) {
+      final scale = Tween<double>(begin: 0.92, end: 1.0).animate(
+        CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
+      );
+      return FadeTransition(
+        opacity: anim,
+        child: ScaleTransition(scale: scale, child: child),
+      );
+    },
+    pageBuilder: (_, _, _) => _FreeCokeUnlockedDialog(cokeUrl: cokeUrl),
+  );
+}
+
+class _FreeCokeUnlockedDialog extends StatefulWidget {
+  const _FreeCokeUnlockedDialog({this.cokeUrl});
+  final String? cokeUrl;
+
+  @override
+  State<_FreeCokeUnlockedDialog> createState() =>
+      _FreeCokeUnlockedDialogState();
+}
+
+class _FreeCokeUnlockedDialogState extends State<_FreeCokeUnlockedDialog>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pop;
+
+  @override
+  void initState() {
+    super.initState();
+    _pop = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final bg = c.isDark ? const Color(0xFF181B20) : Colors.white;
+    final circleBg =
+        c.isDark ? const Color(0xFF2B1719) : const Color(0xFFFEECEE);
+    const cokeRed = Color(0xFFDC2626);
+
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 332),
+            child: Material(
+              color: bg,
+              borderRadius: BorderRadius.circular(24),
+              clipBehavior: Clip.antiAlias,
+              elevation: 0,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Real Coca-Cola can with subtle minimal radial burst
+                    SizedBox(
+                      width: 148,
+                      height: 124,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          AnimatedBuilder(
+                            animation: _pop,
+                            builder: (_, _) => CustomPaint(
+                              size: const Size(148, 124),
+                              painter: _CleanBurstPainter(
+                                progress: _pop.value,
+                                color: cokeRed,
+                                secondary: c.ink.withValues(alpha: 0.16),
+                              ),
+                            ),
+                          ),
+                          ScaleTransition(
+                            scale: Tween<double>(begin: 0.72, end: 1.0).animate(
+                              CurvedAnimation(
+                                parent: _pop,
+                                curve: const Interval(
+                                  0.0,
+                                  0.65,
+                                  curve: Curves.easeOutBack,
+                                ),
+                              ),
+                            ),
+                            child: Container(
+                              width: 96,
+                              height: 96,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: circleBg,
+                                shape: BoxShape.circle,
+                              ),
+                              child: widget.cokeUrl != null
+                                  ? CachedNetworkImage(
+                                      imageUrl: widget.cokeUrl!,
+                                      fit: BoxFit.contain,
+                                      errorWidget: (_, _, _) => const Icon(
+                                        Icons.local_drink_rounded,
+                                        size: 46,
+                                        color: cokeRed,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.local_drink_rounded,
+                                      size: 46,
+                                      color: cokeRed,
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'FREE GIFT UNLOCKED',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                        color: cokeRed,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      'Hurray! You unlocked a\nfree Coca-Cola',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        height: 1.15,
+                        color: c.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${PromoConfig.freeCokeVariant} can added to your order list — Free.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        height: 1.35,
+                        color: c.inkSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton(
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          Navigator.of(context).pop();
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: cokeRed,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text(
+                          'Got it',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Minimal editorial radial tick burst — clean, short, crisp, zero cartoon blobs.
+class _CleanBurstPainter extends CustomPainter {
+  _CleanBurstPainter({
+    required this.progress,
+    required this.color,
+    required this.secondary,
+  });
+
+  final double progress;
+  final Color color;
+  final Color secondary;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final t = Curves.easeOutCubic.transform(progress);
+    final fade = (1.0 - math.max(0.0, (progress - 0.35) / 0.65)).clamp(0.0, 1.0);
+    if (fade <= 0) return;
+
+    const rays = 10;
+    for (var i = 0; i < rays; i++) {
+      final angle = (i * 2 * math.pi / rays) - math.pi / 2;
+      final inner = 48 + t * 14;
+      final len = (i.isEven ? 10.0 : 6.0) * (1.0 - t * 0.3);
+      final p1 = Offset(
+        center.dx + math.cos(angle) * inner,
+        center.dy + math.sin(angle) * inner,
+      );
+      final p2 = Offset(
+        center.dx + math.cos(angle) * (inner + len),
+        center.dy + math.sin(angle) * (inner + len),
+      );
+      final paint = Paint()
+        ..color = (i.isEven ? color : secondary).withValues(alpha: fade * 0.85)
+        ..strokeWidth = i.isEven ? 2.6 : 1.8
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(p1, p2, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CleanBurstPainter old) => old.progress != progress;
 }

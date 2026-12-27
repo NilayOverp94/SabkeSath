@@ -224,4 +224,35 @@ void main() {
     expect(find.text('2/2'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Free Coke unlocked popup renders cleanly and dismisses', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SabkeTheme.light(),
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => Center(
+              child: ElevatedButton(
+                onPressed: () => showFreeCokeUnlockedPopup(ctx),
+                child: const Text('Unlock'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Unlock'));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('FREE GIFT UNLOCKED'), findsOneWidget);
+    expect(find.textContaining('Hurray! You unlocked'), findsOneWidget);
+    expect(find.text('Got it'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Got it'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('FREE GIFT UNLOCKED'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

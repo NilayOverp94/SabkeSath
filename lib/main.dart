@@ -10,6 +10,7 @@ import 'core/services/notification_service.dart';
 import 'core/state/app_state.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/offline_gate.dart';
+import 'features/student/promo_popups.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -108,7 +109,9 @@ class SabkeSathApp extends ConsumerWidget {
       themeMode: themeMode,
       routerConfig: router,
       builder: (context, child) => OfflineGate(
-        child: child ?? const SizedBox.shrink(),
+        child: FreeCokeUnlockWatcher(
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
     );
   }

@@ -924,14 +924,19 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
                             : (it.status ==
                                     ItemFulfillmentStatus.oosRefundPending
                                 ? 'OOS Refund'
-                                : formatRupees(it.lineTotalPaise)),
+                                : (it.lineTotalPaise == 0
+                                    ? 'FREE'
+                                    : formatRupees(it.lineTotalPaise))),
                         style: SabkeTheme.mono(
                           ctx,
                           fontSize: 12.5,
+                          fontWeight: it.lineTotalPaise == 0
+                              ? FontWeight.w800
+                              : FontWeight.w600,
                           color: it.status ==
                                   ItemFulfillmentStatus.oosRefundPending
                               ? c.danger
-                              : c.ink,
+                              : (it.lineTotalPaise == 0 ? c.brand : c.ink),
                         ),
                       ),
                     ],
@@ -1859,7 +1864,7 @@ class _BuyListTab extends ConsumerWidget {
                         label: 'Copy All',
                         valueToCopy: list
                             .map((i) =>
-                                '${i.totalQty}x ${i.name} ${i.variantLabel} (${formatRupees(i.unitPricePaise)})')
+                                '${i.totalQty}x ${i.name} ${i.variantLabel} (${i.unitPricePaise == 0 ? 'FREE' : formatRupees(i.unitPricePaise)})')
                             .join('\n'),
                       ),
                     ],
@@ -1986,9 +1991,19 @@ class _BuyListTab extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      formatRupees(list[i].unitPricePaise),
-                      style: SabkeTheme.mono(context,
-                          fontSize: 12.5, color: c.inkSecondary),
+                      list[i].unitPricePaise == 0
+                          ? 'FREE'
+                          : formatRupees(list[i].unitPricePaise),
+                      style: SabkeTheme.mono(
+                        context,
+                        fontSize: 12.5,
+                        fontWeight: list[i].unitPricePaise == 0
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                        color: list[i].unitPricePaise == 0
+                            ? c.brand
+                            : c.inkSecondary,
+                      ),
                     ),
                   ],
                 ),

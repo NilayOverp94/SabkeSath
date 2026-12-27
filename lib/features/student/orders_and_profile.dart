@@ -363,7 +363,9 @@ void _showOrderDetailsSheet(
                               style: ctx.text.titleSmall,
                             ),
                             Text(
-                              '${item.variantLabel} · ${item.quantity}× ${formatRupees(item.unitPricePaise)}',
+                              item.unitPricePaise == 0
+                                  ? '${item.variantLabel} · ${item.quantity}× FREE'
+                                  : '${item.variantLabel} · ${item.quantity}× ${formatRupees(item.unitPricePaise)}',
                               style: ctx.text.bodySmall,
                             ),
                           ],
@@ -378,6 +380,16 @@ void _showOrderDetailsSheet(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                             color: c.danger,
+                          ),
+                        )
+                      else if (item.lineTotalPaise == 0)
+                        Text(
+                          'FREE',
+                          style: SabkeTheme.mono(
+                            ctx,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: c.brand,
                           ),
                         )
                       else
@@ -975,6 +987,16 @@ class _OrderTrackerCard extends ConsumerWidget {
                         Text(
                           'Swapped',
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.amber),
+                        )
+                      else if (item.lineTotalPaise == 0)
+                        Text(
+                          'FREE',
+                          style: SabkeTheme.mono(
+                            context,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: c.brand,
+                          ),
                         )
                       else
                         Text(

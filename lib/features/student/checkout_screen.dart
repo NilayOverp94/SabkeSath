@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -436,6 +437,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   ),
                 ),
                 if (i < state.customItems.length - 1) const Divider(height: 1),
+              ],
+              if (state.cartSubtotalPaise >= PromoConfig.freeCokeMinPaise) ...[
+                const Divider(height: 1),
+                _FreeCokeGiftRow(
+                  cokeUrl: PromoConfig.resolveCokeImageUrl(state.products),
+                ),
               ],
             ],
           ),
@@ -1047,6 +1054,77 @@ class _CartLineRow extends StatelessWidget {
   }
 }
 
+class _FreeCokeGiftRow extends StatelessWidget {
+  const _FreeCokeGiftRow({this.cokeUrl});
+  final String? cokeUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: c.isDark ? const Color(0xFF2B1719) : const Color(0xFFFEECEE),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: cokeUrl != null
+                ? CachedNetworkImage(
+                    imageUrl: cokeUrl!,
+                    fit: BoxFit.contain,
+                    errorWidget: (_, _, _) => const Icon(
+                      Icons.local_drink_rounded,
+                      size: 20,
+                      color: Color(0xFFDC2626),
+                    ),
+                  )
+                : const Icon(
+                    Icons.local_drink_rounded,
+                    size: 20,
+                    color: Color(0xFFDC2626),
+                  ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  PromoConfig.freeCokeName,
+                  style: context.text.titleSmall,
+                ),
+                Text(
+                  '${PromoConfig.freeCokeVariant} · Qty 1 · Offer ₹200+',
+                  style: context.text.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 52,
+            child: Text(
+              'FREE',
+              textAlign: TextAlign.right,
+              style: SabkeTheme.mono(
+                context,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: c.brand,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ReceiptView extends StatelessWidget {
   const _ReceiptView({super.key, required this.order});
   final OrderRecord order;
@@ -1101,6 +1179,10 @@ class _ReceiptView extends StatelessWidget {
                       _row(context, 'Amount Paid', formatRupees(order.totalPayablePaise)),
                       const SizedBox(height: 8),
                       _row(context, 'Drop Room', 'Room ${order.roomTag}'),
+                      if (order.items.any((i) => i.unitPricePaise == 0)) ...[
+                        const SizedBox(height: 8),
+                        _row(context, 'Coca-Cola Can (300ml)', 'FREE'),
+                      ],
                     ],
                   ),
                 ),

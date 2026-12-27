@@ -29,13 +29,14 @@ class _AuthRefreshNotifier extends ChangeNotifier {
   }
 }
 
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
 final routerProvider = Provider<GoRouter>((ref) {
-  final rootKey = GlobalKey<NavigatorState>();
   final refreshNotifier = _AuthRefreshNotifier(ref);
   ref.onDispose(refreshNotifier.dispose);
 
   return GoRouter(
-    navigatorKey: rootKey,
+    navigatorKey: rootNavigatorKey,
     initialLocation: '/home',
     refreshListenable: refreshNotifier,
     redirect: (context, state) {

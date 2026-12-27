@@ -1434,7 +1434,7 @@ class SabkeController extends Notifier<SabkeState> {
     final nextCart = Map<String, int>.from(state.cart);
     var added = 0;
     for (final it in order.items) {
-      if (it.isCustom) continue;
+      if (it.isCustom || it.unitPricePaise == 0) continue;
       if (available.containsKey(it.productId)) {
         nextCart[it.productId] = (nextCart[it.productId] ?? 0) + it.quantity;
         added += it.quantity;

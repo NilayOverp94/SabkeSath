@@ -9,6 +9,9 @@ class PromoConfig {
 
   /// Minimum order subtotal to unlock a free Coca-Cola can (₹200).
   static const int freeCokeMinPaise = 20000;
+  static const String freeCokeSku = 'COKE-CAN-300ML';
+  static const String freeCokeName = 'Coca-Cola Original Can';
+  static const String freeCokeVariant = '300ml';
   static const String freeCokeFallbackImagePath = 'COKE-CAN-300ML.jpg';
 
   /// Lucky Winter Draw campaign defaults (mirrored by `get_lucky_winter_status` RPC).
