@@ -3113,10 +3113,11 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
       (s) => s.id == _selectedSlotId,
       orElse: () => activeSlot,
     );
-    final nextSlot = state.slots.firstWhere(
-      (s) => s.id != slot.id,
-      orElse: () => slot,
-    );
+    final nextSlot = state.slots
+            .where((s) => s.id != slot.id && s.dropAt.isAfter(slot.dropAt))
+            .firstOrNull ??
+        state.slots.where((s) => s.id != slot.id).firstOrNull ??
+        slot;
     final q = _searchCtrl.text.trim().toLowerCase();
     final catalog = state.products
         .where((p) =>
@@ -3235,16 +3236,48 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
           ],
           const SizedBox(height: 12),
         ],
-        Text('SLOT & CHECKOUT CONTROLS', style: context.text.labelSmall),
-        const SizedBox(height: 8),
+        Row(
+          children: [
+            Text('SLOT & CHECKOUT CONTROLS', style: context.text.labelSmall),
+            const Spacer(),
+            PressScale(
+              scale: 0.94,
+              onTap: () => _showAddExtraSlotDialog(context, ref),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  color: c.brand,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_rounded, size: 15, color: Colors.white),
+                    SizedBox(width: 4),
+                    Text(
+                      'Add Slot',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         SabkeCard(
           padding: const EdgeInsets.all(15),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Choose any slot to inspect or edit timings
+              // Chronological slot selector chips with status dot
               SizedBox(
-                height: 34,
+                height: 36,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: state.slots.length,
@@ -3256,20 +3289,42 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                       onTap: () => setState(() => _selectedSlotId = s.id),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(horizontal: 13),
+                        curve: AppMotion.easeOutExpo,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: selected ? c.ink : c.surfaceSunken,
                           borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '${formatIstDayShort(s.dropAt)} · ${formatIstTime(s.dropAt)}',
-                          style: SabkeTheme.mono(
-                            context,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: selected ? c.surface : c.ink,
+                          border: Border.all(
+                            color: selected ? c.ink : c.border,
                           ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6.5,
+                              height: 6.5,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: s.status == SlotStatus.open
+                                    ? const Color(0xFF22C55E)
+                                    : (selected
+                                        ? c.surface.withValues(alpha: 0.45)
+                                        : c.inkMuted.withValues(alpha: 0.45)),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${formatIstDayShort(s.dropAt)} · ${formatIstTime(s.dropAt)}',
+                              style: SabkeTheme.mono(
+                                context,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: selected ? c.surface : c.ink,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -3277,104 +3332,221 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                 ),
               ),
               const SizedBox(height: 12),
+              // Clean tinted summary box for selected slot
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: c.surfaceSunken,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.border),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  '${formatIstDayShort(slot.dropAt)} · ${formatIstTime(slot.dropAt)} Drop',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.text.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              StatusPill(
+                                label: slot.status.name.toUpperCase(),
+                                bg: slot.status == SlotStatus.open
+                                    ? c.brandSoft
+                                    : c.surface,
+                                fg: slot.status == SlotStatus.open
+                                    ? c.brand
+                                    : c.inkSecondary,
+                                dotColor: slot.status == SlotStatus.open
+                                    ? c.brand
+                                    : c.inkMuted,
+                                pulse: slot.status == SlotStatus.open,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Locks ${formatIstTime(slot.cutoffAt)} · ${slot.minPoolPaise == 0 ? 'No min' : 'Min ${formatRupees(slot.minPoolPaise)}'}',
+                            style: context.text.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    PressScale(
+                      scale: 0.94,
+                      onTap: () => _editSlotTiming(slot),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: c.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.edit_outlined, size: 14, color: c.brand),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Edit',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: c.brand,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              // Balanced 2x2 action grid + subtle Delete footer
               Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${formatIstTime(slot.dropAt)} Drop',
-                          style: context.text.titleMedium,
-                        ),
-                        Text(
-                          'Locks ${formatIstTime(slot.cutoffAt)} · Min ${formatRupees(slot.minPoolPaise)} · ${slot.status.name.toUpperCase()}',
-                          style: context.text.bodySmall,
-                        ),
-                      ],
+                    child: SabkeButton(
+                      label: slot.status == SlotStatus.open
+                          ? 'Lock Slot'
+                          : 'Reopen Slot',
+                      icon: slot.status == SlotStatus.open
+                          ? Icons.lock_outline_rounded
+                          : Icons.lock_open_rounded,
+                      variant: slot.status == SlotStatus.open
+                          ? SabkeButtonVariant.secondary
+                          : SabkeButtonVariant.primary,
+                      height: 42,
+                      onPressed: () {
+                        final targetStatus = slot.status == SlotStatus.open
+                            ? SlotStatus.locked
+                            : SlotStatus.open;
+                        ctrl.adminSetSlotStatus(slot.id, targetStatus);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            behavior: SnackBarBehavior.floating,
+                            margin: const EdgeInsets.fromLTRB(16, 0, 16, 86),
+                            content: Text(
+                              targetStatus == SlotStatus.locked
+                                  ? '${formatIstTime(slot.dropAt)} locked (timing unchanged).'
+                                  : '${formatIstTime(slot.dropAt)} reopened (timing unchanged).',
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: () => _editSlotTiming(slot),
-                    icon: const Icon(Icons.edit_outlined, size: 16),
-                    label: const Text('Edit Timing'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SabkeButton(
+                      label: 'Edit Target',
+                      icon: Icons.tune_rounded,
+                      variant: SabkeButtonVariant.secondary,
+                      height: 42,
+                      onPressed: () => _editMinPool(slot),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              const SizedBox(height: 8),
+              Row(
                 children: [
-                  SabkeButton(
-                    label: 'Extra Slot',
-                    icon: Icons.add_rounded,
-                    variant: SabkeButtonVariant.secondary,
-                    height: 40,
-                    expand: false,
-                    onPressed: () => _showAddExtraSlotDialog(context, ref),
-                  ),
-                  SabkeButton(
-                    label: 'Edit Target',
-                    variant: SabkeButtonVariant.secondary,
-                    height: 40,
-                    expand: false,
-                    onPressed: () => _editMinPool(slot),
-                  ),
-                  SabkeButton(
-                    label: slot.status == SlotStatus.open
-                        ? 'Lock Slot'
-                        : 'Reopen Slot',
-                    variant: SabkeButtonVariant.secondary,
-                    height: 40,
-                    expand: false,
-                    onPressed: () => ctrl.adminSetSlotStatus(
-                      slot.id,
-                      slot.status == SlotStatus.open
-                          ? SlotStatus.locked
-                          : SlotStatus.open,
+                  Expanded(
+                    child: SabkeButton(
+                      label: nextSlot.id == slot.id
+                          ? 'No Next Slot'
+                          : 'Rollover → ${nextSlot.code}',
+                      icon: Icons.fast_forward_rounded,
+                      variant: SabkeButtonVariant.ink,
+                      height: 42,
+                      onPressed: nextSlot.id == slot.id
+                          ? null
+                          : () {
+                              try {
+                                final msg = ctrl.adminRolloverSlot(
+                                    slot.id, nextSlot.id);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    behavior: SnackBarBehavior.floating,
+                                    margin: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 86),
+                                    content: Text(msg),
+                                  ),
+                                );
+                              } catch (e) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    behavior: SnackBarBehavior.floating,
+                                    margin: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 86),
+                                    content: Text(
+                                      friendlyErrorMessage(e,
+                                          fallback:
+                                              'Could not roll over slot.'),
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
                     ),
                   ),
-                  SabkeButton(
-                    label: 'Rollover → ${nextSlot.code}',
-                    variant: SabkeButtonVariant.ink,
-                    height: 40,
-                    expand: false,
-                    onPressed: () {
-                      try {
-                        final msg =
-                            ctrl.adminRolloverSlot(slot.id, nextSlot.id);
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(SnackBar(content: Text(msg)));
-                      } catch (e) {
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SabkeButton(
+                      label: 'Cancel Slot',
+                      icon: Icons.money_off_rounded,
+                      variant: SabkeButtonVariant.danger,
+                      height: 42,
+                      onPressed: () {
+                        final n = ctrl.adminCancelSlotForRefund(slot.id);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                              content: Text(
-                                  friendlyErrorMessage(e, fallback: 'Could not roll over slot.'))),
+                            behavior: SnackBarBehavior.floating,
+                            margin: const EdgeInsets.fromLTRB(16, 0, 16, 86),
+                            content: Text('Flagged $n order(s) for refund.'),
+                          ),
                         );
-                      }
-                    },
+                      },
+                    ),
                   ),
-                  SabkeButton(
-                    label: 'Cancel & Refund',
-                    variant: SabkeButtonVariant.danger,
-                    height: 40,
-                    expand: false,
-                    onPressed: () {
-                      final n = ctrl.adminCancelSlotForRefund(slot.id);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                            content: Text('Flagged $n order(s) for refund.')),
-                      );
-                    },
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: c.danger,
+                    backgroundColor: c.dangerSoft,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: c.danger.withValues(alpha: 0.28),
+                      ),
+                    ),
                   ),
-                  SabkeButton(
-                    label: 'Delete Slot',
-                    icon: Icons.delete_outline_rounded,
-                    variant: SabkeButtonVariant.danger,
-                    height: 40,
-                    expand: false,
-                    onPressed: () async {
+                  icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                  label: const Text(
+                    'Delete Slot',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: () async {
                       final activeCount = state.orders
                           .where((o) => o.slotId == slot.id && o.isActive)
                           .length;
@@ -3446,8 +3618,7 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                         }
                       }
                     },
-                  ),
-                ],
+                ),
               ),
               const Divider(height: 22),
               Row(

@@ -513,7 +513,9 @@ class SupabaseRepository {
       'p_slot_id': slotId,
       'p_new_status': status.name,
       'p_manual_override': true,
-      'p_extend_cutoff_mins': status == SlotStatus.open ? 20 : null,
+      // NEVER mutate cutoff_at or drop_at when toggling Open <-> Locked.
+      // Admin edits slot timings explicitly via Edit Timing only.
+      'p_extend_cutoff_mins': null,
     });
   }
 

@@ -2018,15 +2018,44 @@ class SabkeController extends Notifier<SabkeState> {
   }
 
   void adminSetSlotStatus(String slotId, SlotStatus status) {
+    final sortedBefore = _sortSlots(state.slots);
+    final targetSlot = sortedBefore.where((s) => s.id == slotId).firstOrNull;
+    String? autoOpenedSlotId;
+
+    final shouldAutoAdvance = status == SlotStatus.locked ||
+        status == SlotStatus.ordered ||
+        status == SlotStatus.delivering ||
+        status == SlotStatus.completed;
+
+    if (shouldAutoAdvance && targetSlot != null) {
+      // Automatically open the very next chronological scheduled slot
+      // so students always have the next drop open right when this one locks.
+      final nextScheduled = sortedBefore
+          .where((s) =>
+              s.id != slotId &&
+              s.dropAt.isAfter(targetSlot.dropAt) &&
+              s.status == SlotStatus.scheduled)
+          .firstOrNull;
+      if (nextScheduled != null) {
+        autoOpenedSlotId = nextScheduled.id;
+      }
+    }
+
+    // NEVER mutate cutoffAt or dropAt when locking or reopening a slot!
     final nextSlots = state.slots.map((s) {
-      if (s.id != slotId) return s;
-      return s.copyWith(
-        status: status,
-        manualOverride: true,
-        cutoffAt: status == SlotStatus.open && DateTime.now().isAfter(s.cutoffAt)
-            ? DateTime.now().add(const Duration(minutes: 20))
-            : s.cutoffAt,
-      );
+      if (s.id == slotId) {
+        return s.copyWith(
+          status: status,
+          manualOverride: true,
+        );
+      }
+      if (autoOpenedSlotId != null && s.id == autoOpenedSlotId) {
+        return s.copyWith(
+          status: SlotStatus.open,
+          manualOverride: true,
+        );
+      }
+      return s;
     }).toList();
 
     final nextOrders = state.orders.map((o) {
@@ -2047,11 +2076,27 @@ class SabkeController extends Notifier<SabkeState> {
       return o;
     }).toList();
 
+    final recomputed = _recomputeSlots(nextSlots, nextOrders);
+    // Keep activeSlotId pointing at an open slot if the current one just closed.
+    var nextActive = state.activeSlotId;
+    if (shouldAutoAdvance && state.activeSlotId == slotId) {
+      final firstOpen = recomputed
+          .where((s) => s.id != slotId && s.status == SlotStatus.open)
+          .firstOrNull;
+      if (firstOpen != null) {
+        nextActive = firstOpen.id;
+      }
+    }
+
     state = state.copyWith(
-      slots: _recomputeSlots(nextSlots, nextOrders),
+      slots: recomputed,
       orders: nextOrders,
+      activeSlotId: nextActive,
     );
     _repo?.adminSetSlotStatus(slotId, status);
+    if (autoOpenedSlotId != null) {
+      _repo?.adminSetSlotStatus(autoOpenedSlotId, SlotStatus.open);
+    }
   }
 
   String adminRolloverSlot(String fromSlotId, String toSlotId) {
