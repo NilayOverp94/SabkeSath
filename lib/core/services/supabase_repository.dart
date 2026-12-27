@@ -907,6 +907,32 @@ class SupabaseRepository {
     }
   }
 
+  /// Fetches privacy-safe Lucky Winter draw count and caller's own queue position.
+  Future<LuckyWinterStatus?> fetchLuckyWinterStatus() async {
+    try {
+      final res = await _client.rpc('get_lucky_winter_status');
+      if (res is! Map) return null;
+      final m = Map<String, dynamic>.from(res);
+      final drawRaw = m['draw_at'] as String?;
+      return LuckyWinterStatus(
+        totalRegistered: (m['total_registered'] as num?)?.toInt() ?? 0,
+        userTicketNumber: (m['user_ticket_number'] as num?)?.toInt(),
+        isRegistered: m['is_registered'] as bool? ?? false,
+        hasPriorOrderBelowMin: m['has_prior_order_below_min'] as bool? ?? false,
+        isAdminViewer: m['is_admin_viewer'] as bool? ?? false,
+        qualifyingOrderCode: m['qualifying_order_code'] as String?,
+        qualifyingAmountPaise: (m['qualifying_amount_paise'] as num?)?.toInt(),
+        minOrderPaise: (m['min_order_paise'] as num?)?.toInt() ?? 3000,
+        prizeRupees: (m['prize_rupees'] as num?)?.toInt() ?? 1000,
+        drawAt: drawRaw != null
+            ? DateTime.parse(drawRaw)
+            : DateTime.utc(2027, 1, 3, 14, 30),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   DeliverySlot _mapSlot(Map<String, dynamic> r) => DeliverySlot(
         id: r['id'] as String,
         code: r['code'] as String,

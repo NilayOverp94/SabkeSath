@@ -622,3 +622,43 @@ class BuyListAggregate {
   final int orderCount;
   final bool isChecked;
 }
+
+/// Privacy-safe aggregate status for the Lucky Winter ₹1,000 draw.
+/// Never contains other participants' names, phones, rooms, or order codes.
+@immutable
+class LuckyWinterStatus {
+  const LuckyWinterStatus({
+    required this.totalRegistered,
+    required this.minOrderPaise,
+    required this.prizeRupees,
+    required this.drawAt,
+    this.userTicketNumber,
+    this.isRegistered = false,
+    this.hasPriorOrderBelowMin = false,
+    this.isAdminViewer = false,
+    this.qualifyingOrderCode,
+    this.qualifyingAmountPaise,
+  });
+
+  final int totalRegistered;
+  final int? userTicketNumber;
+  final bool isRegistered;
+  final bool hasPriorOrderBelowMin;
+  final bool isAdminViewer;
+  final String? qualifyingOrderCode;
+  final int? qualifyingAmountPaise;
+  final int minOrderPaise;
+  final int prizeRupees;
+  final DateTime drawAt;
+
+  /// Next queue position a new eligible order would receive.
+  int get nextTicketPreview => totalRegistered + 1;
+
+  factory LuckyWinterStatus.initial() => LuckyWinterStatus(
+        totalRegistered: 0,
+        minOrderPaise: 3000,
+        prizeRupees: 1000,
+        drawAt: DateTime.utc(2027, 1, 3, 14, 30),
+      );
+}
+

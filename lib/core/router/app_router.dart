@@ -8,6 +8,7 @@ import '../../features/admin/admin_console.dart';
 import '../../features/student/catalog_screen.dart';
 import '../../features/student/checkout_screen.dart';
 import '../../features/student/home_screen.dart';
+import '../../features/student/lucky_winter_screen.dart';
 import '../../features/student/orders_and_profile.dart';
 import '../../features/student/student_shell.dart';
 
@@ -168,6 +169,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           state: state,
           child: const ProfileScreen(),
           beginOffset: const Offset(0.05, 0),
+        ),
+      ),
+      GoRoute(
+        path: '/lucky-winter',
+        pageBuilder: (context, state) => AppMotion.page(
+          state: state,
+          child: const LuckyWinterScreen(),
+          beginOffset: const Offset(0, 0.04),
         ),
       ),
       GoRoute(

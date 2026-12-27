@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,7 +16,9 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/home_atmosphere.dart';
 import '../../core/widgets/sabke_widgets.dart';
+import 'lucky_winter_screen.dart';
 import 'product_detail_sheet.dart';
+import 'promo_popups.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -27,6 +30,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   AppUpdateInfo? _update;
   bool _dismissedUpdate = false;
+  Timer? _promoTimer;
 
   @override
   void initState() {
@@ -36,6 +40,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         setState(() => _update = info);
       }
     }).catchError((_) {});
+
+    _promoTimer = Timer(const Duration(milliseconds: 650), () {
+      if (!mounted) return;
+      final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+      final st = ref.read(sabkeProvider);
+      if (!isCurrent || st.isInitializing) return;
+      if (st.profile?.isAdmin == true && st.isAdminViewMode) return;
+      showLaunchPromoPopupsIfNeeded(context);
+    });
+  }
+
+  @override
+  void dispose() {
+    _promoTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -427,11 +446,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ],
 
+          const SizedBox(height: 12),
+
+          // Animated Lucky Winter ₹1,000 Draw Banner
+          const StaggerReveal(
+            index: 2,
+            child: LuckyWinterBanner(),
+          ),
+
           const SizedBox(height: 14),
 
           // Subtle Upcoming Drops strip (no black hero box, no timer, no min-order bar)
           StaggerReveal(
-            index: 2,
+            index: 3,
             child: Builder(builder: (context) {
               // Show upcoming unique drop times cleanly without clutter.
               final seen = <String>{};

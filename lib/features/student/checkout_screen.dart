@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/config/promo_config.dart';
 import '../../core/models/models.dart';
 import '../../core/motion/app_motion.dart';
 import '../../core/state/app_state.dart';
@@ -18,6 +19,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/platform_export.dart';
 import '../../core/widgets/sabke_widgets.dart';
+import 'promo_popups.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
@@ -307,6 +309,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       key: const ValueKey('review'),
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
       children: [
+        // FREE Coke on ₹200+ Order Progress / Celebration Banner
+        const FreeCokeCartBanner(),
+        const SizedBox(height: 10),
+
         // Zepto/Blinkit-style Fee Savings Banner
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -540,6 +546,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           child: Column(
             children: [
               _billRow('Items Subtotal (Exact MRP)', formatRupees(state.cartSubtotalPaise)),
+              if (state.cartSubtotalPaise >= PromoConfig.freeCokeMinPaise) ...[
+                const SizedBox(height: 8),
+                _billRow('Coca-Cola Can (Offer ₹200+)', 'FREE', accent: c.brand),
+              ],
               const SizedBox(height: 8),
               _billRow('Delivery & Handling', '₹0', accent: c.brand),
               const SizedBox(height: 10),

@@ -34,6 +34,7 @@ class SabkeState {
     this.favoriteProductIds = const {},
     this.recentlyViewedIds = const [],
     this.trendingProductIds = const [],
+    this.luckyWinterStatus,
     this.notificationsEnabled = true,
     this.funNudgesEnabled = true,
     this.seasonTheme = SeasonTheme.auto,
@@ -64,6 +65,7 @@ class SabkeState {
   final Set<String> favoriteProductIds;
   final List<String> recentlyViewedIds;
   final List<String> trendingProductIds;
+  final LuckyWinterStatus? luckyWinterStatus;
   final bool notificationsEnabled;
   final bool funNudgesEnabled;
   final SeasonTheme seasonTheme;
@@ -135,6 +137,7 @@ class SabkeState {
     Set<String>? favoriteProductIds,
     List<String>? recentlyViewedIds,
     List<String>? trendingProductIds,
+    LuckyWinterStatus? luckyWinterStatus,
     bool? notificationsEnabled,
     bool? funNudgesEnabled,
     SeasonTheme? seasonTheme,
@@ -162,6 +165,7 @@ class SabkeState {
       favoriteProductIds: favoriteProductIds ?? this.favoriteProductIds,
       recentlyViewedIds: recentlyViewedIds ?? this.recentlyViewedIds,
       trendingProductIds: trendingProductIds ?? this.trendingProductIds,
+      luckyWinterStatus: luckyWinterStatus ?? this.luckyWinterStatus,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       funNudgesEnabled: funNudgesEnabled ?? this.funNudgesEnabled,
       seasonTheme: seasonTheme ?? this.seasonTheme,
@@ -626,11 +630,13 @@ class SabkeController extends Notifier<SabkeState> {
     final slotsFuture = repo.fetchUpcomingSlots().then<List<DeliverySlot>?>((v) => v).catchError((_) => null);
     final productsFuture = repo.fetchProducts().then<List<Product>?>((v) => v).catchError((_) => null);
     final trendingFuture = repo.fetchTrendingProductIds().catchError((_) => const <String>[]);
+    final luckyFuture = repo.fetchLuckyWinterStatus().catchError((_) => null);
 
     final settings = await settingsFuture;
     final slots = await slotsFuture;
     final products = await productsFuture;
     final trendingIds = await trendingFuture;
+    final luckyStatus = await luckyFuture;
 
     final nextSlots = _sortSlots(slots ?? state.slots);
     final activeSlot = nextSlots.isEmpty
@@ -649,7 +655,18 @@ class SabkeController extends Notifier<SabkeState> {
       activeSlotId: activeSlot?.id ?? '',
       products: (products != null && products.isNotEmpty) ? products : state.products,
       trendingProductIds: trendingIds,
+      luckyWinterStatus: luckyStatus ?? state.luckyWinterStatus,
     );
+  }
+
+  /// Refreshes the privacy-safe Lucky Winter draw count and caller's ticket.
+  Future<void> refreshLuckyWinterStatus() async {
+    final repo = _repo;
+    if (repo == null) return;
+    final status = await repo.fetchLuckyWinterStatus();
+    if (status != null) {
+      state = state.copyWith(luckyWinterStatus: status);
+    }
   }
 
   void setPendingReturnRoute(String? route) {
@@ -733,6 +750,7 @@ class SabkeController extends Notifier<SabkeState> {
     final ordersFuture = repo.fetchOrders().then<List<OrderRecord>?>((v) => v).catchError((_) => null);
     final trendingFuture = repo.fetchTrendingProductIds().catchError((_) => const <String>[]);
     final schedulesFuture = repo.fetchDaySchedules(days: 7).catchError((_) => const <String, String>{});
+    final luckyFuture = repo.fetchLuckyWinterStatus().catchError((_) => null);
 
     final settings = await settingsFuture;
     final slots = await slotsFuture;
@@ -740,6 +758,7 @@ class SabkeController extends Notifier<SabkeState> {
     final orders = await ordersFuture;
     final trendingIds = await trendingFuture;
     final dayPresets = await schedulesFuture;
+    final luckyStatus = await luckyFuture;
 
     final nextSlots = _sortSlots(slots ?? state.slots);
     final activeSlot = nextSlots.isEmpty
@@ -766,6 +785,7 @@ class SabkeController extends Notifier<SabkeState> {
       products: (products != null && products.isNotEmpty) ? products : state.products,
       orders: orders ?? state.orders,
       trendingProductIds: trendingIds,
+      luckyWinterStatus: luckyStatus ?? state.luckyWinterStatus,
       dayPresets: dayPresets.isNotEmpty ? dayPresets : state.dayPresets,
       buyChecklistKeys: checklist,
     );

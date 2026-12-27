@@ -7,7 +7,9 @@ import 'package:sabkesath/core/theme/app_theme.dart';
 import 'package:sabkesath/core/utils/semantic_search.dart';
 import 'package:sabkesath/core/widgets/home_atmosphere.dart';
 import 'package:sabkesath/core/widgets/sabke_widgets.dart';
+import 'package:sabkesath/features/student/lucky_winter_screen.dart';
 import 'package:sabkesath/features/student/orders_and_profile.dart';
+import 'package:sabkesath/features/student/promo_popups.dart';
 import 'package:sabkesath/main.dart';
 
 void main() {
@@ -158,6 +160,67 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(RepaintBoundary), findsWidgets);
     expect(find.byType(AnimatedBuilder), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('LuckyWinterScreen renders event page, queue & T&Cs without ParentData error', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: SabkeTheme.light(),
+          home: const LuckyWinterScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('LUCKY WINTER DRAW'), findsOneWidget);
+    expect(find.text('Win ₹1,000 Cash'), findsOneWidget);
+    expect(find.text('LIVE DRAW QUEUE'), findsOneWidget);
+    expect(find.text('Names hidden'), findsOneWidget);
+    expect(find.text('TERMS & CONDITIONS'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Tap ticket for confetti burst
+    await tester.tap(find.text('YOUR DRAW TICKET'));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Sequential launch popups show Lucky Winter (1/2) then Free Coke (2/2)', (tester) async {
+    resetLaunchPromosForTest();
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: SabkeTheme.light(),
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => Center(
+                child: ElevatedButton(
+                  onPressed: () => showLaunchPromoPopupsIfNeeded(ctx),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('1/2'), findsOneWidget);
+    expect(find.text('LUCKY WINTER EVENT'), findsOneWidget);
+    expect(find.text('Win ₹1,000 Cash!'), findsOneWidget);
+
+    await tester.tap(find.text('Next Offer →'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('2/2'), findsOneWidget);
+    expect(find.textContaining('FREE Coke on'), findsOneWidget);
+
+    await tester.tap(find.text('Maybe later'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('2/2'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
