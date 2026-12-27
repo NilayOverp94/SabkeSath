@@ -1010,7 +1010,7 @@ class _FreeCokeUnlockedDialogState extends State<_FreeCokeUnlockedDialog>
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${PromoConfig.freeCokeVariant} can added to your order list — Free.',
+                      'Added to your order list — Free.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13.5,

@@ -555,7 +555,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               _billRow('Items Subtotal (Exact MRP)', formatRupees(state.cartSubtotalPaise)),
               if (state.cartSubtotalPaise >= PromoConfig.freeCokeMinPaise) ...[
                 const SizedBox(height: 8),
-                _billRow('Coca-Cola Can (Offer ₹200+)', 'FREE', accent: c.brand),
+                _billRow('Coca-Cola (Offer ₹200+)', 'FREE', accent: c.brand),
               ],
               const SizedBox(height: 8),
               _billRow('Delivery & Handling', '₹0', accent: c.brand),
@@ -1099,7 +1099,7 @@ class _FreeCokeGiftRow extends StatelessWidget {
                   style: context.text.titleSmall,
                 ),
                 Text(
-                  '${PromoConfig.freeCokeVariant} · Qty 1 · Offer ₹200+',
+                  'Qty 1 · Offer ₹200+',
                   style: context.text.bodySmall,
                 ),
               ],
@@ -1181,7 +1181,7 @@ class _ReceiptView extends StatelessWidget {
                       _row(context, 'Drop Room', 'Room ${order.roomTag}'),
                       if (order.items.any((i) => i.unitPricePaise == 0)) ...[
                         const SizedBox(height: 8),
-                        _row(context, 'Coca-Cola Can (300ml)', 'FREE'),
+                        _row(context, 'Coca-Cola (Offer ₹200+)', 'FREE'),
                       ],
                     ],
                   ),
