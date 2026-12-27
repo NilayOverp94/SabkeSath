@@ -173,15 +173,15 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('LUCKY WINTER DRAW'), findsOneWidget);
-    expect(find.text('Win ₹1,000 Cash'), findsOneWidget);
-    expect(find.text('LIVE DRAW QUEUE'), findsOneWidget);
-    expect(find.text('Names hidden'), findsOneWidget);
+    expect(find.text('LUCKY WINTER'), findsOneWidget);
+    expect(find.text('Win ₹1,000'), findsOneWidget);
+    expect(find.text('Entered so far'), findsOneWidget);
+    expect(find.text('Participant names are kept private.'), findsOneWidget);
     expect(find.text('TERMS & CONDITIONS'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Tap ticket for confetti burst
-    await tester.tap(find.text('YOUR DRAW TICKET'));
+    // Tap raffle pass for spark burst
+    await tester.tap(find.text('SABKESATH RAFFLE'));
     await tester.pump(const Duration(milliseconds: 250));
     expect(tester.takeException(), isNull);
   });
@@ -209,8 +209,9 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('1/2'), findsOneWidget);
-    expect(find.text('LUCKY WINTER EVENT'), findsOneWidget);
-    expect(find.text('Win ₹1,000 Cash!'), findsOneWidget);
+    expect(find.textContaining('LUCKY WINTER'), findsOneWidget);
+    expect(find.text('Win ₹1,000'), findsOneWidget);
+    expect(find.text('See Raffle'), findsOneWidget);
 
     await tester.tap(find.text('Next Offer →'));
     await tester.pump(const Duration(milliseconds: 400));

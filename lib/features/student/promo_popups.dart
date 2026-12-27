@@ -253,23 +253,19 @@ class _LuckyWinterPopupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final stubNum = (isRegistered ? (userTicket ?? 1) : nextTicket)
+        .toString()
+        .padLeft(3, '0');
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(26),
       child: Container(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF0A1B30),
-              Color(0xFF133A5A),
-              Color(0xFF0D4E46),
-            ],
-          ),
+          color: const Color(0xFF0E1116),
           borderRadius: BorderRadius.circular(26),
           border: Border.all(
-            color: const Color(0xFFFCD34D).withValues(alpha: 0.55),
-            width: 1.5,
+            color: Colors.white.withValues(alpha: 0.12),
+            width: 1,
           ),
         ),
         child: Stack(
@@ -283,134 +279,77 @@ class _LuckyWinterPopupCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 14),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFCD34D).withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: const Color(0xFFFCD34D).withValues(alpha: 0.5),
-                      ),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.ac_unit_rounded,
-                            size: 12, color: Color(0xFFFDE68A)),
-                        SizedBox(width: 5),
-                        Text(
-                          'LUCKY WINTER EVENT',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.0,
-                            color: Color(0xFFFDE68A),
-                          ),
-                        ),
-                      ],
+                  Text(
+                    'LUCKY WINTER  ·  ${drawDay.toUpperCase()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.4,
+                      color: Colors.white.withValues(alpha: 0.56),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
+                  // Floating real die-cut ivory raffle stub (mirrors the Coke can!)
                   AnimatedBuilder(
                     animation: anim,
                     builder: (_, child) => Transform.translate(
-                      offset: Offset(
-                          0, math.sin(anim.value * math.pi * 2) * 4.0),
-                      child: child,
+                      offset:
+                          Offset(0, math.sin(anim.value * math.pi * 2) * 4.5),
+                      child: Transform.rotate(
+                        angle: -0.06 +
+                            math.sin(anim.value * math.pi * 2) * 0.02,
+                        child: child,
+                      ),
                     ),
-                    child: Container(
-                      width: 82,
-                      height: 82,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color(0xFFFEF3C7),
-                            Color(0xFFFBBF24),
-                            Color(0xFFD97706),
-                          ],
-                        ),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFFBBF24)
-                                .withValues(alpha: 0.45),
-                            blurRadius: 24,
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.confirmation_number_rounded,
-                        size: 38,
-                        color: Color(0xFF451A03),
-                      ),
+                    child: MiniRaffleStub(
+                      number: stubNum,
+                      entered: isRegistered,
+                      width: 104,
+                      height: 124,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   const Text(
-                    'Win ₹1,000 Cash!',
+                    'Win ₹1,000',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 27,
+                      fontSize: 30,
                       fontWeight: FontWeight.w900,
                       color: Colors.white,
-                      letterSpacing: -0.6,
-                      height: 1.08,
+                      letterSpacing: -0.9,
+                      height: 1.0,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     isRegistered
-                        ? 'You’re confirmed with Ticket #$userTicket! Draw happens on $drawDay.'
-                        : 'Place your 1st order of ₹30+ to enter the Lucky Winter Draw happening $drawDay.',
+                        ? 'You hold ticket #$stubNum for Sunday’s live draw.'
+                        : 'Your first ₹30+ order gets a ticket for Sunday’s draw.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
-                      color: Colors.white.withValues(alpha: 0.85),
+                      color: Colors.white.withValues(alpha: 0.76),
                       height: 1.38,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.18),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const BreathingDot(
-                          color: Color(0xFF4ADE80),
-                          size: 6.5,
-                        ),
-                        const SizedBox(width: 7),
-                        Flexible(
-                          child: Text(
-                            isRegistered
-                                ? '$totalRegistered in · Ticket #$userTicket'
-                                : '$totalRegistered in · Next #$nextTicket',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
+                  const SizedBox(height: 10),
+                  Text(
+                    isRegistered
+                        ? '$totalRegistered entered  ·  Ticket #$stubNum'
+                        : '$totalRegistered entered  ·  Next is #$stubNum',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white.withValues(alpha: 0.56),
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -420,8 +359,8 @@ class _LuckyWinterPopupCard extends StatelessWidget {
                     child: FilledButton(
                       onPressed: onExplore,
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFFBBF24),
-                        foregroundColor: const Color(0xFF451A03),
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF0E1116),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -431,7 +370,7 @@ class _LuckyWinterPopupCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              'View Lucky Draw',
+                              'See Raffle',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -446,7 +385,7 @@ class _LuckyWinterPopupCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   TextButton(
                     onPressed: onNext,
                     child: Text(
@@ -454,7 +393,7 @@ class _LuckyWinterPopupCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: 0.85),
+                        color: Colors.white.withValues(alpha: 0.72),
                       ),
                     ),
                   ),
@@ -713,157 +652,92 @@ class FreeCokeCartBanner extends ConsumerWidget {
     final unlocked = subtotal >= target;
     final progress = (subtotal / target).clamp(0.0, 1.0);
     final cokeUrl = PromoConfig.resolveCokeImageUrl(state.products);
+    final barColor = unlocked ? c.brand : const Color(0xFFDC2626);
 
-    final accent = unlocked ? c.brand : const Color(0xFFDC2626);
-    final bg = unlocked
-        ? c.brandSoft
-        : (c.isDark ? const Color(0xFF2B1416) : const Color(0xFFFEF2F2));
-    final border = unlocked
-        ? c.brand.withValues(alpha: 0.45)
-        : const Color(0xFFDC2626).withValues(alpha: c.isDark ? 0.45 : 0.25);
-
-    return PopOnChange(
-      trigger: unlocked,
-      peakScale: 1.04,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 280),
-        curve: AppMotion.easeOutExpo,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: border, width: unlocked ? 1.4 : 1),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 11, 14, 11),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: unlocked ? c.brand.withValues(alpha: 0.35) : c.border,
+          width: 1,
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: accent.withValues(alpha: 0.22),
-                ),
-              ),
-              child: cokeUrl != null
-                  ? CachedNetworkImage(
-                      imageUrl: cokeUrl,
-                      fit: BoxFit.contain,
-                      errorWidget: (_, _, _) => Icon(
-                        Icons.local_drink_rounded,
-                        color: accent,
-                        size: 24,
-                      ),
-                    )
-                  : Icon(
+      ),
+      child: Row(
+        children: [
+          // Clean floating Coke can photo (no heavy colored border box)
+          SizedBox(
+            width: 38,
+            height: 44,
+            child: cokeUrl != null
+                ? CachedNetworkImage(
+                    imageUrl: cokeUrl,
+                    fit: BoxFit.contain,
+                    errorWidget: (_, _, _) => Icon(
                       Icons.local_drink_rounded,
-                      color: accent,
-                      size: 24,
+                      color: barColor,
+                      size: 26,
                     ),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          unlocked
-                              ? 'FREE Coke Unlocked! 🎉'
-                              : 'FREE Coke on ₹200+ order',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                            color: unlocked
-                                ? c.brand
-                                : (c.isDark
-                                    ? const Color(0xFFFCA5A5)
-                                    : const Color(0xFF991B1B)),
-                          ),
-                        ),
-                      ),
-                      if (unlocked) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: c.brand,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Text(
-                            '₹0',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
+                  )
+                : Icon(
+                    Icons.local_drink_rounded,
+                    color: barColor,
+                    size: 26,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    unlocked
-                        ? 'A chilled Coca-Cola will be included with your drop!'
-                        : 'Add ${formatRupees(remaining)} more to unlock a free Coca-Cola can.',
-                    style: TextStyle(
-                      fontSize: 11.4,
-                      fontWeight: FontWeight.w600,
-                      color: c.inkSecondary,
-                    ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  unlocked
+                      ? 'Free Coke added to your drop'
+                      : 'Add ${formatRupees(remaining)} more for a free Coke',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: unlocked ? c.brand : c.ink,
+                    letterSpacing: -0.1,
                   ),
-                  const SizedBox(height: 7),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(99),
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween<double>(begin: 0, end: progress),
-                      duration: const Duration(milliseconds: 420),
-                      curve: AppMotion.easeOutExpo,
-                      builder: (_, v, _) => LinearProgressIndicator(
-                        value: v,
-                        minHeight: 5.5,
-                        backgroundColor: c.isDark
-                            ? Colors.white.withValues(alpha: 0.12)
-                            : Colors.black.withValues(alpha: 0.08),
-                        valueColor: AlwaysStoppedAnimation<Color>(accent),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (!unlocked) ...[
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () => context.go('/catalog'),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDC2626),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text(
-                    'Add',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                ),
+                const SizedBox(height: 7),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: progress),
+                    duration: const Duration(milliseconds: 380),
+                    curve: AppMotion.easeOutExpo,
+                    builder: (_, v, _) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 3.5,
+                      backgroundColor: c.surfaceSunken,
+                      valueColor: AlwaysStoppedAnimation<Color>(barColor),
                     ),
                   ),
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (unlocked)
+            Icon(Icons.check_circle_rounded, color: c.brand, size: 20)
+          else
+            GestureDetector(
+              onTap: () => context.go('/catalog'),
+              child: Text(
+                'Add',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFFDC2626),
+                ),
               ),
-            ],
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

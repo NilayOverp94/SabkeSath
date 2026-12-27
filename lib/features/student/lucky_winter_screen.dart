@@ -13,12 +13,10 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/sabke_widgets.dart';
 
-/// Shared helper to resolve the live Lucky Winter status (falls back cleanly
-/// to defaults in demo/offline mode without ever showing fake user counts).
+/// Shared helper to resolve the live Lucky Winter status.
 LuckyWinterStatus effectiveLuckyWinter(SabkeState state) {
   final live = state.luckyWinterStatus;
   if (live != null) return live;
-  // In demo mode only, derive from local orders; in live mode show 0 until RPC loads.
   return LuckyWinterStatus(
     totalRegistered: 0,
     minOrderPaise: PromoConfig.luckyWinterMinOrderPaise,
@@ -37,8 +35,10 @@ String formatDrawTimeIst(DateTime drawAt) {
   return DateFormat('h:mm a').format(ist);
 }
 
+String _serial(int n) => n.toString().padLeft(3, '0');
+
 // ============================================================================
-// HOME BANNER — Animated Lucky Winter Hero Card
+// HOME BANNER — Editorial Obsidian Card + Die-Cut Ivory Raffle Stub
 // ============================================================================
 
 class LuckyWinterBanner extends ConsumerStatefulWidget {
@@ -50,33 +50,33 @@ class LuckyWinterBanner extends ConsumerStatefulWidget {
 
 class _LuckyWinterBannerState extends ConsumerState<LuckyWinterBanner>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _anim;
-  late final List<_SnowFlake> _flakes;
+  late final AnimationController _snow;
+  late final List<_Flake> _flakes;
 
   @override
   void initState() {
     super.initState();
-    _anim = AnimationController(
+    _snow = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 10),
+      duration: const Duration(seconds: 12),
     )..repeat();
-    final rng = math.Random(101);
+    final rng = math.Random(17);
     _flakes = List.generate(
-      26,
-      (i) => _SnowFlake(
+      18,
+      (_) => _Flake(
         x: rng.nextDouble(),
         y: rng.nextDouble(),
-        size: 1.5 + rng.nextDouble() * 2.8,
-        speed: 0.4 + rng.nextDouble() * 0.8,
+        r: 1.0 + rng.nextDouble() * 1.8,
+        speed: 0.35 + rng.nextDouble() * 0.65,
         phase: rng.nextDouble() * math.pi * 2,
-        opacity: 0.3 + rng.nextDouble() * 0.55,
+        alpha: 0.16 + rng.nextDouble() * 0.28,
       ),
     );
   }
 
   @override
   void dispose() {
-    _anim.dispose();
+    _snow.dispose();
     super.dispose();
   }
 
@@ -84,289 +84,127 @@ class _LuckyWinterBannerState extends ConsumerState<LuckyWinterBanner>
   Widget build(BuildContext context) {
     final state = ref.watch(sabkeProvider);
     final status = effectiveLuckyWinter(state);
-    final drawDay = formatDrawDateIst(status.drawAt);
+    final drawDay = formatDrawDateIst(status.drawAt).toUpperCase();
+    final stubNum = status.isRegistered
+        ? _serial(status.userTicketNumber!)
+        : _serial(status.nextTicketPreview);
 
     return PressScale(
-      scale: 0.97,
+      scale: 0.98,
       onTap: () {
-        HapticFeedback.lightImpact();
+        HapticFeedback.selectionClick();
         context.push('/lucky-winter');
       },
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          color: const Color(0xFF0E1116),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.09),
+            width: 1,
+          ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF0F2B46).withValues(alpha: 0.28),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           child: Stack(
             children: [
-              // Rich midnight-winter gradient backdrop
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFF0B1E33),
-                        Color(0xFF133A5A),
-                        Color(0xFF0E4D45),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              // Subtle animated snowfall + golden shimmer wave
               Positioned.fill(
                 child: AnimatedBuilder(
-                  animation: _anim,
+                  animation: _snow,
                   builder: (_, _) => CustomPaint(
-                    painter: _BannerAtmospherePainter(
-                      progress: _anim.value,
+                    painter: _SubtleSnowPainter(
+                      progress: _snow.value,
                       flakes: _flakes,
                     ),
                   ),
                 ),
               ),
-              // Gold edge highlight
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: const Color(0xFFFCD34D).withValues(alpha: 0.42),
-                        width: 1.2,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // Banner content
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 15, 14, 15),
+                padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
                 child: Row(
                   children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFCD34D)
-                                      .withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: const Color(0xFFFCD34D)
-                                        .withValues(alpha: 0.5),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.ac_unit_rounded,
-                                        size: 11, color: Color(0xFFFDE68A)),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'LUCKY WINTER',
-                                      style: TextStyle(
-                                        fontSize: 9.2,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.8,
-                                        color: Color(0xFFFDE68A),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 7, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const BreathingDot(
-                                      color: Color(0xFF4ADE80),
-                                      size: 5.5,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      status.isRegistered
-                                          ? 'Ticket #${status.userTicketNumber}'
-                                          : '${status.totalRegistered} joined',
-                                      style: const TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 9),
-                          const Text(
-                            'Win ₹1,000 Cash!',
-                            style: TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: -0.4,
-                              height: 1.08,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
                           Text(
-                            status.isRegistered
-                                ? 'You’re in! Draw on $drawDay · Min ₹30 1st order'
-                                : '1st order of ₹30+ enters the draw · $drawDay',
-                            maxLines: 2,
+                            'LUCKY WINTER  ·  $drawDay',
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11.8,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white.withValues(alpha: 0.84),
-                              height: 1.25,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.1,
+                              color: Colors.white.withValues(alpha: 0.56),
                             ),
                           ),
-                          const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 11, vertical: 5.5),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Win ₹1,000',
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              letterSpacing: -0.9,
+                              height: 1.0,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            status.isRegistered
+                                ? 'You hold ticket #$stubNum of ${status.totalRegistered}'
+                                : 'First ₹30+ order enters the Sunday draw.',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white.withValues(alpha: 0.72),
+                            ),
+                          ),
+                          const SizedBox(height: 11),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                status.isRegistered
+                                    ? 'View ticket'
+                                    : '${status.totalRegistered} entered  ·  Enter draw',
+                                style: const TextStyle(
+                                  fontSize: 11.8,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
                               ),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  status.isRegistered
-                                      ? 'View My Ticket'
-                                      : 'View Draw & Queue',
-                                  style: const TextStyle(
-                                    fontSize: 11.2,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFF1E1B12),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 13,
-                                  color: Color(0xFF1E1B12),
-                                ),
-                              ],
-                            ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 13.5,
+                                color: Colors.white,
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    // Animated golden prize ticket medallion
+                    const SizedBox(width: 14),
+                    // Crisp physical ivory die-cut raffle stub
                     AnimatedBuilder(
-                      animation: _anim,
+                      animation: _snow,
                       builder: (_, child) {
-                        final bob = math.sin(_anim.value * math.pi * 2) * 3.5;
-                        final tilt = math.sin(_anim.value * math.pi * 2) * 0.05;
-                        return Transform.translate(
-                          offset: Offset(0, bob),
-                          child: Transform.rotate(angle: tilt, child: child),
-                        );
+                        final tilt = -0.06 + math.sin(_snow.value * math.pi * 2) * 0.025;
+                        return Transform.rotate(angle: tilt, child: child);
                       },
-                      child: Container(
-                        width: 78,
-                        height: 86,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Color(0xFFFEF3C7),
-                              Color(0xFFFBBF24),
-                              Color(0xFFD97706),
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFFBBF24)
-                                  .withValues(alpha: 0.45),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Positioned(
-                              top: 6,
-                              right: 6,
-                              child: Icon(
-                                Icons.auto_awesome_rounded,
-                                size: 13,
-                                color: Colors.white.withValues(alpha: 0.9),
-                              ),
-                            ),
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.confirmation_number_rounded,
-                                  size: 24,
-                                  color: Color(0xFF451A03),
-                                ),
-                                const SizedBox(height: 3),
-                                const Text(
-                                  '₹1,000',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFF451A03),
-                                    letterSpacing: -0.3,
-                                    height: 1.0,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  status.isRegistered
-                                      ? '#${status.userTicketNumber}'
-                                      : 'PRIZE',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.6,
-                                    color: const Color(0xFF451A03)
-                                        .withValues(alpha: 0.8),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                      child: MiniRaffleStub(
+                        number: stubNum,
+                        entered: status.isRegistered,
                       ),
                     ),
                   ],
@@ -380,8 +218,82 @@ class _LuckyWinterBannerState extends ConsumerState<LuckyWinterBanner>
   }
 }
 
+/// Reusable die-cut ivory raffle stub (used on Home Banner and Launch Popup).
+class MiniRaffleStub extends StatelessWidget {
+  const MiniRaffleStub({
+    super.key,
+    required this.number,
+    this.entered = false,
+    this.width = 76,
+    this.height = 92,
+  });
+
+  final String number;
+  final bool entered;
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = entered ? const Color(0xFFDCFCE7) : const Color(0xFFF6F4EE);
+    final ink = entered ? const Color(0xFF064E3B) : const Color(0xFF111318);
+    final muted = ink.withValues(alpha: 0.48);
+
+    return ClipPath(
+      clipper: const _StubClipper(notchRadius: 6, notchFraction: 0.64),
+      child: Container(
+        width: width,
+        height: height,
+        color: bg,
+        padding: EdgeInsets.symmetric(
+          horizontal: width * 0.11,
+          vertical: height * 0.10,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(
+              entered ? 'IN DRAW' : 'RAFFLE',
+              style: TextStyle(
+                fontSize: width * 0.105,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.0,
+                color: muted,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              '#$number',
+              style: TextStyle(
+                fontSize: width * 0.255,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.6,
+                color: ink,
+                height: 1.0,
+              ),
+            ),
+            const Spacer(),
+            CustomPaint(
+              size: Size(width * 0.78, 1.5),
+              painter: _DashedLinePainter(color: ink.withValues(alpha: 0.22)),
+            ),
+            const Spacer(),
+            SizedBox(
+              width: width * 0.68,
+              height: height * 0.16,
+              child: CustomPaint(
+                painter: _BarcodePainter(color: ink.withValues(alpha: 0.78)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ============================================================================
-// FULL EVENT PAGE — Interactive & Animated Lucky Winter Draw
+// FULL EVENT PAGE — Editorial Raffle Pass & Anonymous Queue
 // ============================================================================
 
 class LuckyWinterScreen extends ConsumerStatefulWidget {
@@ -393,56 +305,53 @@ class LuckyWinterScreen extends ConsumerStatefulWidget {
 
 class _LuckyWinterScreenState extends ConsumerState<LuckyWinterScreen>
     with TickerProviderStateMixin {
-  late final AnimationController _ambientCtrl;
-  late final AnimationController _confettiCtrl;
-  late final List<_SnowFlake> _flakes;
-  late final List<_ConfettiPiece> _confetti;
+  late final AnimationController _snowCtrl;
+  late final AnimationController _burstCtrl;
+  late final List<_Flake> _flakes;
+  late final List<_SparkDot> _sparks;
   Timer? _countdownTimer;
-  Timer? _sparkleTimer;
   DateTime _now = DateTime.now().toUtc();
   Offset _tilt = Offset.zero;
-  bool _showSparkleBanner = false;
 
   @override
   void initState() {
     super.initState();
-    _ambientCtrl = AnimationController(
+    _snowCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 14),
+      duration: const Duration(seconds: 15),
     )..repeat();
-    _confettiCtrl = AnimationController(
+    _burstCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
+      duration: const Duration(milliseconds: 950),
     );
 
     final rng = math.Random(2027);
     _flakes = List.generate(
-      48,
-      (i) => _SnowFlake(
+      34,
+      (_) => _Flake(
         x: rng.nextDouble(),
         y: rng.nextDouble(),
-        size: 1.5 + rng.nextDouble() * 3.4,
-        speed: 0.35 + rng.nextDouble() * 0.9,
+        r: 1.0 + rng.nextDouble() * 2.1,
+        speed: 0.3 + rng.nextDouble() * 0.7,
         phase: rng.nextDouble() * math.pi * 2,
-        opacity: 0.25 + rng.nextDouble() * 0.6,
+        alpha: 0.14 + rng.nextDouble() * 0.32,
       ),
     );
 
-    const palette = [
-      Color(0xFFFDE047),
-      Color(0xFF4ADE80),
-      Color(0xFF38BDF8),
-      Color(0xFFF97316),
+    // Subtle monochrome + warm champagne micro-sparks (no cartoon rainbow)
+    const tones = [
       Color(0xFFFFFFFF),
+      Color(0xFFE7E2D4),
+      Color(0xFF4ADE80),
+      Color(0xFFA1A1AA),
     ];
-    _confetti = List.generate(
-      44,
-      (i) => _ConfettiPiece(
-        angle: -math.pi / 2 + (rng.nextDouble() - 0.5) * 1.9,
-        velocity: 180 + rng.nextDouble() * 240,
-        spin: (rng.nextDouble() - 0.5) * 8,
-        color: palette[i % palette.length],
-        size: 5 + rng.nextDouble() * 5,
+    _sparks = List.generate(
+      26,
+      (i) => _SparkDot(
+        angle: -math.pi / 2 + (rng.nextDouble() - 0.5) * 2.4,
+        speed: 110 + rng.nextDouble() * 170,
+        radius: 2.0 + rng.nextDouble() * 2.6,
+        color: tones[i % tones.length],
       ),
     );
 
@@ -458,20 +367,14 @@ class _LuckyWinterScreenState extends ConsumerState<LuckyWinterScreen>
   @override
   void dispose() {
     _countdownTimer?.cancel();
-    _sparkleTimer?.cancel();
-    _ambientCtrl.dispose();
-    _confettiCtrl.dispose();
+    _snowCtrl.dispose();
+    _burstCtrl.dispose();
     super.dispose();
   }
 
-  void _burstConfetti() {
-    HapticFeedback.mediumImpact();
-    _confettiCtrl.forward(from: 0);
-    setState(() => _showSparkleBanner = true);
-    _sparkleTimer?.cancel();
-    _sparkleTimer = Timer(const Duration(milliseconds: 1800), () {
-      if (mounted) setState(() => _showSparkleBanner = false);
-    });
+  void _tapPass() {
+    HapticFeedback.lightImpact();
+    _burstCtrl.forward(from: 0);
   }
 
   @override
@@ -491,418 +394,308 @@ class _LuckyWinterScreenState extends ConsumerState<LuckyWinterScreen>
         body: Stack(
           children: [
             RefreshIndicator(
-              color: const Color(0xFFF59E0B),
+              color: c.ink,
               onRefresh: () =>
                   ref.read(sabkeProvider.notifier).refreshLuckyWinterStatus(),
               child: ListView(
-                padding: const EdgeInsets.only(bottom: 112),
+                padding: const EdgeInsets.only(bottom: 108),
                 children: [
-                  // Animated Winter Night Hero + 3D Golden Ticket
+                  // Minimal obsidian hero with real die-cut raffle pass
                   ClipRect(
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Color(0xFF071324),
-                                  Color(0xFF102C4A),
-                                  Color(0xFF0C4A43),
+                    child: Container(
+                      color: const Color(0xFF0E1116),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: AnimatedBuilder(
+                              animation: _snowCtrl,
+                              builder: (_, _) => CustomPaint(
+                                painter: _SubtleSnowPainter(
+                                  progress: _snowCtrl.value,
+                                  flakes: _flakes,
+                                ),
+                              ),
+                            ),
+                          ),
+                          SafeArea(
+                            bottom: false,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      PressScale(
+                                        onTap: () {
+                                          if (context.canPop()) {
+                                            context.pop();
+                                          } else {
+                                            context.go('/home');
+                                          }
+                                        },
+                                        child: Container(
+                                          width: 38,
+                                          height: 38,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.08),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.14),
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.arrow_back_rounded,
+                                            color: Colors.white,
+                                            size: 19,
+                                          ),
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      Text(
+                                        '$drawDay  ·  $drawTime',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white
+                                              .withValues(alpha: 0.66),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 22),
+                                  Text(
+                                    'LUCKY WINTER',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.8,
+                                      color: Colors.white
+                                          .withValues(alpha: 0.55),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  const Text(
+                                    'Win ₹1,000',
+                                    style: TextStyle(
+                                      fontSize: 38,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                      letterSpacing: -1.3,
+                                      height: 0.98,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'One first order of ₹30 or more enters Sunday’s live hostel draw.',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      color: Colors.white
+                                          .withValues(alpha: 0.72),
+                                      height: 1.38,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+
+                                  // Interactive die-cut physical raffle ticket
+                                  GestureDetector(
+                                    onPanUpdate: (d) {
+                                      setState(() {
+                                        _tilt = Offset(
+                                          (_tilt.dx + d.delta.dx * 0.007)
+                                              .clamp(-0.22, 0.22),
+                                          (_tilt.dy - d.delta.dy * 0.007)
+                                              .clamp(-0.22, 0.22),
+                                        );
+                                      });
+                                    },
+                                    onPanEnd: (_) =>
+                                        setState(() => _tilt = Offset.zero),
+                                    onTap: _tapPass,
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 220),
+                                      curve: Curves.easeOutCubic,
+                                      transform: Matrix4.identity()
+                                        ..setEntry(3, 2, 0.0012)
+                                        ..rotateX(_tilt.dy)
+                                        ..rotateY(_tilt.dx),
+                                      transformAlignment: Alignment.center,
+                                      child: _PhysicalRafflePass(
+                                        status: status,
+                                        isLoggedIn: isLoggedIn,
+                                        drawDay: drawDay,
+                                        shimmer: _snowCtrl,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+
+                                  // Bare crisp tabular countdown
+                                  _MinimalCountdown(remaining: remaining),
                                 ],
                               ),
                             ),
                           ),
-                        ),
-                        Positioned.fill(
-                          child: AnimatedBuilder(
-                            animation: _ambientCtrl,
-                            builder: (_, _) => CustomPaint(
-                              painter: _HeroSnowPainter(
-                                progress: _ambientCtrl.value,
-                                flakes: _flakes,
-                              ),
-                            ),
-                          ),
-                        ),
-                        SafeArea(
-                          bottom: false,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 26),
-                            child: Column(
-                              children: [
-                                // Top bar
-                                Row(
-                                  children: [
-                                    PressScale(
-                                      onTap: () {
-                                        if (context.canPop()) {
-                                          context.pop();
-                                        } else {
-                                          context.go('/home');
-                                        }
-                                      },
-                                      child: Container(
-                                        width: 40,
-                                        height: 40,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.14),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.22),
-                                          ),
-                                        ),
-                                        child: const Icon(
-                                          Icons.arrow_back_rounded,
-                                          color: Colors.white,
-                                          size: 20,
-                                        ),
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 11, vertical: 5),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFFCD34D)
-                                            .withValues(alpha: 0.18),
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                        border: Border.all(
-                                          color: const Color(0xFFFCD34D)
-                                              .withValues(alpha: 0.5),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(Icons.ac_unit_rounded,
-                                              size: 13,
-                                              color: Color(0xFFFDE68A)),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            drawDay.toUpperCase(),
-                                            style: const TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: 0.7,
-                                              color: Color(0xFFFDE68A),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 18),
-                                const Text(
-                                  'LUCKY WINTER DRAW',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 2.2,
-                                    color: Color(0xFF7DD3FC),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                const Text(
-                                  'Win ₹1,000 Cash',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 32,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                    letterSpacing: -0.7,
-                                    height: 1.05,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Place your first ₹30+ order & your ticket enters next Sunday’s live draw.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.white.withValues(alpha: 0.84),
-                                    height: 1.35,
-                                  ),
-                                ),
-                                const SizedBox(height: 22),
-
-                                // Interactive 3D-tilting Golden Ticket
-                                GestureDetector(
-                                  onPanUpdate: (d) {
-                                    setState(() {
-                                      _tilt = Offset(
-                                        (_tilt.dx + d.delta.dx * 0.008)
-                                            .clamp(-0.28, 0.28),
-                                        (_tilt.dy - d.delta.dy * 0.008)
-                                            .clamp(-0.28, 0.28),
-                                      );
-                                    });
-                                  },
-                                  onPanEnd: (_) =>
-                                      setState(() => _tilt = Offset.zero),
-                                  onTap: _burstConfetti,
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 220),
-                                    curve: Curves.easeOutCubic,
-                                    transform: Matrix4.identity()
-                                      ..setEntry(3, 2, 0.0014)
-                                      ..rotateX(_tilt.dy)
-                                      ..rotateY(_tilt.dx),
-                                    transformAlignment: Alignment.center,
-                                    child: _GoldenTicketCard(
-                                      status: status,
-                                      isLoggedIn: isLoggedIn,
-                                      animValue: _ambientCtrl,
-                                      sparkleActive: _showSparkleBanner,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Tap or tilt ticket for confetti ✨',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white.withValues(alpha: 0.62),
-                                  ),
-                                ),
-                                const SizedBox(height: 20),
-
-                                // Live Countdown
-                                _CountdownStrip(
-                                  remaining: remaining,
-                                  drawDay: drawDay,
-                                  drawTime: drawTime,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
 
-                  // Body cards
+                  // Flat editorial sections directly on canvas (no nested card soup)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Live Queue & Registered Count (PRIVACY-SAFE — no names!)
-                        StaggerReveal(
-                          index: 1,
-                          child: SabkeCard(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const BreathingDot(
-                                      color: Color(0xFF10B981),
-                                      size: 7.5,
-                                    ),
-                                    const SizedBox(width: 7),
-                                    Text(
-                                      'LIVE DRAW QUEUE',
-                                      style: context.text.labelSmall?.copyWith(
-                                        letterSpacing: 0.9,
-                                        color: c.inkSecondary,
+                        // Queue numbers
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  RollingInt(
+                                    value: status.totalRegistered,
+                                    builder: (_, v) => Text(
+                                      '$v',
+                                      style: SabkeTheme.mono(
+                                        context,
+                                        fontSize: 34,
+                                        fontWeight: FontWeight.w800,
+                                        color: c.ink,
                                       ),
                                     ),
-                                    const Spacer(),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: c.brandSoft,
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.lock_outline_rounded,
-                                              size: 11, color: c.brand),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            'Names hidden',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w800,
-                                              color: c.brand,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: _QueueStatBox(
-                                        label: 'Registered',
-                                        valueWidget: RollingInt(
-                                          value: status.totalRegistered,
-                                          builder: (_, v) => Text(
-                                            '$v',
-                                            style: SabkeTheme.mono(
-                                              context,
-                                              fontSize: 28,
-                                              fontWeight: FontWeight.w900,
-                                              color: c.ink,
-                                            ),
-                                          ),
-                                        ),
-                                        sub: status.totalRegistered == 1
-                                            ? 'student in pool'
-                                            : 'students in pool',
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: _QueueStatBox(
-                                        label: status.isRegistered
-                                            ? 'Your Ticket'
-                                            : 'Next Spot',
-                                        highlight: true,
-                                        valueWidget: Text(
-                                          status.isRegistered
-                                              ? '#${status.userTicketNumber}'
-                                              : (status.hasPriorOrderBelowMin
-                                                  ? '—'
-                                                  : '#${status.nextTicketPreview}'),
-                                          style: SabkeTheme.mono(
-                                            context,
-                                            fontSize: 28,
-                                            fontWeight: FontWeight.w900,
-                                            color: c.brand,
-                                          ),
-                                        ),
-                                        sub: status.isRegistered
-                                            ? 'confirmed entry'
-                                            : (status.hasPriorOrderBelowMin
-                                                ? '1st order < ₹30'
-                                                : 'if you order now'),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-                                _AnonymousTicketQueueGrid(status: status),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 14),
-
-                        // How to Enter (3 interactive checklist steps)
-                        StaggerReveal(
-                          index: 2,
-                          child: SabkeCard(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'HOW TO ENTER',
-                                  style: context.text.labelSmall?.copyWith(
-                                    letterSpacing: 0.9,
-                                    color: c.inkSecondary,
                                   ),
-                                ),
-                                const SizedBox(height: 12),
-                                _StepRow(
-                                  number: '1',
-                                  done: isLoggedIn,
-                                  title: 'Sign in to SabkeSath',
-                                  subtitle: isLoggedIn
-                                      ? 'Account verified & ready'
-                                      : 'Use your hostel mobile number',
-                                ),
-                                _StepRow(
-                                  number: '2',
-                                  done: status.isRegistered,
-                                  title: 'Place your 1st order (min ₹30)',
-                                  subtitle: status.isRegistered
-                                      ? 'Entry confirmed · ${status.qualifyingOrderCode ?? ''}'
-                                      : (status.hasPriorOrderBelowMin
-                                          ? 'Your first order was below ₹30'
-                                          : 'Automatic ticket assigned right after ordering'),
-                                ),
-                                _StepRow(
-                                  number: '3',
-                                  done: false,
-                                  isLast: true,
-                                  title: 'Wait for $drawDay live draw',
-                                  subtitle:
-                                      'Winner takes home ₹1,000 cash prize!',
-                                ),
-                              ],
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Entered so far',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: c.inkMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                            Container(
+                              width: 1,
+                              height: 44,
+                              color: c.border,
+                            ),
+                            const SizedBox(width: 22),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    status.isRegistered
+                                        ? '#${_serial(status.userTicketNumber!)}'
+                                        : (status.hasPriorOrderBelowMin
+                                            ? '—'
+                                            : '#${_serial(status.nextTicketPreview)}'),
+                                    style: SabkeTheme.mono(
+                                      context,
+                                      fontSize: 34,
+                                      fontWeight: FontWeight.w800,
+                                      color: status.isRegistered
+                                          ? c.brand
+                                          : c.ink,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    status.isRegistered
+                                        ? 'Your ticket'
+                                        : (status.hasPriorOrderBelowMin
+                                            ? '1st order under ₹30'
+                                            : 'Next open spot'),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: c.inkMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 18),
+                        _TicketTapeRow(status: status),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Participant names are kept private.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: c.inkMuted,
                           ),
+                        ),
+
+                        const SizedBox(height: 26),
+                        Divider(height: 1, color: c.border),
+                        const SizedBox(height: 22),
+
+                        // How it works (01 / 02 / 03 editorial rows)
+                        Text(
+                          'HOW IT WORKS',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.3,
+                            color: c.inkMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        _EditorialStep(
+                          numLabel: '01',
+                          done: isLoggedIn,
+                          title: 'Sign in with your mobile number',
+                          sub: isLoggedIn
+                              ? 'Account ready.'
+                              : 'Takes 20 seconds with SMS OTP.',
+                        ),
+                        _EditorialStep(
+                          numLabel: '02',
+                          done: status.isRegistered,
+                          title: 'Place your first order of ₹30+',
+                          sub: status.isRegistered
+                              ? 'Confirmed on order ${status.qualifyingOrderCode ?? ''}.'
+                              : 'Your ticket number locks automatically.',
+                        ),
+                        _EditorialStep(
+                          numLabel: '03',
+                          done: false,
+                          title: 'Winner drawn on $drawDay',
+                          sub: '₹1,000 sent directly via UPI.',
                         ),
 
                         const SizedBox(height: 14),
+                        Divider(height: 1, color: c.border),
+                        const SizedBox(height: 22),
 
-                        // Terms & Conditions
-                        StaggerReveal(
-                          index: 3,
-                          child: SabkeCard(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(Icons.description_outlined,
-                                        size: 16, color: c.inkSecondary),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'TERMS & CONDITIONS',
-                                      style: context.text.labelSmall?.copyWith(
-                                        letterSpacing: 0.9,
-                                        color: c.inkSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                const _TermBullet(
-                                  'Eligible only on your very first valid order on SabkeSath.',
-                                ),
-                                const _TermBullet(
-                                  'Minimum order value must be ₹30 or more.',
-                                ),
-                                _TermBullet(
-                                  'Lucky draw will be held on $drawDay at $drawTime IST.',
-                                ),
-                                const _TermBullet(
-                                  'One lucky winner receives a ₹1,000 cash prize directly via UPI.',
-                                ),
-                                const _TermBullet(
-                                  'Cancelled, rejected, or fully refunded orders are excluded.',
-                                ),
-                                const _TermBullet(
-                                  'One entry per student account. Admin/team accounts cannot win.',
-                                ),
-                                const _TermBullet(
-                                  'Privacy promise: only total count & your own queue number are shown — other participants’ names are never displayed.',
-                                ),
-                              ],
-                            ),
+                        // Terms & Conditions — calm fine print
+                        Text(
+                          'TERMS & CONDITIONS',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.3,
+                            color: c.inkMuted,
                           ),
                         ),
+                        const SizedBox(height: 12),
+                        const _FinePrint('Valid on a user’s first order on SabkeSath only.'),
+                        const _FinePrint('Minimum order value must be ₹30 (before any 1–9p offset).'),
+                        _FinePrint('Draw takes place on $drawDay at $drawTime IST.'),
+                        const _FinePrint('One winner receives ₹1,000 via UPI.'),
+                        const _FinePrint('Cancelled, rejected, or fully refunded orders do not qualify.'),
+                        const _FinePrint('One entry per student account. Admin accounts are excluded.'),
+                        const _FinePrint('Only total count and your own ticket number are shown.'),
                       ],
                     ),
                   ),
@@ -910,19 +703,19 @@ class _LuckyWinterScreenState extends ConsumerState<LuckyWinterScreen>
               ),
             ),
 
-            // Confetti burst overlay
+            // Subtle foil-sparkle burst on ticket tap
             Positioned.fill(
               child: IgnorePointer(
                 child: AnimatedBuilder(
-                  animation: _confettiCtrl,
+                  animation: _burstCtrl,
                   builder: (_, _) {
-                    if (_confettiCtrl.value <= 0 || _confettiCtrl.value >= 1) {
+                    if (_burstCtrl.value <= 0 || _burstCtrl.value >= 1) {
                       return const SizedBox.shrink();
                     }
                     return CustomPaint(
-                      painter: _ConfettiPainter(
-                        progress: _confettiCtrl.value,
-                        pieces: _confetti,
+                      painter: _SparkBurstPainter(
+                        progress: _burstCtrl.value,
+                        sparks: _sparks,
                       ),
                     );
                   },
@@ -930,36 +723,32 @@ class _LuckyWinterScreenState extends ConsumerState<LuckyWinterScreen>
               ),
             ),
 
-            // Sticky bottom CTA
+            // Clean bottom CTA
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
               child: Container(
                 padding: EdgeInsets.fromLTRB(
-                  16,
+                  20,
                   12,
-                  16,
+                  20,
                   MediaQuery.of(context).padding.bottom + 14,
                 ),
                 decoration: BoxDecoration(
-                  color: c.surface.withValues(alpha: 0.95),
+                  color: c.surface,
                   border: Border(top: BorderSide(color: c.border)),
-                  boxShadow: c.floatingShadow,
                 ),
                 child: SabkeButton(
                   label: !isLoggedIn
-                      ? 'Sign in · Claim #${status.nextTicketPreview}'
+                      ? 'Sign in to enter'
                       : status.isRegistered
-                          ? 'Entered! #${status.userTicketNumber} · Shop More'
+                          ? 'Entered · Ticket #${_serial(status.userTicketNumber!)}'
                           : status.isAdminViewer
-                              ? 'Back to Shop'
+                              ? 'Back to shop'
                               : status.hasPriorOrderBelowMin
-                                  ? 'Browse Catalog'
-                                  : 'Order ₹30+ · Claim #${status.nextTicketPreview}',
-                  icon: status.isRegistered
-                      ? Icons.celebration_rounded
-                      : Icons.shopping_bag_outlined,
+                                  ? 'Browse catalog'
+                                  : 'Order ₹30+ to enter',
                   onPressed: () {
                     if (!isLoggedIn) {
                       ref
@@ -967,10 +756,7 @@ class _LuckyWinterScreenState extends ConsumerState<LuckyWinterScreen>
                           .setPendingReturnRoute('/lucky-winter');
                       context.push('/login');
                     } else if (status.isRegistered) {
-                      _burstConfetti();
-                      Future.delayed(const Duration(milliseconds: 500), () {
-                        if (context.mounted) context.go('/catalog');
-                      });
+                      _tapPass();
                     } else {
                       context.go('/catalog');
                     }
@@ -985,78 +771,54 @@ class _LuckyWinterScreenState extends ConsumerState<LuckyWinterScreen>
   }
 }
 
-class _GoldenTicketCard extends StatelessWidget {
-  const _GoldenTicketCard({
+/// Real die-cut horizontal raffle pass with side notches, tear line & barcode.
+class _PhysicalRafflePass extends StatelessWidget {
+  const _PhysicalRafflePass({
     required this.status,
     required this.isLoggedIn,
-    required this.animValue,
-    required this.sparkleActive,
+    required this.drawDay,
+    required this.shimmer,
   });
 
   final LuckyWinterStatus status;
   final bool isLoggedIn;
-  final Animation<double> animValue;
-  final bool sparkleActive;
+  final String drawDay;
+  final Animation<double> shimmer;
 
   @override
   Widget build(BuildContext context) {
     final isEntered = status.isRegistered;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFFEF08A),
-            Color(0xFFF59E0B),
-            Color(0xFFFEF9C3),
-            Color(0xFFB45309),
-          ],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFFBBF24)
-                .withValues(alpha: sparkleActive ? 0.65 : 0.35),
-            blurRadius: sparkleActive ? 34 : 22,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+    final bg = isEntered ? const Color(0xFFECFDF5) : const Color(0xFFF6F4EE);
+    const ink = Color(0xFF111318);
+    final accent = isEntered ? const Color(0xFF047857) : const Color(0xFF111318);
+    final serialText = isEntered
+        ? _serial(status.userTicketNumber!)
+        : (status.hasPriorOrderBelowMin
+            ? '---'
+            : _serial(status.nextTicketPreview));
+
+    return ClipPath(
+      clipper: const _HorizontalTicketClipper(notchRadius: 10, splitFraction: 0.67),
+      child: Container(
+        height: 146,
+        color: bg,
         child: Stack(
           children: [
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: isEntered
-                        ? const [Color(0xFF064E3B), Color(0xFF042F2E)]
-                        : const [Color(0xFF172554), Color(0xFF0F172A)],
-                  ),
-                ),
-              ),
-            ),
-            // Moving sheen highlight across ticket
+            // Soft diagonal satin light sweep
             Positioned.fill(
               child: AnimatedBuilder(
-                animation: animValue,
+                animation: shimmer,
                 builder: (_, _) {
-                  final dx = -1.6 + animValue.value * 3.2;
+                  final dx = -1.8 + shimmer.value * 3.6;
                   return FractionallySizedBox(
-                    widthFactor: 0.45,
+                    widthFactor: 0.4,
                     alignment: Alignment(dx, 0),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
                             Colors.white.withValues(alpha: 0),
-                            const Color(0xFFFDE68A).withValues(alpha: 0.16),
+                            Colors.white.withValues(alpha: 0.55),
                             Colors.white.withValues(alpha: 0),
                           ],
                         ),
@@ -1066,116 +828,142 @@ class _GoldenTicketCard extends StatelessWidget {
                 },
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-              child: Row(
-                children: [
-                  Expanded(
+            Row(
+              children: [
+                // Main left section (67%)
+                Expanded(
+                  flex: 67,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Row(
                           children: [
-                            Icon(
-                              isEntered
-                                  ? Icons.verified_rounded
-                                  : Icons.confirmation_number_rounded,
-                              size: 16,
-                              color: const Color(0xFFFDE047),
-                            ),
-                            const SizedBox(width: 6),
                             Flexible(
                               child: Text(
                                 isEntered
                                     ? 'ENTRY CONFIRMED'
                                     : (status.isAdminViewer
                                         ? 'ADMIN PREVIEW'
-                                        : (status.hasPriorOrderBelowMin
-                                            ? 'NOT ELIGIBLE'
-                                            : 'YOUR DRAW TICKET')),
+                                        : 'SABKESATH RAFFLE'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.0,
-                                  color: Color(0xFFFDE047),
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.2,
+                                  color: accent.withValues(alpha: 0.65),
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
-                        Text(
-                          isEntered
-                              ? 'Queue #${status.userTicketNumber}'
-                              : (status.hasPriorOrderBelowMin
-                                  ? '1st Order < ₹30'
-                                  : 'Slot #${status.nextTicketPreview} Open'),
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            letterSpacing: -0.5,
-                            height: 1.05,
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'NO. $serialText',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.8,
+                                color: accent,
+                                height: 1.0,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              isEntered
+                                  ? 'Order ${status.qualifyingOrderCode ?? ''}'
+                                  : (status.hasPriorOrderBelowMin
+                                      ? 'First order was below ₹30'
+                                      : (isLoggedIn
+                                          ? 'Unlocks on your ₹30+ first order'
+                                          : 'Sign in & order ₹30+ to lock')),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: ink.withValues(alpha: 0.56),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 5),
-                        Text(
-                          isEntered
-                              ? 'Order ${status.qualifyingOrderCode ?? ''} · Good luck!'
-                              : (isLoggedIn
-                                  ? 'Complete a ₹30+ first order to lock it in'
-                                  : 'Sign in & order ₹30+ to grab this spot'),
-                          style: TextStyle(
-                            fontSize: 11.8,
-                            color: Colors.white.withValues(alpha: 0.78),
-                            fontWeight: FontWeight.w500,
+                        SizedBox(
+                          height: 18,
+                          width: 140,
+                          child: CustomPaint(
+                            painter: _BarcodePainter(
+                              color: ink.withValues(alpha: 0.8),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Container(
-                    width: 1.2,
-                    height: 68,
-                    color: const Color(0xFFFDE047).withValues(alpha: 0.35),
+                ),
+
+                // Perforated vertical tear line
+                SizedBox(
+                  width: 1.5,
+                  height: 112,
+                  child: CustomPaint(
+                    painter: _VerticalDashedPainter(
+                      color: ink.withValues(alpha: 0.22),
+                    ),
                   ),
-                  const SizedBox(width: 14),
-                  Column(
-                    children: [
-                      const Text(
-                        'PRIZE',
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
-                          color: Color(0xFFFDE68A),
+                ),
+
+                // Right stub (33%)
+                Expanded(
+                  flex: 33,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 16, 14, 16),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'PRIZE',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.3,
+                            color: ink.withValues(alpha: 0.45),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        '₹1,000',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFFFDE047),
+                        const SizedBox(height: 2),
+                        const Text(
+                          '₹1,000',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
+                            color: ink,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '1 Winner',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: 0.72),
+                        const SizedBox(height: 10),
+                        Text(
+                          drawDay.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 8.8,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                            color: ink.withValues(alpha: 0.5),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
@@ -1184,165 +972,47 @@ class _GoldenTicketCard extends StatelessWidget {
   }
 }
 
-class _CountdownStrip extends StatelessWidget {
-  const _CountdownStrip({
-    required this.remaining,
-    required this.drawDay,
-    required this.drawTime,
-  });
-
+class _MinimalCountdown extends StatelessWidget {
+  const _MinimalCountdown({required this.remaining});
   final Duration remaining;
-  final String drawDay;
-  final String drawTime;
 
   @override
   Widget build(BuildContext context) {
     final safe = remaining.isNegative ? Duration.zero : remaining;
-    final days = safe.inDays;
-    final hours = safe.inHours.remainder(24);
-    final mins = safe.inMinutes.remainder(60);
-    final secs = safe.inSeconds.remainder(60);
+    final d = safe.inDays.toString().padLeft(2, '0');
+    final h = safe.inHours.remainder(24).toString().padLeft(2, '0');
+    final m = safe.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = safe.inSeconds.remainder(60).toString().padLeft(2, '0');
 
-    return Column(
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          remaining.isNegative
-              ? 'DRAW HAPPENING NOW!'
-              : 'DRAW ON $drawDay · $drawTime IST'.toUpperCase(),
+          remaining.isNegative ? 'DRAW LIVE' : 'DRAW IN',
           style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w800,
-            letterSpacing: 1.0,
-            color: Colors.white.withValues(alpha: 0.74),
+            letterSpacing: 1.2,
+            color: Colors.white.withValues(alpha: 0.46),
           ),
         ),
-        const SizedBox(height: 9),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _TimeBox(value: days.toString().padLeft(2, '0'), label: 'DAYS'),
-            _colon(),
-            _TimeBox(value: hours.toString().padLeft(2, '0'), label: 'HRS'),
-            _colon(),
-            _TimeBox(value: mins.toString().padLeft(2, '0'), label: 'MIN'),
-            _colon(),
-            _TimeBox(value: secs.toString().padLeft(2, '0'), label: 'SEC'),
-          ],
+        Text(
+          '${d}d  ·  ${h}h  ·  ${m}m  ·  ${s}s',
+          style: SabkeTheme.mono(
+            context,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: Colors.white.withValues(alpha: 0.92),
+          ),
         ),
       ],
     );
   }
-
-  Widget _colon() => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5),
-        child: Text(
-          ':',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w900,
-            color: Colors.white.withValues(alpha: 0.6),
-          ),
-        ),
-      );
 }
 
-class _TimeBox extends StatelessWidget {
-  const _TimeBox({required this.value, required this.label});
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 58,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-      ),
-      child: Column(
-        children: [
-          FlipText(
-            text: value,
-            style: SabkeTheme.mono(
-              context,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-            ),
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 8.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
-              color: const Color(0xFFFDE68A).withValues(alpha: 0.85),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QueueStatBox extends StatelessWidget {
-  const _QueueStatBox({
-    required this.label,
-    required this.valueWidget,
-    required this.sub,
-    this.highlight = false,
-  });
-
-  final String label;
-  final Widget valueWidget;
-  final String sub;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-      decoration: BoxDecoration(
-        color: highlight ? c.brandSoft : c.surfaceSunken,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: highlight ? c.brand.withValues(alpha: 0.35) : c.border,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.7,
-              color: highlight ? c.brand : c.inkMuted,
-            ),
-          ),
-          const SizedBox(height: 3),
-          valueWidget,
-          Text(
-            sub,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: c.inkSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Visual anonymous ticket queue — displays ONLY ticket numbers, never names!
-class _AnonymousTicketQueueGrid extends StatelessWidget {
-  const _AnonymousTicketQueueGrid({required this.status});
+/// Sleek horizontal anonymous numbered tape — zero names, zero lock icon clutter.
+class _TicketTapeRow extends StatelessWidget {
+  const _TicketTapeRow({required this.status});
   final LuckyWinterStatus status;
 
   @override
@@ -1352,196 +1022,134 @@ class _AnonymousTicketQueueGrid extends StatelessWidget {
     final mine = status.userTicketNumber;
     final nextSpot = status.nextTicketPreview;
 
-    // Show a compact, meaningful slice around total / user ticket
-    final spots = <int>{};
-    if (total == 0) {
-      spots.addAll([1, 2, 3, 4, 5]);
-    } else if (total <= 18) {
-      for (var i = 1; i <= total + 1; i++) {
-        spots.add(i);
+    final nums = <int>{};
+    if (total <= 10) {
+      for (var i = 1; i <= math.max(5, total + 1); i++) {
+        nums.add(i);
       }
     } else {
-      for (var i = 1; i <= 4; i++) {
-        spots.add(i);
+      for (var i = 1; i <= 3; i++) {
+        nums.add(i);
       }
       if (mine != null) {
         for (var i = mine - 1; i <= mine + 1; i++) {
-          if (i >= 1 && i <= total) spots.add(i);
+          if (i >= 1 && i <= total) nums.add(i);
         }
       }
-      for (var i = total - 2; i <= total + 1; i++) {
-        if (i >= 1) spots.add(i);
-      }
+      nums.addAll([total - 1, total, nextSpot]);
     }
-    final ordered = spots.toList()..sort();
+    final ordered = nums.toList()..sort();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (var i = 0; i < ordered.length; i++) ...[
-              if (i > 0 && ordered[i] > ordered[i - 1] + 1)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-                  child: Text('···', style: TextStyle(color: c.inkMuted)),
-                ),
-              Builder(builder: (_) {
-                final num = ordered[i];
-                final isMine = mine == num;
-                final isNext = !status.isRegistered &&
-                    !status.hasPriorOrderBelowMin &&
-                    num == nextSpot;
-                final isTaken = num <= total && !isMine;
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: ordered.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        itemBuilder: (_, i) {
+          final n = ordered[i];
+          final isMine = mine == n;
+          final isNext = !status.isRegistered &&
+              !status.hasPriorOrderBelowMin &&
+              n == nextSpot;
+          final taken = n <= total && !isMine;
 
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isMine
-                        ? const Color(0xFFF59E0B)
-                        : isNext
-                            ? c.brandSoft
-                            : isTaken
-                                ? c.surfaceSunken
-                                : c.canvas,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isMine
-                          ? const Color(0xFFB45309)
-                          : isNext
-                              ? c.brand
-                              : c.border,
-                      width: (isMine || isNext) ? 1.4 : 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isMine
-                            ? Icons.star_rounded
-                            : isNext
-                                ? Icons.confirmation_number_outlined
-                                : isTaken
-                                    ? Icons.lock_rounded
-                                    : Icons.add_rounded,
-                        size: 12,
-                        color: isMine
-                            ? const Color(0xFF451A03)
-                            : isNext
-                                ? c.brand
-                                : c.inkMuted,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        isMine
-                            ? '#$num YOU'
-                            : isNext
-                                ? '#$num NEXT'
-                                : '#$num',
-                        style: SabkeTheme.mono(
-                          context,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: isMine
-                              ? const Color(0xFF451A03)
-                              : isNext
-                                  ? c.brand
-                                  : isTaken
-                                      ? c.inkSecondary
-                                      : c.inkMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ],
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          total == 0
-              ? 'Be the very first student to lock in Ticket #1!'
-              : status.isRegistered
-                  ? 'You hold Ticket #$mine out of $total registered.'
-                  : 'Place a ₹30+ first order to claim Ticket #$nextSpot.',
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: c.inkSecondary,
-          ),
-        ),
-      ],
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isMine
+                  ? c.brand
+                  : isNext
+                      ? c.ink
+                      : taken
+                          ? c.surfaceSunken
+                          : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: isMine
+                    ? c.brand
+                    : isNext
+                        ? c.ink
+                        : c.border,
+              ),
+            ),
+            child: Text(
+              isMine
+                  ? '#${_serial(n)} YOU'
+                  : isNext
+                      ? '#${_serial(n)} NEXT'
+                      : '#${_serial(n)}',
+              style: SabkeTheme.mono(
+                context,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: (isMine || isNext)
+                    ? (isMine ? Colors.white : c.surface)
+                    : (taken ? c.inkSecondary : c.inkMuted),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
-class _StepRow extends StatelessWidget {
-  const _StepRow({
-    required this.number,
+class _EditorialStep extends StatelessWidget {
+  const _EditorialStep({
+    required this.numLabel,
     required this.done,
     required this.title,
-    required this.subtitle,
-    this.isLast = false,
+    required this.sub,
   });
 
-  final String number;
+  final String numLabel;
   final bool done;
   final String title;
-  final String subtitle;
-  final bool isLast;
+  final String sub;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(
-              color: done ? c.brand : c.surfaceSunken,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: done ? c.brand : c.borderStrong,
-              ),
-            ),
-            child: Center(
-              child: done
-                  ? const Icon(Icons.check_rounded,
-                      size: 15, color: Colors.white)
-                  : Text(
-                      number,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: c.inkSecondary,
-                      ),
+          SizedBox(
+            width: 30,
+            child: done
+                ? Icon(Icons.check_circle_rounded, size: 18, color: c.brand)
+                : Text(
+                    numLabel,
+                    style: SabkeTheme.mono(
+                      context,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: c.inkMuted,
                     ),
-            ),
+                  ),
           ),
-          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: context.text.titleSmall?.copyWith(
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                     color: done ? c.brand : c.ink,
                   ),
                 ),
-                const SizedBox(height: 1),
+                const SizedBox(height: 2),
                 Text(
-                  subtitle,
-                  style: context.text.bodySmall?.copyWith(fontSize: 12),
+                  sub,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: c.inkMuted,
+                  ),
                 ),
               ],
             ),
@@ -1552,181 +1160,223 @@ class _StepRow extends StatelessWidget {
   }
 }
 
-class _TermBullet extends StatelessWidget {
-  const _TermBullet(this.text);
+class _FinePrint extends StatelessWidget {
+  const _FinePrint(this.text);
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 7),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            margin: const EdgeInsets.only(top: 6),
-            width: 5,
-            height: 5,
-            decoration: BoxDecoration(
-              color: c.brand,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 12.4,
-                height: 1.38,
-                color: c.inkSecondary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        '–  $text',
+        style: TextStyle(
+          fontSize: 12.2,
+          height: 1.38,
+          color: context.colors.inkSecondary,
+        ),
       ),
     );
   }
 }
 
 // ============================================================================
-// CUSTOM PAINTERS — Falling Snow, Shimmer Wave & Confetti Burst
+// TICKET CLIPPERS & MINIMAL PAINTERS
 // ============================================================================
 
-class _SnowFlake {
-  const _SnowFlake({
+class _StubClipper extends CustomClipper<Path> {
+  const _StubClipper({required this.notchRadius, required this.notchFraction});
+  final double notchRadius;
+  final double notchFraction;
+
+  @override
+  Path getClip(Size size) {
+    final r = notchRadius;
+    final y = size.height * notchFraction;
+    final outer = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Offset.zero & size,
+        const Radius.circular(10),
+      ));
+    final cutouts = Path()
+      ..addOval(Rect.fromCircle(center: Offset(0, y), radius: r))
+      ..addOval(Rect.fromCircle(center: Offset(size.width, y), radius: r));
+    return Path.combine(PathOperation.difference, outer, cutouts);
+  }
+
+  @override
+  bool shouldReclip(_StubClipper old) => false;
+}
+
+class _HorizontalTicketClipper extends CustomClipper<Path> {
+  const _HorizontalTicketClipper({
+    required this.notchRadius,
+    required this.splitFraction,
+  });
+
+  final double notchRadius;
+  final double splitFraction;
+
+  @override
+  Path getClip(Size size) {
+    final r = notchRadius;
+    final x = size.width * splitFraction;
+    final outer = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Offset.zero & size,
+        const Radius.circular(14),
+      ));
+    final cutouts = Path()
+      ..addOval(Rect.fromCircle(center: Offset(x, 0), radius: r))
+      ..addOval(Rect.fromCircle(center: Offset(x, size.height), radius: r));
+    return Path.combine(PathOperation.difference, outer, cutouts);
+  }
+
+  @override
+  bool shouldReclip(_HorizontalTicketClipper old) => false;
+}
+
+class _DashedLinePainter extends CustomPainter {
+  _DashedLinePainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.2;
+    double x = 0;
+    while (x < size.width) {
+      canvas.drawLine(Offset(x, 0), Offset(x + 4, 0), paint);
+      x += 7;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedLinePainter old) => false;
+}
+
+class _VerticalDashedPainter extends CustomPainter {
+  _VerticalDashedPainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.2;
+    double y = 0;
+    while (y < size.height) {
+      canvas.drawLine(Offset(0, y), Offset(0, y + 4), paint);
+      y += 8;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_VerticalDashedPainter old) => false;
+}
+
+class _BarcodePainter extends CustomPainter {
+  _BarcodePainter({required this.color});
+  final Color color;
+
+  static const _widths = [
+    2.0, 1.0, 3.0, 1.0, 1.5, 2.5, 1.0, 2.0, 1.0, 3.0, 1.5, 1.0, 2.0, 2.5, 1.0,
+    1.5, 3.0, 1.0, 2.0, 1.0, 2.5, 1.5, 1.0, 2.0,
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    double x = 0;
+    var i = 0;
+    while (x < size.width - 2) {
+      final w = _widths[i % _widths.length];
+      if (i.isEven) {
+        canvas.drawRect(Rect.fromLTWH(x, 0, w, size.height), paint);
+      }
+      x += w + 1.4;
+      i++;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarcodePainter old) => false;
+}
+
+class _Flake {
+  const _Flake({
     required this.x,
     required this.y,
-    required this.size,
+    required this.r,
     required this.speed,
     required this.phase,
-    required this.opacity,
+    required this.alpha,
   });
 
   final double x;
   final double y;
-  final double size;
+  final double r;
   final double speed;
   final double phase;
-  final double opacity;
+  final double alpha;
 }
 
-class _BannerAtmospherePainter extends CustomPainter {
-  _BannerAtmospherePainter({
-    required this.progress,
-    required this.flakes,
-  });
-
+class _SubtleSnowPainter extends CustomPainter {
+  _SubtleSnowPainter({required this.progress, required this.flakes});
   final double progress;
-  final List<_SnowFlake> flakes;
+  final List<_Flake> flakes;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..style = PaintingStyle.fill;
     for (final f in flakes) {
       final fy = ((f.y + progress * f.speed) % 1.0) * size.height;
-      final fx = (f.x * size.width) +
-          math.sin(progress * math.pi * 2 + f.phase) * 9;
-      paint.color = Colors.white.withValues(alpha: f.opacity);
-      canvas.drawCircle(Offset(fx, fy), f.size, paint);
-    }
-
-    // Soft glowing golden orb behind right ticket
-    final glowPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          const Color(0xFFFBBF24).withValues(alpha: 0.22),
-          Colors.transparent,
-        ],
-      ).createShader(
-        Rect.fromCircle(
-          center: Offset(size.width * 0.85, size.height * 0.48),
-          radius: 78,
-        ),
-      );
-    canvas.drawCircle(
-      Offset(size.width * 0.85, size.height * 0.48),
-      78,
-      glowPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BannerAtmospherePainter old) => old.progress != progress;
-}
-
-class _HeroSnowPainter extends CustomPainter {
-  _HeroSnowPainter({required this.progress, required this.flakes});
-
-  final double progress;
-  final List<_SnowFlake> flakes;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..style = PaintingStyle.fill;
-    for (final f in flakes) {
-      final fy = ((f.y + progress * f.speed) % 1.0) * size.height;
-      final fx = (f.x * size.width) +
-          math.sin(progress * math.pi * 2 + f.phase) * 14;
-      paint.color = Colors.white.withValues(alpha: f.opacity);
-      canvas.drawCircle(Offset(fx, fy), f.size, paint);
+      final fx = f.x * size.width + math.sin(progress * math.pi * 2 + f.phase) * 8;
+      paint.color = Colors.white.withValues(alpha: f.alpha);
+      canvas.drawCircle(Offset(fx, fy), f.r, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_HeroSnowPainter old) => old.progress != progress;
+  bool shouldRepaint(_SubtleSnowPainter old) => old.progress != progress;
 }
 
-class _ConfettiPiece {
-  const _ConfettiPiece({
+class _SparkDot {
+  const _SparkDot({
     required this.angle,
-    required this.velocity,
-    required this.spin,
+    required this.speed,
+    required this.radius,
     required this.color,
-    required this.size,
   });
 
   final double angle;
-  final double velocity;
-  final double spin;
+  final double speed;
+  final double radius;
   final Color color;
-  final double size;
 }
 
-class _ConfettiPainter extends CustomPainter {
-  _ConfettiPainter({required this.progress, required this.pieces});
-
+class _SparkBurstPainter extends CustomPainter {
+  _SparkBurstPainter({required this.progress, required this.sparks});
   final double progress;
-  final List<_ConfettiPiece> pieces;
+  final List<_SparkDot> sparks;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final origin = Offset(size.width / 2, size.height * 0.34);
+    final origin = Offset(size.width / 2, size.height * 0.30);
     final t = progress;
-    final gravity = 520.0;
+    final ease = 1 - math.pow(1 - t, 3).toDouble();
     final alpha = (1.0 - t).clamp(0.0, 1.0);
     final paint = Paint()..style = PaintingStyle.fill;
 
-    for (final p in pieces) {
-      final dx = math.cos(p.angle) * p.velocity * t;
-      final dy = math.sin(p.angle) * p.velocity * t + 0.5 * gravity * t * t;
-      canvas.save();
-      canvas.translate(origin.dx + dx, origin.dy + dy);
-      canvas.rotate(p.spin * t);
-      paint.color = p.color.withValues(alpha: alpha);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset.zero, width: p.size, height: p.size * 0.55),
-          const Radius.circular(2),
-        ),
-        paint,
-      );
-      canvas.restore();
+    for (final s in sparks) {
+      final dx = math.cos(s.angle) * s.speed * ease;
+      final dy = math.sin(s.angle) * s.speed * ease + 90 * t * t;
+      paint.color = s.color.withValues(alpha: alpha);
+      canvas.drawCircle(Offset(origin.dx + dx, origin.dy + dy), s.radius, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_ConfettiPainter old) => old.progress != progress;
+  bool shouldRepaint(_SparkBurstPainter old) => old.progress != progress;
 }
