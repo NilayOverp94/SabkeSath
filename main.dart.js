@@ -125679,7 +125679,7 @@ s.push(B.R)
 s.push(A.ba3(f,a8.e,46,a8.w,new A.aMm(),new A.aMn(a6),B.xK,a8.b,i,a6.y,t.sZ))
 s.push(B.al)
 i=A.b([a6.ap8("Items Subtotal (Exact MRP)",A.c_(a9.gkh(),!1))],h)
-if(a9.gkh()>=2e4)B.b.I(i,A.b([B.R,a6.Nb("Coca-Cola Can (Offer \u20b9200+)","FREE",j)],h))
+if(a9.gkh()>=2e4)B.b.I(i,A.b([B.R,a6.Nb("Coca-Cola (Offer \u20b9200+)","FREE",j)],h))
 i.push(B.R)
 i.push(a6.Nb("Delivery & Handling","\u20b90",j))
 i.push(B.ap)
@@ -125951,7 +125951,7 @@ A.a5g.prototype={
 G(a){var s,r=null,q=t.A.a(A.l(a).c.h(0,A.af(t.i))),p=q.dy?B.uT:B.uI,o=A.a2(10),n=this.c
 n=n!=null?A.yM(new A.aQu(),B.cv,B.cX,B.bG,B.fr,B.d9,n,r,r):B.xd
 s=t.p
-return new A.am(B.vy,A.ac(A.b([A.a0(r,n,B.j,r,r,new A.X(p,r,r,o,r,r,B.o),r,42,r,r,B.fn,r,r,42),B.dM,A.aK(A.aa(A.b([A.n("Coca-Cola Original Can",r,r,r,r,A.l(a).ok.x,r,r,r),A.n("300ml \xb7 Qty 1 \xb7 Offer \u20b9200+",r,r,r,r,A.l(a).ok.Q,r,r,r)],s),B.w,r,B.h,B.i,0,B.n),1),B.aU,A.bG(A.n("FREE",r,r,r,r,A.bS(a,q.y,12.5,B.x),B.dP,r,r),r,52)],s),B.m,r,B.h,B.i,0,r,r),r)}}
+return new A.am(B.vy,A.ac(A.b([A.a0(r,n,B.j,r,r,new A.X(p,r,r,o,r,r,B.o),r,42,r,r,B.fn,r,r,42),B.dM,A.aK(A.aa(A.b([A.n("Coca-Cola",r,r,r,r,A.l(a).ok.x,r,r,r),A.n("Qty 1 \xb7 Offer \u20b9200+",r,r,r,r,A.l(a).ok.Q,r,r,r)],s),B.w,r,B.h,B.i,0,B.n),1),B.aU,A.bG(A.n("FREE",r,r,r,r,A.bS(a,q.y,12.5,B.x),B.dP,r,r),r,52)],s),B.m,r,B.h,B.i,0,r,r),r)}}
 A.aQu.prototype={
 $3(a,b,c){return B.xd},
 $S:79}
@@ -125965,7 +125965,7 @@ p=j.c
 o=A.a2(12)
 n=t.p
 m=A.b([l.Gt(a,"Order Code",r.b),B.R,l.Gt(a,"Amount Paid",A.c_(r.ay,!1)),B.R,l.Gt(a,"Drop Room","Room "+(r.w+"-"+r.y))],n)
-if(B.b.cr(r.as,new A.aZO()))B.b.I(m,A.b([B.R,l.Gt(a,"Coca-Cola Can (300ml)","FREE")],n))
+if(B.b.cr(r.as,new A.aZO()))B.b.I(m,A.b([B.R,l.Gt(a,"Coca-Cola (Offer \u20b9200+)","FREE")],n))
 return A.bP(new A.am(B.dC,new A.eF(A.ea(k,A.aa(A.b([i,B.al,s,B.aD,q,B.ci,A.a0(k,A.aa(m,B.m,k,B.h,B.i,0,B.n),B.j,k,k,new A.X(p,k,k,o,k,k,B.o),k,k,k,k,B.c0,k,k,k),B.fM,new A.c8("Track Order Live",new A.aZP(a),B.aK,k,50,!1,!0,k)],n),B.m,k,B.h,B.I,0,B.n),B.dC),0,45,14,k),k),k,k,k)},
 Gt(a,b,c){var s=null
 return A.ac(A.b([A.n(b,s,s,s,s,A.an(s,s,t.A.a(A.l(a).c.h(0,A.af(t.i))).w,s,s,s,s,s,s,s,s,12.5,s,s,s,s,s,!0,s,s,s,s,s,s,s,s),s,s,s),B.dN,new A.fc(1,B.bH,A.n(c,s,s,B.O,s,A.bS(a,s,12.5,B.v),B.dP,s,s),s)],t.p),B.m,s,B.h,B.i,0,s,s)}}
@@ -128963,7 +128963,7 @@ s=A.cE(B.WD,s,n)
 p=this.a.c
 p=p!=null?A.yM(new A.aQC(),B.cv,B.cX,B.bG,B.fr,B.d9,p,n,n):B.xb
 o=t.p
-return A.i0(!0,A.bP(new A.am(B.SA,new A.eM(B.Lw,A.fR(!1,B.T,!0,l,new A.am(B.Sy,A.aa(A.b([A.bG(new A.cj(B.M,n,B.am,B.q,A.b([r,A.wM(B.M,A.a0(n,p,B.j,n,n,new A.X(j,n,n,n,n,n,B.aV),n,96,n,n,B.dA,n,n,96),n,new A.aq(s,new A.ax(0.72,1,q),q.i("aq<az.T>")))],o),n),124,148),B.ar,B.aj7,B.hY,A.n("Hurray! You unlocked a\nfree Coca-Cola",n,n,n,n,A.an(n,n,m.r,n,n,n,n,n,n,n,n,22,n,n,B.x,n,1.15,!0,n,-0.5,n,n,n,n,n,n),B.b3,n,n),B.R,A.n("300ml can added to your order list \u2014 Free.",n,n,n,n,A.an(n,n,m.w,n,n,n,n,n,n,n,n,13.5,n,n,B.ad,n,1.35,!0,n,n,n,n,n,n,n,n),B.b3,n,n),B.ei,A.bG(A.H_(B.ajb,new A.aQD(a),A.Wm(B.dy,0,B.l,new A.cW(A.a2(14),B.y),n)),48,1/0)],o),B.m,n,B.h,B.I,0,B.n),n),B.aN,k,0,n,n,n,n,n,B.cn),n),n),n,n,n),!0)}}
+return A.i0(!0,A.bP(new A.am(B.SA,new A.eM(B.Lw,A.fR(!1,B.T,!0,l,new A.am(B.Sy,A.aa(A.b([A.bG(new A.cj(B.M,n,B.am,B.q,A.b([r,A.wM(B.M,A.a0(n,p,B.j,n,n,new A.X(j,n,n,n,n,n,B.aV),n,96,n,n,B.dA,n,n,96),n,new A.aq(s,new A.ax(0.72,1,q),q.i("aq<az.T>")))],o),n),124,148),B.ar,B.aj7,B.hY,A.n("Hurray! You unlocked a\nfree Coca-Cola",n,n,n,n,A.an(n,n,m.r,n,n,n,n,n,n,n,n,22,n,n,B.x,n,1.15,!0,n,-0.5,n,n,n,n,n,n),B.b3,n,n),B.R,A.n("Added to your order list \u2014 Free.",n,n,n,n,A.an(n,n,m.w,n,n,n,n,n,n,n,n,13.5,n,n,B.ad,n,1.35,!0,n,n,n,n,n,n,n,n),B.b3,n,n),B.ei,A.bG(A.H_(B.ajb,new A.aQD(a),A.Wm(B.dy,0,B.l,new A.cW(A.a2(14),B.y),n)),48,1/0)],o),B.m,n,B.h,B.I,0,B.n),n),B.aN,k,0,n,n,n,n,n,B.cn),n),n),n,n,n),!0)}}
 A.aQB.prototype={
 $2(a,b){var s=null,r=this.a.d
 r===$&&A.a()
