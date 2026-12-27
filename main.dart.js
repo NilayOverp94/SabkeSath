@@ -126296,7 +126296,7 @@ m=l?"New order & verification pings":"UPI check, lift drop & refund alerts"
 l=s.cx
 m=e.QO(a2,B.wD,b,m,A.pK(j,new A.auV(a3),l))
 l=s.cy&&l
-q=A.b([n,B.bK,m,B.bK,e.a6A(a2,B.wF,a,new A.auW(a2),"Witty reminders before 6 PM, 7 PM, 9 PM & 11:30 PM \xb7 Tap to preview",A.pK(j,new A.auX(a3),l)),B.bK,e.aHA(a2,B.wT,"SabkeSath v1.22.0",new A.auY(a2),"Tap to check for newer APK")],q)
+q=A.b([n,B.bK,m,B.bK,e.a6A(a2,B.wF,a,new A.auW(a2),"Witty reminders before 6 PM, 7 PM, 9 PM & 11:30 PM \xb7 Tap to preview",A.pK(j,new A.auX(a3),l)),B.bK,e.aHA(a2,B.wT,"SabkeSath v1.23.0",new A.auY(a2),"Tap to check for newer APK")],q)
 q.push(B.bK)
 q.push(e.aHz(a2,B.TQ,"Sign Out",a1.ch,new A.auZ(a2,a3)))
 h.push(new A.eM(A.e7(d,A.ad(q,B.l,d,B.h,B.i,0,B.n),B.l_),2,45,14,d))
