@@ -66,4 +66,29 @@ void main() {
       );
     });
   });
+
+  group('IST slot helpers', () {
+    test('istToUtc converts exact IST date and time accurately', () {
+      final utc = istToUtc(2026, 12, 27, 19, 0);
+      expect(utc.toIso8601String(), '2026-12-27T13:30:00.000Z');
+      expect(formatIstTime(utc), '7:00 PM');
+
+      final lateUtc = istToUtc(2026, 12, 27, 23, 30);
+      expect(lateUtc.toIso8601String(), '2026-12-27T18:00:00.000Z');
+      expect(formatIstTime(lateUtc), '11:30 PM');
+
+      final midnightUtc = istToUtc(2026, 12, 28, 0, 0);
+      expect(midnightUtc.toIso8601String(), '2026-12-27T18:30:00.000Z');
+      expect(formatIstTime(midnightUtc), '12:00 AM');
+    });
+
+    test('slotCodeFromIst and slotLabelFromIst format cleanly', () {
+      expect(slotCodeFromIst(19, 0), '7PM');
+      expect(slotLabelFromIst(19, 0), '7:00 PM Drop');
+      expect(slotCodeFromIst(23, 30), '1130PM');
+      expect(slotLabelFromIst(23, 30), '11:30 PM Drop');
+      expect(slotCodeFromIst(0, 0), '12AM');
+      expect(slotLabelFromIst(0, 0), '12:00 AM Drop');
+    });
+  });
 }

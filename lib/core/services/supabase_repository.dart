@@ -142,8 +142,18 @@ class SupabaseRepository {
         .select()
         .gte('drop_at', cutoff)
         .order('drop_at', ascending: true)
-        .limit(6);
-    return (rows as List).map((r) => _mapSlot(r as Map<String, dynamic>)).toList();
+        .limit(24);
+    final slots = (rows as List)
+        .map((r) => _mapSlot(r as Map<String, dynamic>))
+        .toList();
+    slots.sort((a, b) {
+      final cmp = a.dropAt.compareTo(b.dropAt);
+      if (cmp != 0) return cmp;
+      final codeCmp = a.code.compareTo(b.code);
+      if (codeCmp != 0) return codeCmp;
+      return a.id.compareTo(b.id);
+    });
+    return slots;
   }
 
   Future<List<Product>> fetchProducts() async {
@@ -400,6 +410,11 @@ class SupabaseRepository {
         .eq('id', itemId);
   }
 
+  /// Creates EXACTLY ONE one-off delivery slot at the admin's chosen IST date & time.
+  ///
+  /// Uses a unique inactive template (`is_active = false`, code `CUSTOM-YYYYMMDD-HHMM`)
+  /// so it NEVER overwrites an existing recurring template (like `7PM`) and
+  /// `pg_cron` / `ensure_upcoming_slots` NEVER auto-generates extra copies on other days.
   Future<void> adminAddExtraSlot({
     required String code,
     required String label,
@@ -409,28 +424,35 @@ class SupabaseRepository {
   }) async {
     final dropUtc = dropAt.toUtc();
     final cutoffUtc = cutoffAt.toUtc();
+    if (!cutoffUtc.isBefore(dropUtc)) {
+      throw ArgumentError('Cutoff time must be before drop time.');
+    }
     final opensUtc = cutoffUtc.subtract(const Duration(hours: 4));
     final ist = dropUtc.add(const Duration(hours: 5, minutes: 30));
-    final slotDate =
-        '${ist.year.toString().padLeft(4, '0')}-${ist.month.toString().padLeft(2, '0')}-${ist.day.toString().padLeft(2, '0')}';
+    final yyyy = ist.year.toString().padLeft(4, '0');
+    final mm = ist.month.toString().padLeft(2, '0');
+    final dd = ist.day.toString().padLeft(2, '0');
+    final hh = ist.hour.toString().padLeft(2, '0');
+    final min = ist.minute.toString().padLeft(2, '0');
+    final slotDate = '$yyyy-$mm-$dd';
 
     final cleanCode = code.trim().toUpperCase();
     final cleanLabel = label.trim();
+    final uniqueTemplateCode = 'CUSTOM-$yyyy$mm$dd-$hh$min';
     final leadMins = dropUtc.difference(cutoffUtc).inMinutes.clamp(1, 60);
 
     final tmpl = await _client
         .from('slot_templates')
         .upsert(
           {
-            'code': cleanCode,
+            'code': uniqueTemplateCode,
             'label': cleanLabel,
-            'drop_time_ist':
-                '${ist.hour.toString().padLeft(2, '0')}:${ist.minute.toString().padLeft(2, '0')}:00',
+            'drop_time_ist': '$hh:$min:00',
             'day_offset': 0,
             'cutoff_lead_mins': leadMins,
             'default_min_pool_paise': minPoolPaise,
-            'sort_order': 10,
-            'is_active': true,
+            'sort_order': 999,
+            'is_active': false, // CRITICAL: one-off only — never auto-repeat!
           },
           onConflict: 'code',
         )
@@ -553,11 +575,18 @@ class SupabaseRepository {
         .eq('id', slotId)
         .maybeSingle();
 
+    final dropUtc = dropAt.toUtc();
+    final cutoffUtc = cutoffAt.toUtc();
+    final ist = dropUtc.add(const Duration(hours: 5, minutes: 30));
+    final slotDate =
+        '${ist.year.toString().padLeft(4, '0')}-${ist.month.toString().padLeft(2, '0')}-${ist.day.toString().padLeft(2, '0')}';
+
     final payload = <String, dynamic>{
-      'code': code.trim(),
+      'slot_date': slotDate,
+      'code': code.trim().toUpperCase(),
       'label': label.trim(),
-      'drop_at': dropAt.toUtc().toIso8601String(),
-      'cutoff_at': cutoffAt.toUtc().toIso8601String(),
+      'drop_at': dropUtc.toIso8601String(),
+      'cutoff_at': cutoffUtc.toIso8601String(),
       'manual_override': true,
       'min_pool_paise': ?minPoolPaise,
     };

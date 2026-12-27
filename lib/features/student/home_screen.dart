@@ -552,10 +552,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    formatIstTime(s.dropAt),
+                                    '${formatIstDayShort(s.dropAt)} · ${formatIstTime(s.dropAt)}',
                                     style: SabkeTheme.mono(
                                       context,
-                                      fontSize: 12.5,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w800,
                                       color: selected ? c.brand : c.ink,
                                     ),

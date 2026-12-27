@@ -1121,10 +1121,10 @@ class _OverviewTabState extends ConsumerState<_OverviewTab> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              formatIstTime(s.dropAt),
+                              '${formatIstDayShort(s.dropAt)} · ${formatIstTime(s.dropAt)}',
                               style: SabkeTheme.mono(
                                 context,
-                                fontSize: 12,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
                                 color: s.id == slot.id ? c.surface : c.ink,
                               ),
@@ -3263,10 +3263,10 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          formatIstTime(s.dropAt),
+                          '${formatIstDayShort(s.dropAt)} · ${formatIstTime(s.dropAt)}',
                           style: SabkeTheme.mono(
                             context,
-                            fontSize: 12,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w800,
                             color: selected ? c.surface : c.ink,
                           ),
@@ -3791,89 +3791,435 @@ class _SeasonThemeSwatch extends StatelessWidget {
 }
 
 void _showAddExtraSlotDialog(BuildContext context, WidgetRef ref) {
-  final labelCtrl = TextEditingController(text: '2:00 AM Exam Drop');
-  final codeCtrl = TextEditingController(text: '2AM');
-  final minCtrl = TextEditingController(text: '199');
-  showDialog<void>(
+  showModalBottomSheet<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Add Extra Drop Slot'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: labelCtrl,
-            decoration: const InputDecoration(labelText: 'Slot label'),
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => const _AddSlotSheet(),
+  );
+}
+
+/// Clean one-off slot creator with explicit IST Date + Time + Cutoff picker.
+/// NEVER auto-computes `now + 2h` and NEVER registers a recurring template.
+class _AddSlotSheet extends ConsumerStatefulWidget {
+  const _AddSlotSheet();
+
+  @override
+  ConsumerState<_AddSlotSheet> createState() => _AddSlotSheetState();
+}
+
+class _AddSlotSheetState extends ConsumerState<_AddSlotSheet> {
+  late DateTime _istDate; // date-only (year, month, day) in IST
+  late TimeOfDay _istTime;
+  int _leadMins = 10;
+  late final TextEditingController _labelCtrl;
+  late final TextEditingController _codeCtrl;
+  final _minCtrl = TextEditingController(text: '0');
+  bool _labelDirty = false;
+  bool _codeDirty = false;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Default to the next clean rounded hour in IST (e.g., 2:30 PM -> 3:00 PM)
+    final istNow = nowIst();
+    final nextHourDt =
+        DateTime(istNow.year, istNow.month, istNow.day, istNow.hour)
+            .add(const Duration(hours: 1));
+    _istDate = DateTime(nextHourDt.year, nextHourDt.month, nextHourDt.day);
+    _istTime = TimeOfDay(hour: nextHourDt.hour, minute: 0);
+    _labelCtrl = TextEditingController(
+      text: slotLabelFromIst(_istTime.hour, _istTime.minute),
+    );
+    _codeCtrl = TextEditingController(
+      text: slotCodeFromIst(_istTime.hour, _istTime.minute),
+    );
+  }
+
+  @override
+  void dispose() {
+    _labelCtrl.dispose();
+    _codeCtrl.dispose();
+    _minCtrl.dispose();
+    super.dispose();
+  }
+
+  DateTime get _dropUtc => istToUtc(
+        _istDate.year,
+        _istDate.month,
+        _istDate.day,
+        _istTime.hour,
+        _istTime.minute,
+      );
+
+  DateTime get _cutoffUtc => _dropUtc.subtract(Duration(minutes: _leadMins));
+
+  void _syncAutoLabelAndCode() {
+    if (!_labelDirty) {
+      _labelCtrl.text = slotLabelFromIst(_istTime.hour, _istTime.minute);
+    }
+    if (!_codeDirty) {
+      _codeCtrl.text = slotCodeFromIst(_istTime.hour, _istTime.minute);
+    }
+  }
+
+  Future<void> _pickDate() async {
+    final todayIst = nowIst();
+    final first = DateTime(todayIst.year, todayIst.month, todayIst.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _istDate.isBefore(first) ? first : _istDate,
+      firstDate: first,
+      lastDate: first.add(const Duration(days: 60)),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _istDate = DateTime(picked.year, picked.month, picked.day);
+      _error = null;
+    });
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _istTime,
+      helpText: 'Pick exact drop time (IST)',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _istTime = picked;
+      _error = null;
+      _syncAutoLabelAndCode();
+    });
+  }
+
+  Future<void> _create() async {
+    if (_saving) return;
+    final dropUtc = _dropUtc;
+    final cutoffUtc = _cutoffUtc;
+    if (!dropUtc.isAfter(DateTime.now().toUtc().add(const Duration(minutes: 1)))) {
+      setState(() => _error = 'Pick a future drop time (at least 1 min from now).');
+      return;
+    }
+    if (!cutoffUtc.isBefore(dropUtc)) {
+      setState(() => _error = 'Cutoff must be before drop time.');
+      return;
+    }
+    final minRupees = int.tryParse(_minCtrl.text.trim());
+    if (minRupees == null || minRupees < 0 || minRupees > 10000) {
+      setState(() => _error = 'Enter a valid min pool between ₹0 and ₹10,000.');
+      return;
+    }
+    final label = _labelCtrl.text.trim().isEmpty
+        ? slotLabelFromIst(_istTime.hour, _istTime.minute)
+        : _labelCtrl.text.trim();
+    final code = _codeCtrl.text.trim().isEmpty
+        ? slotCodeFromIst(_istTime.hour, _istTime.minute)
+        : _codeCtrl.text.trim().toUpperCase();
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(sabkeProvider.notifier).adminAddExtraSlot(
+            code: code,
+            label: label,
+            dropAt: dropUtc,
+            cutoffAt: cutoffUtc,
+            minPoolPaise: minRupees * 100,
+          );
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Created 1 slot: ${formatIstDayShort(dropUtc)} · ${formatIstTime(dropUtc)} Drop',
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: codeCtrl,
-                  decoration: const InputDecoration(labelText: 'Code'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = friendlyErrorMessage(
+          e,
+          fallback: 'Could not create slot. Please try again.',
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final todayIst = nowIst();
+    final todayDate = DateTime(todayIst.year, todayIst.month, todayIst.day);
+    final tomorrowDate = todayDate.add(const Duration(days: 1));
+    final isToday = _istDate == todayDate;
+    final isTomorrow = _istDate == tomorrowDate;
+    final minRupees = int.tryParse(_minCtrl.text.trim()) ?? 0;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        MediaQuery.of(context).viewInsets.bottom +
+            MediaQuery.of(context).padding.bottom +
+            20,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: c.borderStrong,
+                  borderRadius: BorderRadius.circular(99),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  controller: minCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Min (₹)'),
+            ),
+            const SizedBox(height: 16),
+            Text('Create Drop Slot', style: context.text.headlineSmall),
+            const SizedBox(height: 4),
+            Text(
+              'Creates exactly ONE slot at the time you pick. Does not auto-repeat.',
+              style: context.text.bodySmall,
+            ),
+            const SizedBox(height: 16),
+            Text('DATE (IST)', style: context.text.labelSmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _choicePill(
+                  context,
+                  label: 'Today',
+                  selected: isToday,
+                  onTap: () => setState(() {
+                    _istDate = todayDate;
+                    _error = null;
+                  }),
+                ),
+                _choicePill(
+                  context,
+                  label: 'Tomorrow',
+                  selected: isTomorrow,
+                  onTap: () => setState(() {
+                    _istDate = tomorrowDate;
+                    _error = null;
+                  }),
+                ),
+                _choicePill(
+                  context,
+                  label: (!isToday && !isTomorrow)
+                      ? formatIstDayShort(_dropUtc)
+                      : 'Pick date',
+                  icon: Icons.calendar_today_rounded,
+                  selected: !isToday && !isTomorrow,
+                  onTap: _pickDate,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text('DROP TIME (IST)', style: context.text.labelSmall),
+            const SizedBox(height: 8),
+            PressScale(
+              onTap: _pickTime,
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                decoration: BoxDecoration(
+                  color: c.surfaceSunken,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.brand.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.schedule_rounded, size: 20, color: c.brand),
+                    const SizedBox(width: 10),
+                    Text(
+                      formatIstTime(_dropUtc),
+                      style: SabkeTheme.mono(
+                        context,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: c.ink,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      'Change',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.brand,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text('LOCK BEFORE DROP', style: context.text.labelSmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                for (final mins in const [5, 10, 15, 20, 30])
+                  _choicePill(
+                    context,
+                    label: '$mins min',
+                    selected: _leadMins == mins,
+                    onTap: () => setState(() {
+                      _leadMins = mins;
+                      _error = null;
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _labelCtrl,
+                    onChanged: (_) => _labelDirty = true,
+                    decoration: const InputDecoration(
+                      labelText: 'Slot label',
+                      hintText: '7:00 PM Drop',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _codeCtrl,
+                    onChanged: (_) => _codeDirty = true,
+                    decoration: const InputDecoration(
+                      labelText: 'Code',
+                      hintText: '7PM',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _minCtrl,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'Minimum pool (₹) — 0 for No min',
+                hintText: '0',
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+              decoration: BoxDecoration(
+                color: c.brandSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: c.brand.withValues(alpha: 0.28)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.event_available_rounded, size: 18, color: c.brand),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      'Creates 1 slot: ${formatIstDayShort(_dropUtc)} · ${formatIstTime(_dropUtc)} Drop (locks ${formatIstTime(_cutoffUtc)} · ${minRupees == 0 ? 'No min' : 'Min ₹$minRupees'})',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: c.brand,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: c.danger,
                 ),
               ),
             ],
-          ),
-        ],
+            const SizedBox(height: 16),
+            SabkeButton(
+              label: _saving ? 'Creating slot...' : 'Create This 1 Slot',
+              icon: Icons.add_rounded,
+              loading: _saving,
+              onPressed: _saving ? null : _create,
+            ),
+          ],
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('Cancel'),
+    );
+  }
+
+  Widget _choicePill(
+    BuildContext context, {
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+    IconData? icon,
+  }) {
+    final c = context.colors;
+    return PressScale(
+      scale: 0.94,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? c.brand : c.surfaceSunken,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? c.brand : c.border,
+          ),
         ),
-        TextButton(
-          onPressed: () async {
-            final now = DateTime.now();
-            final drop = now.add(const Duration(hours: 2));
-            final cutoff = drop.subtract(const Duration(minutes: 10));
-            final minRupees = int.tryParse(minCtrl.text.trim()) ?? 199;
-            final label = labelCtrl.text.trim().isEmpty
-                ? 'Extra Drop'
-                : labelCtrl.text.trim();
-            final code = codeCtrl.text.trim().isEmpty
-                ? 'EXTRA'
-                : codeCtrl.text.trim();
-            Navigator.pop(ctx);
-            try {
-              await ref.read(sabkeProvider.notifier).adminAddExtraSlot(
-                    code: code,
-                    label: label,
-                    dropAt: drop,
-                    cutoffAt: cutoff,
-                    minPoolPaise: minRupees * 100,
-                  );
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Added extra slot: $label')),
-                );
-              }
-            } catch (e) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(friendlyErrorMessage(e, fallback: 'Could not add slot. Please try again.'))),
-                );
-              }
-            }
-          },
-          child: const Text('Create Slot'),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 13, color: selected ? Colors.white : c.ink),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : c.ink,
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-  ).whenComplete(
-    () => Future<void>.delayed(const Duration(milliseconds: 350), () {
-      labelCtrl.dispose();
-      codeCtrl.dispose();
-      minCtrl.dispose();
-    }),
-  );
+      ),
+    );
+  }
 }

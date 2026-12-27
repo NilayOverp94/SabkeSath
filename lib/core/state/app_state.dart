@@ -628,7 +628,7 @@ class SabkeController extends Notifier<SabkeState> {
     final products = await productsFuture;
     final trendingIds = await trendingFuture;
 
-    final nextSlots = slots ?? state.slots;
+    final nextSlots = _sortSlots(slots ?? state.slots);
     final activeSlot = nextSlots.isEmpty
         ? null
         : nextSlots.firstWhere(
@@ -735,7 +735,7 @@ class SabkeController extends Notifier<SabkeState> {
     final orders = await ordersFuture;
     final trendingIds = await trendingFuture;
 
-    final nextSlots = slots ?? state.slots;
+    final nextSlots = _sortSlots(slots ?? state.slots);
     final activeSlot = nextSlots.isEmpty
         ? null
         : nextSlots.firstWhere(
@@ -776,7 +776,7 @@ class SabkeController extends Notifier<SabkeState> {
     _liveChannel = repo.subscribeToLiveUpdates(
       onSlotsChanged: () async {
         try {
-          final refreshed = await repo.fetchUpcomingSlots();
+          final refreshed = _sortSlots(await repo.fetchUpcomingSlots());
           if (ref.mounted) {
             final nextActive = refreshed.isEmpty
                 ? ''
@@ -1132,11 +1132,23 @@ class SabkeController extends Notifier<SabkeState> {
     ];
   }
 
+  List<DeliverySlot> _sortSlots(List<DeliverySlot> slots) {
+    final sorted = List<DeliverySlot>.from(slots);
+    sorted.sort((a, b) {
+      final cmp = a.dropAt.compareTo(b.dropAt);
+      if (cmp != 0) return cmp;
+      final codeCmp = a.code.compareTo(b.code);
+      if (codeCmp != 0) return codeCmp;
+      return a.id.compareTo(b.id);
+    });
+    return sorted;
+  }
+
   List<DeliverySlot> _recomputeSlots(
     List<DeliverySlot> slots,
     List<OrderRecord> orders,
   ) {
-    return slots.map((slot) {
+    return _sortSlots(slots.map((slot) {
       int verified = 0;
       int pending = 0;
       int vCount = 0;
@@ -1161,7 +1173,7 @@ class SabkeController extends Notifier<SabkeState> {
         verifiedOrderCount: vCount,
         pendingOrderCount: pCount,
       );
-    }).toList();
+    }).toList());
   }
 
   // ---- Preferences & Auth ----
@@ -1773,7 +1785,7 @@ class SabkeController extends Notifier<SabkeState> {
         cutoffAt: cutoffAt,
         minPoolPaise: minPoolPaise,
       );
-      final refreshed = await repo.fetchUpcomingSlots();
+      final refreshed = _sortSlots(await repo.fetchUpcomingSlots());
       if (refreshed.isNotEmpty) {
         final nextActive = refreshed.any((s) => s.id == state.activeSlotId)
             ? state.activeSlotId
@@ -1793,7 +1805,7 @@ class SabkeController extends Notifier<SabkeState> {
       status: SlotStatus.open,
       manualOverride: true,
     );
-    state = state.copyWith(slots: [...state.slots, newSlot]);
+    state = state.copyWith(slots: _sortSlots([...state.slots, newSlot]));
   }
 
   Future<void> adminMarkRefunded(String orderId) async {
@@ -1975,18 +1987,20 @@ class SabkeController extends Notifier<SabkeState> {
       throw ArgumentError('Cutoff time must be before drop time.');
     }
     state = state.copyWith(
-      slots: state.slots
-          .map((s) => s.id == slotId
-              ? s.copyWith(
-                  code: code.trim(),
-                  label: label.trim(),
-                  dropAt: dropAt,
-                  cutoffAt: cutoffAt,
-                  minPoolPaise: minPoolPaise ?? s.minPoolPaise,
-                  manualOverride: true,
-                )
-              : s)
-          .toList(),
+      slots: _sortSlots(
+        state.slots
+            .map((s) => s.id == slotId
+                ? s.copyWith(
+                    code: code.trim().toUpperCase(),
+                    label: label.trim(),
+                    dropAt: dropAt,
+                    cutoffAt: cutoffAt,
+                    minPoolPaise: minPoolPaise ?? s.minPoolPaise,
+                    manualOverride: true,
+                  )
+                : s)
+            .toList(),
+      ),
     );
     await _repo?.adminUpdateSlotTiming(
       slotId: slotId,
