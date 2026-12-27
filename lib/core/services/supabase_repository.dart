@@ -141,6 +141,7 @@ class SupabaseRepository {
         .from('delivery_slots')
         .select()
         .gte('drop_at', cutoff)
+        .neq('status', 'cancelled')
         .order('drop_at', ascending: true)
         .limit(24);
     final slots = (rows as List)
@@ -523,10 +524,13 @@ class SupabaseRepository {
         .eq('id', slotId);
   }
 
-  /// Deletes an empty delivery slot AND disables its recurring template so
-  /// `pg_cron` / `ensure_upcoming_slots` never recreates it automatically.
-  /// Also removes future empty copies generated from that same template.
-  Future<void> adminDeleteSlot(String slotId) async {
+  /// Deletes an empty delivery slot, or cleanly hides (`status = 'cancelled'`)
+  /// a slot that only has completed/cancelled historical orders (preserving receipts
+  /// without violating Postgres FK constraints). Also disables its recurring template
+  /// so `pg_cron` / `ensure_upcoming_slots` never recreates it automatically.
+  ///
+  /// Returns `true` if archived (had historical orders), `false` if hard-deleted.
+  Future<bool> adminDeleteSlot(String slotId) async {
     final row = await _client
         .from('delivery_slots')
         .select('template_id')
@@ -534,9 +538,23 @@ class SupabaseRepository {
         .maybeSingle();
 
     final templateId = row?['template_id'] as String?;
+    var archived = false;
 
-    // Delete the selected slot first (fails safely if orders reference it).
-    await _client.from('delivery_slots').delete().eq('id', slotId);
+    try {
+      await _client.from('delivery_slots').delete().eq('id', slotId);
+    } on PostgrestException catch (e) {
+      // FK violation (23503) means past orders/intents reference this slot.
+      // Hide it cleanly from upcoming lists while keeping order history intact.
+      if (e.code == '23503') {
+        await _client
+            .from('delivery_slots')
+            .update({'status': 'cancelled', 'manual_override': true})
+            .eq('id', slotId);
+        archived = true;
+      } else {
+        rethrow;
+      }
+    }
 
     if (templateId != null && templateId.isNotEmpty) {
       // Stop pg_cron from regenerating this slot on future days.
@@ -545,8 +563,7 @@ class SupabaseRepository {
           .update({'is_active': false})
           .eq('id', templateId);
 
-      // Remove future auto-generated empty slots for the same template so they
-      // don't immediately slide into the upcoming 6-slot list.
+      // Remove future auto-generated empty slots for the same template.
       try {
         await _client
             .from('delivery_slots')
@@ -556,9 +573,11 @@ class SupabaseRepository {
             .eq('pending_order_count', 0)
             .gte('drop_at', DateTime.now().toUtc().toIso8601String());
       } catch (_) {
-        // Ignore if any future copy already has a cancelled/rejected order FK.
+        // Ignore if any future copy already has a historical order FK.
       }
     }
+
+    return archived;
   }
 
   Future<void> adminUpdateSlotTiming({

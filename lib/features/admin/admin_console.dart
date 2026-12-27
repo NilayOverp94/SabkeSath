@@ -3375,12 +3375,33 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                     height: 40,
                     expand: false,
                     onPressed: () async {
+                      final activeCount = state.orders
+                          .where((o) => o.slotId == slot.id && o.isActive)
+                          .length;
+                      if (activeCount > 0) {
+                        await showDialog<void>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Active orders in this slot'),
+                            content: Text(
+                              'This slot still has $activeCount active order(s). Deliver, roll them over, or cancel & refund first.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('OK'),
+                              ),
+                            ],
+                          ),
+                        );
+                        return;
+                      }
                       final ok = await showDialog<bool>(
                         context: context,
                         builder: (ctx) => AlertDialog(
-                          title: Text('Delete ${slot.label}?'),
+                          title: Text('Remove ${formatIstTime(slot.dropAt)} Drop?'),
                           content: const Text(
-                            'This deletes this empty slot, removes its future auto-generated copies, and disables its recurring template so it will not come back automatically.',
+                            'If empty, this slot is permanently deleted. If it only has delivered/cancelled orders, it is hidden from the app while keeping order history safe.',
                           ),
                           actions: [
                             TextButton(
@@ -3389,26 +3410,36 @@ class _ManageTabState extends ConsumerState<_ManageTab> {
                             ),
                             TextButton(
                               onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('Delete'),
+                              child: const Text('Remove'),
                             ),
                           ],
                         ),
                       );
                       if (ok != true) return;
                       try {
-                        await ctrl.adminDeleteSlot(slot.id);
+                        final archived = await ctrl.adminDeleteSlot(slot.id);
                         if (context.mounted) {
                           setState(() => _selectedSlotId = null);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Deleted ${slot.label}.')),
+                            SnackBar(
+                              behavior: SnackBarBehavior.floating,
+                              margin: const EdgeInsets.fromLTRB(16, 0, 16, 86),
+                              content: Text(
+                                archived
+                                    ? 'Removed ${formatIstTime(slot.dropAt)} Drop (past order history kept).'
+                                    : 'Deleted ${formatIstTime(slot.dropAt)} Drop.',
+                              ),
+                            ),
                           );
                         }
                       } catch (e) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
+                              behavior: SnackBarBehavior.floating,
+                              margin: const EdgeInsets.fromLTRB(16, 0, 16, 86),
                               content: Text(
-                                friendlyErrorMessage(e, fallback: 'Could not delete slot.'),
+                                friendlyErrorMessage(e, fallback: 'Could not remove slot.'),
                               ),
                             ),
                           );

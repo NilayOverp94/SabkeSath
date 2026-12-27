@@ -1927,43 +1927,48 @@ class SabkeController extends Notifier<SabkeState> {
     return list;
   }
 
-  Future<void> adminDeleteSlot(String slotId) async {
+  Future<bool> adminDeleteSlot(String slotId) async {
     if (state.slots.length <= 1) {
       throw StateError(
         'Keep at least 1 active slot so students always have a drop. Edit or lock it instead.',
       );
     }
     final target = state.slots.where((s) => s.id == slotId).firstOrNull;
-    final hasOrders = state.orders.any((o) => o.slotId == slotId);
-    if (hasOrders) {
+    // Only block when ACTIVE (in-flight) orders are still in this slot.
+    // Completed/delivered/cancelled/refunded orders are preserved safely by archiving.
+    final activeOrders = state.orders
+        .where((o) => o.slotId == slotId && o.isActive)
+        .length;
+    if (activeOrders > 0) {
       throw StateError(
-        'Cannot delete a slot that already has orders. Cancel or roll over orders first.',
+        'This slot still has $activeOrders active order(s). Deliver, cancel, or roll them over first.',
       );
     }
     final repo = _repo;
     if (repo != null) {
-      await repo.adminDeleteSlot(slotId);
-      final refreshed = await repo.fetchUpcomingSlots();
-      if (refreshed.isNotEmpty) {
-        final nextActive = refreshed.any((s) => s.id == state.activeSlotId)
-            ? state.activeSlotId
-            : refreshed.first.id;
-        state = state.copyWith(slots: refreshed, activeSlotId: nextActive);
-        return;
-      }
+      final archived = await repo.adminDeleteSlot(slotId);
+      final refreshed = _sortSlots(await repo.fetchUpcomingSlots());
+      final nextSlots = refreshed.isNotEmpty
+          ? refreshed
+          : state.slots.where((s) => s.id != slotId).toList();
+      final nextActive = nextSlots.isEmpty
+          ? ''
+          : (nextSlots.any((s) => s.id == state.activeSlotId)
+              ? state.activeSlotId
+              : nextSlots.first.id);
+      state = state.copyWith(slots: nextSlots, activeSlotId: nextActive);
+      return archived;
     }
-    // Remove matching code copies locally too in demo/offline mode.
-    final nextSlots = state.slots
-        .where((s) => s.id != slotId && (target == null || s.code != target.code))
-        .toList();
+    // Remove locally in demo/offline mode.
+    final nextSlots = state.slots.where((s) => s.id != slotId).toList();
     final finalSlots = nextSlots.isEmpty
-        ? state.slots.where((s) => s.id != slotId).toList()
-        : nextSlots;
-    final nextActive =
-        finalSlots.any((s) => s.id == state.activeSlotId)
-            ? state.activeSlotId
-            : finalSlots.first.id;
+        ? (target != null ? [target] : state.slots)
+        : _sortSlots(nextSlots);
+    final nextActive = finalSlots.any((s) => s.id == state.activeSlotId)
+        ? state.activeSlotId
+        : finalSlots.first.id;
     state = state.copyWith(slots: finalSlots, activeSlotId: nextActive);
+    return state.orders.any((o) => o.slotId == slotId);
   }
 
   void adminUpdateSlotMinPool(String slotId, int minPoolPaise) {
