@@ -58,6 +58,29 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     super.dispose();
   }
 
+  Future<void> _confirmEmptyCart() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Empty cart?'),
+        content: const Text('This will remove all items from your cart.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: ctx.colors.danger),
+            child: const Text('Remove all'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    ref.read(sabkeProvider.notifier).clearCart();
+  }
+
   Future<void> _lockAndProceed() async {
     if (_submitting) return;
     final st = ref.read(sabkeProvider);
@@ -228,6 +251,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ? 'Order Placed'
                 : (_intent != null ? 'Pay via UPI' : 'Review Cart'),
           ),
+          actions: [
+            if (_submittedOrder == null && _intent == null && state.cartCount > 0)
+              TextButton(
+                onPressed: _submitting ? null : _confirmEmptyCart,
+                style: TextButton.styleFrom(
+                  foregroundColor: c.danger,
+                  textStyle: context.text.labelMedium,
+                ),
+                child: const Text('EMPTY CART'),
+              ),
+          ],
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
             onPressed: () {
